@@ -1,0 +1,13 @@
+{
+  "qr.page.title": "Pair with a QR code",
+  "qr.page.help": "For phones and computers. A TV pairs with a PIN.",
+  "qr.page.for": "Pair a device for",
+  "qr.page.show": "Show QR code",
+  "qr.page.scan": "Scan this code with the phone’s camera and open it in StreamFlix. The device will watch as {user}.",
+  "qr.page.alt": "Pairing QR code",
+  "qr.page.expires": "Valid for {minutes} more minutes, for one device. It closes after three wrong tries. Anyone who photographs it could pair in that time.",
+  "qr.page.showLink": "Show the link for a computer",
+  "qr.page.linkHelp": "Paste it into StreamFlix on the other computer. Treat it like a password and share it with no one else.",
+  "qr.page.noNetwork": "This computer has no home network address. Connect it to your network, then show a new code.",
+  "qr.page.paired": "{device} is paired."
+}

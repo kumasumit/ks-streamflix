@@ -42,6 +42,7 @@ dependencies {
     testImplementation(project(":shared:plugins:subtitles"))
     testImplementation(project(":shared:plugins:transcode"))
     testImplementation(project(":shared:plugins:playback-marks"))
+    testImplementation(project(":shared:plugins:qr-pairing"))
     testImplementation(project(":shared:ffmpeg"))
 }
 

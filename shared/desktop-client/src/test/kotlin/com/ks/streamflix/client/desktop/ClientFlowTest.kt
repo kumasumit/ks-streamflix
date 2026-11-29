@@ -15,6 +15,7 @@ import com.ks.streamflix.client.ui.AppViewModel
 import com.ks.streamflix.client.ui.Screen
 import com.ks.streamflix.ffmpeg.Ffmpeg
 import com.ks.streamflix.plugins.mediainfo.MediaInfoPlugin
+import com.ks.streamflix.plugins.qrpairing.QrPairingPlugin
 import com.ks.streamflix.plugins.subtitles.SubtitlesPlugin
 import com.ks.streamflix.plugins.transcode.TranscodePlugin
 import com.ks.streamflix.plugins.watchstate.WatchStatePlugin
@@ -116,6 +117,32 @@ class ClientFlowTest {
         waitFor("pairing screen (${vm.state.value.error})") { vm.state.value.screen == Screen.Pair }
         vm.pair(server.openPairing())
         waitFor("home (${vm.state.value.error})") { vm.state.value.screen == Screen.Home }
+    }
+
+    /** Phase 2, train B: the desktop client pairs from a pasted link, and pins the key the link names. */
+    @Test fun pairsByAPastedLinkAndPinsTheServerItNames() {
+        val plugin = QrPairingPlugin(true, addresses = { listOf("127.0.0.1") })
+        TestServer(plugins = listOf(plugin)).use { server ->
+            server.setupOwner()
+            val service = plugin.service!!
+            val link = service.link(runBlocking { service.open(1) }, server.server.identity.id, listOf("127.0.0.1:${server.ports.network}"))
+            val settings = MemorySettings()
+            val engine = engine()
+            try {
+                val vm = AppViewModel(DesktopClientHost("test", settings, engine, "Test computer"), clientPlugins(), trainB = true)
+                waitFor("connect screen") { vm.state.value.screen == Screen.Connect }
+                vm.openPairingLink(link.encode(dev = false))
+                assertEquals(Screen.PairLink::class, vm.state.value.screen::class)
+                vm.pairByLink()
+                // Home: this server has no profiles. Its library list came over the pinned connection.
+                waitFor("home (${vm.state.value.error})") { vm.state.value.screen == Screen.Home }
+                assertEquals(server.server.identity.id, settings.getString(SettingKeys.SERVER_ID))
+                assertEquals("https://127.0.0.1:${server.ports.network}", settings.getString(SettingKeys.SERVER))
+                assertTrue(settings.getString(SettingKeys.TOKEN)!!.startsWith(PairingApi.CREDENTIAL_PREFIX))
+            } finally {
+                engine.release()
+            }
+        }
     }
 
     @Test fun pairsByPinAndSendsNoRequestToAServerWithAnotherKey() = TestServer().use { first ->

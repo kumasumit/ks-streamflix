@@ -4,6 +4,7 @@ import com.ks.streamflix.client.plugin.WatchNextPlugin
 import com.ks.streamflix.client.TvWatchNextRow
 import com.ks.streamflix.client.EXTRA_ITEM_ID
 import com.ks.streamflix.api.Trains
+import com.ks.streamflix.api.PairingLink
 import androidx.compose.runtime.LaunchedEffect
 import android.content.Intent
 import android.os.Bundle
@@ -53,6 +54,18 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         openAskedItem(intent)
+        openPairingLink(intent)
+    }
+
+    /**
+     * A pairing link the camera app (or another app) opened (phase 2, train B; phones only). The app
+     * asks before it contacts anything. Taken out of the intent, which the activity keeps.
+     */
+    private fun openPairingLink(intent: Intent) {
+        if (!Trains.B || intent.action != Intent.ACTION_VIEW) return
+        val link = intent.dataString?.takeIf { it.startsWith(PairingLink.scheme(packageName.endsWith(".dev")) + ":") } ?: return
+        intent.data = null
+        model?.openPairingLink(link)
     }
 
     /** An entry of the TV's Watch Next row (phase 2, train A): it opens the item's page. */
@@ -96,7 +109,10 @@ class MainActivity : ComponentActivity() {
         })[AppViewModel::class.java]
         model = vm
         // Not again when the activity is rebuilt, or reopened from the list of recent apps.
-        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) openAskedItem(intent)
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
+            openAskedItem(intent)
+            openPairingLink(intent)
+        }
         // Back goes back one screen; at the first screen it leaves the app. The player handles Back itself.
         onBackPressedDispatcher.addCallback(this) {
             if (!vm.back()) finish()

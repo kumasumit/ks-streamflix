@@ -36,4 +36,4 @@ After pairing and at every start a paired app asks "Who's watching?", the focus 
 - A build without the flag ignores PINs and further profiles: each device is its paired user again.
 - Apps without profiles are refused by a server with them (generic error).
 - A profile added with flag B has an unknown random password: no browser sign-in. Existing passwords stay and still sign in on the server computer; the dashboard hides password fields.
-- Per-device library permissions, device rename and QR pairing are later items of the train.
+- Per-device library permissions and device rename are later items of the train; [QR pairing](qr-pairing.md) is built.

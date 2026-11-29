@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.ks.streamflix.api.Trains
 import com.ks.streamflix.api.ServerInfo
 import com.ks.streamflix.api.ApiV1
+import com.ks.streamflix.api.PairingLink
 import com.ks.streamflix.api.Item
 import com.ks.streamflix.api.ItemKind
 import com.ks.streamflix.api.Library
@@ -41,6 +42,8 @@ sealed interface Screen {
     data object SignIn : Screen
     /** Pairing with the chosen server by the PIN its owner reads out (phone and TV). */
     data object Pair : Screen
+    /** Pairing with the server a QR code or pasted link names, once confirmed (phase 2, train B). */
+    data class PairLink(val link: PairingLink) : Screen
     /** Who is watching: the profiles this paired device may use (phase 2, train B). */
     data object Profiles : Screen
     data object Home : Screen
@@ -117,6 +120,8 @@ class AppViewModel(
     private var leaving: Screen.Playing? = null
     /** An item asked for from outside the app before the home screen was there. */
     private var asked: Long? = null
+    /** A pairing link that came in while the app was still starting. */
+    private var askedLink: PairingLink? = null
     /** The position and length last heard from the player. */
     private var heard = 0L to 0L
 
@@ -146,7 +151,7 @@ class AppViewModel(
                 val info = c.info()
                 _state.update { it.copy(serverName = info.name) }
                 // The server may have been updated since this device paired with it.
-                if (trainA) requireSameApi(info)
+                if (trainA) requireSameApi(info.apiVersion)
                 // A failure is shown on the pairing screen; a refused token says this device was revoked.
                 if (token == null) show(signInScreen(), root = true)
                 else if (!askWho(c)) { c.libraries(); openHome() }
@@ -169,6 +174,7 @@ class AppViewModel(
     private fun show(screen: Screen, root: Boolean = false) {
         if (root) backStack.clear() else backStack.addLast(_state.value.screen)
         _state.update { it.copy(screen = screen, error = null) }
+        if (screen != Screen.Loading) askedLink?.let { askedLink = null; show(Screen.PairLink(it)) }
     }
 
     /** The server in use while another is being chosen: kept until the new one is paired or signed in. */
@@ -253,7 +259,7 @@ class AppViewModel(
             val info = c.info()
             // A server from before pairing has no key to pin: it needs an update first.
             if (pairing != null && info.serverId.isEmpty()) throw ApiException(0, "client.error.oldServer")
-            requireSameApi(info)
+            requireSameApi(info.apiVersion)
             // A DEV app never reads or changes a production server's data (specs/dev-variant.md).
             if (host.isDev && !info.dev) throw ApiException(0, "client.error.devOnly")
             if (info.setupNeeded) throw ApiException(0, "client.error.setupNeeded")
@@ -271,11 +277,11 @@ class AppViewModel(
     }
 
     /** Refuses a server of another API version, saying (train A) whether the app or the server is the older. */
-    private fun requireSameApi(info: ServerInfo) {
-        if (info.apiVersion == ApiV1.VERSION) return
+    private fun requireSameApi(apiVersion: Int) {
+        if (apiVersion == ApiV1.VERSION) return
         val which = when {
             !trainA -> "client.error.version"
-            info.apiVersion > ApiV1.VERSION -> "client.error.updateApp"
+            apiVersion > ApiV1.VERSION -> "client.error.updateApp"
             else -> "client.error.updateServer"
         }
         throw ApiException(0, which)
@@ -304,6 +310,62 @@ class AppViewModel(
             settings.putString(SettingKeys.SERVER_ID, paired.serverId)
             settings.putString(SettingKeys.TOKEN, paired.credential)
             _state.update { it.copy(serverName = paired.serverName) }
+            if (!askWho(c)) openHome()
+        }
+    }
+
+    // ---- Pairing by QR code or link (phase 2, train B) --------------------------------------------
+
+    /** Phones and desktop clients pair from a link; a TV, which cannot scan, keeps the PIN. */
+    val pairsByLink: Boolean get() = trainB && host.pairing != null && !host.isTv
+
+    /**
+     * Takes a pairing link, scanned (the camera app opens it) or pasted. Nothing is contacted: the
+     * owner of this device confirms first, because a link can come from anywhere.
+     */
+    fun openPairingLink(text: String) {
+        if (!pairsByLink) return
+        val link = PairingLink.parse(text, host.isDev) ?: return _state.update { it.copy(error = "client.qr.link") }
+        val screen = _state.value.screen
+        if (screen == Screen.Loading) {
+            askedLink = link
+            return
+        }
+        if (screen is Screen.PairLink) {
+            // Not while the one before is pairing.
+            if (!_state.value.busy) _state.update { it.copy(screen = Screen.PairLink(link), error = null) }
+            return
+        }
+        (screen as? Screen.Playing)?.let { playbackStopped(it.item, heard.first, heard.second) }
+        job?.cancel()
+        show(Screen.PairLink(link))
+    }
+
+    /** Pairs with the confirmed link's server, under [name] (the device's own name when left empty). */
+    fun pairByLink(name: String = deviceName) {
+        val link = (_state.value.screen as? Screen.PairLink)?.link ?: return
+        val pairing = host.pairing ?: return
+        if (_state.value.busy) return
+        work {
+            requireLocalNetwork()
+            val chosen = name.trim().take(64).ifEmpty { pairing.deviceName }
+            val linked = pairing.pairLink(link, chosen) { server ->
+                requireSameApi(server.apiVersion)
+                // A DEV app never reads or changes a production server's data (specs/dev-variant.md).
+                if (host.isDev && !server.dev) throw ApiException(0, "client.error.devOnly")
+            }
+            val c = StreamflixClient(host.transport, linked.address, linked.paired.credential)
+            // The server in use, if any, is left only now that the new one is paired.
+            val old = client
+            if (kept == null && old?.token != null) kept = Kept(old, _state.value.serverName, 0)
+            settings.putString(SettingKeys.DEVICE_NAME, chosen.takeIf { it != pairing.deviceName })
+            client = c
+            leaveKept(c)
+            forgetProfile()
+            settings.putString(SettingKeys.SERVER, linked.address)
+            settings.putString(SettingKeys.SERVER_ID, linked.paired.serverId)
+            settings.putString(SettingKeys.TOKEN, linked.paired.credential)
+            _state.update { it.copy(server = linked.address, serverName = linked.paired.serverName) }
             if (!askWho(c)) openHome()
         }
     }
@@ -406,7 +468,7 @@ class AppViewModel(
 
     /** The server ended the profile session (idle, a restart, or the administrator's change): choose again. */
     private fun profileEnded(c: StreamflixClient) {
-        if (!trainB || client !== c || _state.value.screen == Screen.Profiles) return
+        if (!trainB || client !== c || _state.value.screen == Screen.Profiles || _state.value.screen is Screen.PairLink) return
         job?.cancel()
         c.profileSession = null
         _state.update { it.copy(rows = emptyList(), pinFor = null, profile = null, busy = false) }
@@ -461,7 +523,7 @@ class AppViewModel(
     fun openFromOutside(itemId: Long) {
         val c = client
         val screen = _state.value.screen
-        if (c?.token == null || screen == Screen.Loading || screen == Screen.Connect || screen == Screen.SignIn || screen == Screen.Pair || screen == Screen.Profiles) {
+        if (c?.token == null || screen == Screen.Loading || screen == Screen.Connect || screen == Screen.SignIn || screen == Screen.Pair || screen == Screen.Profiles || screen is Screen.PairLink) {
             asked = itemId
             return
         }

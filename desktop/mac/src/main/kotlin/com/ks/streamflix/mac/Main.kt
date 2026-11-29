@@ -13,6 +13,7 @@ import com.ks.streamflix.plugins.mediainfo.MediaInfoPlugin
 import com.ks.streamflix.plugins.subtitles.SubtitlesPlugin
 import com.ks.streamflix.plugins.tmdb.TmdbPlugin
 import com.ks.streamflix.plugins.transcode.TranscodePlugin
+import com.ks.streamflix.plugins.qrpairing.QrPairingPlugin
 import com.ks.streamflix.plugins.users.UsersPlugin
 import com.ks.streamflix.plugins.folderwatch.FolderWatchPlugin
 import com.ks.streamflix.plugins.frameposters.FramePostersPlugin
@@ -29,7 +30,7 @@ fun main(args: Array<String>) = runDesktopApp(
     serverPlugins = listOf(
         WebPlugin(), WatchStatePlugin(), DiscoveryPlugin(DesktopVariant.current.port),
         LocalMetadataPlugin(), TmdbPlugin(), FramePostersPlugin(), PhotosPlugin(), MediaInfoPlugin(), SubtitlesPlugin(), TranscodePlugin(),
-        UsersPlugin(), FolderWatchPlugin(),
+        UsersPlugin(), QrPairingPlugin(), FolderWatchPlugin(),
         // Skip intro marks: does nothing unless phase 2 train A is on.
         PlaybackMarksPlugin(),
     ),

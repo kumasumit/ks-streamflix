@@ -27,7 +27,18 @@ interface DevicePairing {
 
     /** Runs J-PAKE with [pin] against [client]'s server, which lists this device as [name]; on success the server is trusted from then on. */
     suspend fun pair(client: com.ks.streamflix.client.net.StreamflixClient, pin: String, name: String): PairedServer
+
+    /**
+     * Pairs with the server a QR code's or pasted [link] names, listed there as [name] (phase 2,
+     * train B; specs/qr-pairing.md). [accept] sees the server before the code's secret is proved and
+     * refuses it by throwing; on success the server is trusted from then on.
+     */
+    suspend fun pairLink(link: com.ks.streamflix.api.PairingLink, name: String, accept: (com.ks.streamflix.api.QrChallenge) -> Unit): LinkedServer =
+        throw com.ks.streamflix.client.net.ApiException(0, "client.qr.unsupported")
 }
+
+/** The server a link paired with, and the [address] (`https://host:port`) that answered. */
+class LinkedServer(val address: String, val paired: PairedServer)
 
 data class PairedServer(val serverId: String, val serverName: String, val credential: String)
 

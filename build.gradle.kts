@@ -102,6 +102,8 @@ subprojects {
                 versionCode = (rootProject.extra["appVersionCode"] as Int) + if (tv) TV_CODE_OFFSET else 0
                 versionName = rootProject.extra["appReportedVersion.${if (tv) "google-tv" else "android"}"] as String
                 if (devVariant) applicationIdSuffix = ".dev"
+                // The pairing link's scheme (phase 2, train B; PairingLink.scheme in :shared:api).
+                manifestPlaceholders["pairScheme"] = if (devVariant) "ksstreamflix-dev-pair" else "ksstreamflix-pair"
                 manifestPlaceholders["appLabel"] = if (devVariant) "KS StreamFlix DEV" else "KS StreamFlix"
                 manifestPlaceholders["tvBanner"] = if (devVariant) "@drawable/tv_banner_dev" else "@drawable/tv_banner"
                 // The banner as a bitmap: Google TV does not draw a vector in its Watch Next row.
@@ -138,6 +140,12 @@ subprojects {
         if (trains.split(',').any { it.trim().equals("A", ignoreCase = true) }) {
             extensions.configure<com.android.build.api.variant.ApplicationAndroidComponentsExtension> {
                 onVariants { it.sources.manifests.addStaticManifestFile("src/trainA/AndroidManifest.xml") }
+            }
+        }
+        // Train B: the phone opens pairing links from its camera app (src/trainB). A TV pairs by PIN.
+        if (!tv && trains.split(',').any { it.trim().equals("B", ignoreCase = true) }) {
+            extensions.configure<com.android.build.api.variant.ApplicationAndroidComponentsExtension> {
+                onVariants { it.sources.manifests.addStaticManifestFile("src/trainB/AndroidManifest.xml") }
             }
         }
         dependencies.add("implementation", project(":shared:client"))
@@ -339,7 +347,7 @@ trimSqlite(project, "desktopRuntime", macNatives)
 trimSqlite(project, "serverRuntime", macNatives)
 dependencies {
     desktopRuntime(project(":desktop:mac"))
-    listOf(":shared:server", ":shared:plugins:web", ":shared:plugins:watch-state", ":shared:plugins:discovery", ":shared:plugins:media-info", ":shared:plugins:subtitles", ":shared:plugins:local-metadata", ":shared:plugins:tmdb", ":shared:plugins:transcode", ":shared:plugins:users", ":shared:plugins:folder-watch").forEach {
+    listOf(":shared:server", ":shared:plugins:web", ":shared:plugins:watch-state", ":shared:plugins:discovery", ":shared:plugins:media-info", ":shared:plugins:subtitles", ":shared:plugins:local-metadata", ":shared:plugins:tmdb", ":shared:plugins:transcode", ":shared:plugins:users", ":shared:plugins:folder-watch", ":shared:plugins:qr-pairing").forEach {
         serverRuntime(project(it))
     }
     serverRuntime(libs.slf4j.simple)
@@ -393,7 +401,7 @@ tasks.register("installerSizeReport") {
 tasks.register("check") {
     group = "verification"
     description = "Runs every module's checks and reports the measurements."
-    dependsOn(":shared:api:check", ":shared:server:check", ":shared:plugins:web:check", ":shared:plugins:watch-state:check", ":shared:plugins:discovery:check", ":shared:ffmpeg:check", ":shared:plugins:media-info:check", ":shared:plugins:subtitles:check", ":shared:plugins:local-metadata:check", ":shared:plugins:tmdb:check", ":shared:plugins:transcode:check", ":shared:plugins:users:check", ":shared:plugins:folder-watch:check", ":shared:client:check", ":shared:desktop:check", ":mobile:android:check", ":tv:google-tv:check", ":desktop:mac:check", ":desktop:windows:check")
+    dependsOn(":shared:api:check", ":shared:server:check", ":shared:plugins:web:check", ":shared:plugins:watch-state:check", ":shared:plugins:discovery:check", ":shared:ffmpeg:check", ":shared:plugins:media-info:check", ":shared:plugins:subtitles:check", ":shared:plugins:local-metadata:check", ":shared:plugins:tmdb:check", ":shared:plugins:transcode:check", ":shared:plugins:users:check", ":shared:plugins:qr-pairing:check", ":shared:pairing:check", ":shared:plugins:folder-watch:check", ":shared:client:check", ":shared:desktop:check", ":mobile:android:check", ":tv:google-tv:check", ":desktop:mac:check", ":desktop:windows:check")
     if (desktopClient) dependsOn(":shared:desktop-client:check", ":desktop:mac:client:check", ":desktop:windows:client:check")
     dependsOn(sizeReport)
 }

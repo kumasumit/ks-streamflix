@@ -2,10 +2,14 @@ package com.ks.streamflix.client
 
 import com.ks.streamflix.api.PairFinish
 import com.ks.streamflix.api.PairStart
+import com.ks.streamflix.api.PairingLink
+import com.ks.streamflix.api.QrChallenge
 import com.ks.streamflix.client.net.ApiException
 import com.ks.streamflix.client.net.StreamflixClient
 import com.ks.streamflix.pairing.Pairing
 import com.ks.streamflix.pairing.PairingException
+import com.ks.streamflix.pairing.QrClient
+import com.ks.streamflix.pairing.QrPairingException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.InetSocketAddress
@@ -59,11 +63,21 @@ fun readServerKey(host: String, port: Int): String? = runCatching {
 }.getOrNull()
 
 /**
- * PIN pairing on the phone, TV and desktop client (specs/plan-phase1-security.md): J-PAKE with the server over TLS,
+ * Pairing on the phone, TV and desktop client. By PIN (specs/plan-phase1-security.md): J-PAKE with the server over TLS,
  * the key bound to the certificate this device saw, then the server pinned for good.
  */
 class PinPairing(override val deviceName: String, private val keys: PairingKeys) : DevicePairing {
     override fun trust(serverId: String) = keys.pin(serverId)
+
+    // By QR code or link: its own connection, which accepts only the key the link names (shared/pairing).
+    override suspend fun pairLink(link: PairingLink, name: String, accept: (QrChallenge) -> Unit): LinkedServer = try {
+        val result = withContext(Dispatchers.IO) { QrClient.pair(link, name, accept) }
+        keys.pin(link.serverId)
+        LinkedServer("https://${result.address}", PairedServer(link.serverId, result.serverName, result.credential))
+    } catch (e: QrPairingException) {
+        // Status 0: a refused code says nothing about the server in use now.
+        throw ApiException(0, e.code)
+    }
 
     override suspend fun begin(server: String) = withContext(Dispatchers.IO) {
         val uri = URI(server)

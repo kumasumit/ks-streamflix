@@ -60,6 +60,9 @@ kotlin {
                 implementation(project(":shared:plugins:photos"))
                 implementation(project(":shared:plugins:playback-marks"))
                 implementation(project(":shared:plugins:users"))
+                // Pairing by QR code or link: the plugin and the device's side of the protocol.
+                implementation(project(":shared:plugins:qr-pairing"))
+                implementation(project(":shared:pairing"))
                 implementation(project(":shared:ffmpeg"))
             }
         }

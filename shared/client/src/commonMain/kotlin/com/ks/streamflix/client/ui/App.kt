@@ -14,6 +14,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.Key
+import com.ks.streamflix.api.PairingLink
 import com.ks.streamflix.api.Profile
 import com.ks.streamflix.api.ProfilesApi
 import androidx.compose.ui.focus.FocusDirection
@@ -124,6 +125,14 @@ import com.ks.streamflix.client.resources.client_pair_intro
 import com.ks.streamflix.client.resources.client_pair_name
 import com.ks.streamflix.client.resources.client_pair_pin
 import com.ks.streamflix.client.resources.client_pair_submit
+import com.ks.streamflix.client.resources.client_qr_address
+import com.ks.streamflix.client.resources.client_qr_heading
+import com.ks.streamflix.client.resources.client_qr_open
+import com.ks.streamflix.client.resources.client_qr_paste
+import com.ks.streamflix.client.resources.client_qr_paste_help
+import com.ks.streamflix.client.resources.client_qr_server_id
+import com.ks.streamflix.client.resources.client_qr_warning
+import com.ks.streamflix.client.resources.common_cancel
 import com.ks.streamflix.client.resources.client_sign_in_submit
 import com.ks.streamflix.client.resources.common_back
 import com.ks.streamflix.client.resources.common_language
@@ -183,6 +192,7 @@ fun StreamflixApp(vm: AppViewModel, header: @Composable () -> Unit = {}) {
                         Screen.Connect -> ConnectScreen(vm, state)
                         Screen.SignIn -> SignInScreen(vm, state)
                         Screen.Pair -> PairScreen(vm, state)
+                        is Screen.PairLink -> PairLinkScreen(vm, state, screen.link)
                         Screen.Profiles -> ProfilesScreen(vm, state)
                         Screen.Home -> HomeScreen(vm, state)
                         is Screen.LibraryPage -> LibraryScreen(vm, state, screen)
@@ -207,7 +217,10 @@ fun StreamflixApp(vm: AppViewModel, header: @Composable () -> Unit = {}) {
 private fun ConnectScreen(vm: AppViewModel, state: UiState) {
     var address by rememberSaveable { mutableStateOf("") }
     val first = remember { FocusRequester() }
-    Column(Modifier.widthIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // With a field for a pairing link below, a low screen scrolls to reach it.
+    val scroll = rememberScrollState()
+    val room = if (vm.pairsByLink) Modifier.verticalScroll(scroll) else Modifier
+    Column(Modifier.widthIn(max = 520.dp).then(room), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Heading(stringResource(Res.string.client_connect_heading))
         Muted(stringResource(Res.string.client_connect_found))
         when {
@@ -232,6 +245,7 @@ private fun ConnectScreen(vm: AppViewModel, state: UiState) {
         )
         ErrorText(state.error)
         PrimaryButton(stringResource(Res.string.client_connect_submit), busy = state.busy) { vm.connect(address) }
+        if (vm.pairsByLink) PasteLink(vm)
     }
     LaunchedEffect(state.found.isEmpty()) { if (vm.host.isTv) runCatching { first.requestFocus() } }
 }
@@ -259,9 +273,49 @@ private fun PairScreen(vm: AppViewModel, state: UiState) {
             modifier = Modifier.fillMaxWidth().focusRequester(first).leaveWithUpDown(),
         )
         PrimaryButton(stringResource(Res.string.client_pair_submit), busy = state.busy) { vm.pair(pin, name) }
+        if (vm.pairsByLink) PasteLink(vm)
         TextButton(onClick = vm::changeServer, modifier = Modifier.focusRing(PillShape)) { Text(stringResource(Res.string.client_settings_change_server)) }
     }
     LaunchedEffect(Unit) { if (vm.host.isTv) runCatching { first.requestFocus() } }
+}
+
+/** The field for a pairing link copied from the server's dashboard (phase 2, train B). */
+@Composable
+private fun PasteLink(vm: AppViewModel) {
+    // Not saved with the screen's state: the link holds a secret.
+    var link by remember { mutableStateOf("") }
+    Spacer(Modifier.height(8.dp))
+    Muted(stringResource(Res.string.client_qr_paste_help))
+    OutlinedTextField(
+        link, { link = it }, label = { Text(stringResource(Res.string.client_qr_paste)) }, singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go),
+        keyboardActions = KeyboardActions(onGo = { vm.openPairingLink(link) }),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    OutlinedButton(onClick = { vm.openPairingLink(link) }, modifier = Modifier.focusRing(PillShape), enabled = link.isNotBlank()) {
+        Text(stringResource(Res.string.client_qr_open))
+    }
+}
+
+/** Confirms pairing with the server a QR code or link names; nothing is sent before. */
+@Composable
+private fun PairLinkScreen(vm: AppViewModel, state: UiState, link: PairingLink) {
+    var name by rememberSaveable { mutableStateOf(vm.deviceName) }
+    Column(Modifier.widthIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Heading(stringResource(Res.string.client_qr_heading))
+        Text(stringResource(Res.string.client_qr_warning))
+        Muted(stringResource(Res.string.client_qr_address, link.addresses.joinToString(", ")))
+        Muted(stringResource(Res.string.client_qr_server_id, link.serverId.take(16)))
+        ErrorText(state.error)
+        OutlinedTextField(
+            name, { name = it.take(64) }, label = { Text(stringResource(Res.string.client_pair_name)) }, singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+            keyboardActions = KeyboardActions(onGo = { vm.pairByLink(name) }),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        PrimaryButton(stringResource(Res.string.client_pair_submit), busy = state.busy) { vm.pairByLink(name) }
+        TextButton(onClick = { vm.back() }, modifier = Modifier.focusRing(PillShape)) { Text(stringResource(Res.string.common_cancel)) }
+    }
 }
 
 /** Up and Down on a remote leave a one-line text field, which would otherwise keep them. */

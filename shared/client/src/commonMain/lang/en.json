@@ -150,5 +150,17 @@
   "client.profiles.submit": "Continue",
   "client.profiles.switch": "Switch profile",
   "client.profiles.current": "Profile: {name}",
-  "client.profiles.watching": "Watching as {name}"
+  "client.profiles.watching": "Watching as {name}",
+  "client.qr.paste": "Pairing link",
+  "client.qr.pasteHelp": "Or paste the pairing link from the server’s dashboard.",
+  "client.qr.open": "Use this link",
+  "client.qr.heading": "Pair with this server?",
+  "client.qr.warning": "Continue only if the code or link came from your own server’s screen.",
+  "client.qr.address": "Server address: {addresses}",
+  "client.qr.serverId": "Server ID: {id}",
+  "client.qr.link": "This isn’t a StreamFlix pairing link. Copy it again from the dashboard.",
+  "client.qr.otherServer": "The server at that address isn’t the one in the code, so nothing was sent to it. Show a new code on the server computer.",
+  "client.qr.unreachable": "The server in the code can’t be reached. Check that this device is on the same network.",
+  "client.qr.failed": "Pairing failed. Show a new code on the server computer and try again.",
+  "client.qr.unsupported": "This server doesn’t pair by QR code. Use the PIN instead."
 }

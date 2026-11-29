@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Merged only into a phone build with phase 2's train B (root build.gradle.kts): a pairing link
+     that the camera app reads from the server's QR code (specs/qr-pairing.md). A DEV build has a
+     scheme of its own. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity android:name="com.ks.streamflix.android.MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="${pairScheme}" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

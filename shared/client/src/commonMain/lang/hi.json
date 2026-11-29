@@ -150,5 +150,17 @@
   "client.profiles.submit": "आगे बढ़ें",
   "client.profiles.switch": "प्रोफ़ाइल बदलें",
   "client.profiles.current": "प्रोफ़ाइल: {name}",
-  "client.profiles.watching": "{name} के रूप में देख रहे हैं"
+  "client.profiles.watching": "{name} के रूप में देख रहे हैं",
+  "client.qr.paste": "पेयरिंग लिंक",
+  "client.qr.pasteHelp": "या सर्वर के डैशबोर्ड से लिया पेयरिंग लिंक पेस्ट करें।",
+  "client.qr.open": "यह लिंक इस्तेमाल करें",
+  "client.qr.heading": "इस सर्वर से पेयर करें?",
+  "client.qr.warning": "आगे तभी बढ़ें जब कोड या लिंक आपके अपने सर्वर की स्क्रीन से आया हो।",
+  "client.qr.address": "सर्वर का पता: {addresses}",
+  "client.qr.serverId": "सर्वर ID: {id}",
+  "client.qr.link": "यह StreamFlix का पेयरिंग लिंक नहीं है। डैशबोर्ड से इसे फिर कॉपी करें।",
+  "client.qr.otherServer": "उस पते का सर्वर कोड वाला सर्वर नहीं है, इसलिए उसे कुछ नहीं भेजा गया। सर्वर वाले कंप्यूटर पर नया कोड दिखाएं।",
+  "client.qr.unreachable": "कोड वाले सर्वर तक पहुँचा नहीं जा सका। जाँचें कि यह डिवाइस उसी नेटवर्क पर है।",
+  "client.qr.failed": "पेयरिंग नहीं हो सकी। सर्वर वाले कंप्यूटर पर नया कोड दिखाकर फिर कोशिश करें।",
+  "client.qr.unsupported": "यह सर्वर QR कोड से पेयर नहीं करता। PIN इस्तेमाल करें।"
 }
