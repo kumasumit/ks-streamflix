@@ -1,0 +1,68 @@
+package com.ks.streamflix.client
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * The engine under the built-in player on the phone and Google TV. StreamFlix's player screen
+ * ([PlayerScreen]) drives it; resume, watch progress, subtitles, next episode and the server's
+ * direct / remux / transcode decision stay in StreamFlix. One engine plays one item and is
+ * [release]d when the screen closes.
+ */
+interface PlaybackEngine {
+    val state: StateFlow<PlaybackState>
+
+    /** Opens [source] at [startMs] and starts playing. */
+    fun open(source: PlaybackSource, startMs: Long)
+    fun play()
+    fun pause()
+    fun seekTo(positionMs: Long)
+    fun setSpeed(speed: Float)
+
+    /** Picks an audio track from [PlaybackState.audioTracks]. */
+    fun selectAudioTrack(id: String)
+
+    /** Picks a subtitle track from [PlaybackState.subtitleTracks]; null turns subtitles off. */
+    fun selectSubtitleTrack(id: String?)
+
+    /** The current position, read now (the state is updated about twice a second). */
+    val positionMs: Long
+
+    /** The video, fitted to its own aspect ratio by the caller ([PlaybackState.videoAspect]). */
+    @Composable
+    fun VideoSurface(modifier: Modifier)
+
+    fun release()
+}
+
+/** What to play: a URL with the sign-in headers, and any subtitle files from the server. */
+data class PlaybackSource(
+    val url: String,
+    val headers: Map<String, String> = emptyMap(),
+    /** The server's conversion: an HLS playlist. */
+    val hls: Boolean = false,
+    val externalSubtitles: List<ExternalSubtitle> = emptyList(),
+)
+
+/** A subtitle file (WebVTT) beside the stream, fetched with the same headers. */
+data class ExternalSubtitle(val url: String, val language: String?, val label: String?, val selected: Boolean = true)
+
+data class PlaybackTrack(val id: String, val label: String?, val language: String?, val selected: Boolean)
+
+data class PlaybackState(
+    val positionMs: Long = 0,
+    val durationMs: Long = 0,
+    val playing: Boolean = false,
+    val buffering: Boolean = false,
+    val ended: Boolean = false,
+    /** A playback error's message; the item can't play. */
+    val error: String? = null,
+    /** Width / height of the shown picture, 0 until known. */
+    val videoAspect: Float = 0f,
+    /** The subtitle text shown now, empty when none. */
+    val cues: String = "",
+    val speed: Float = 1f,
+    val audioTracks: List<PlaybackTrack> = emptyList(),
+    val subtitleTracks: List<PlaybackTrack> = emptyList(),
+)

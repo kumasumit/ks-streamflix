@@ -76,7 +76,7 @@ class AndroidHost(private val context: Context, override val isTv: Boolean, over
 
     @Composable
     override fun Player(request: PlayRequest, onProgress: (Long, Long) -> Unit, onExit: (Long, Long) -> Unit) =
-        Media3Player(request, isTv, onProgress, onExit)
+        PlayerScreen(request, isTv, { Media3Engine(context) }, onProgress, onExit)
 
     override fun openExternally(url: String): Boolean = AndroidJaiPlayer.open(context, url, "")
 
