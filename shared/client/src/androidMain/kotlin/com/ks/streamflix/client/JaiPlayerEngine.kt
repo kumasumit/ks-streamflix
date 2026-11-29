@@ -26,9 +26,10 @@ import java.net.URL
  * [PlaybackEngine] on KS JaiPlayer's playback module (`com.ks.jaiplayer:playback`): Media3 with
  * JaiPlayer's decoder fallback, its FFmpeg AC-3 / E-AC-3 decoder and its subtitle drawing.
  *
- * The module sends no request headers, so the stream URL must work without them (a stream link's
- * key, or a transcode session's own URL). Subtitle files are fetched here with the headers and
- * handed over as local files.
+ * The module sends request headers only to pinned servers, which this app does not pass yet
+ * (phase 2), so the stream URL must work without them (a stream link's key, or a transcode
+ * session's own URL). Subtitle files are fetched here with the headers and handed over as local
+ * files.
  */
 class JaiPlayerEngine(private val context: Context) : PlaybackEngine {
     private val engine = ExoPlayerEngine(context)

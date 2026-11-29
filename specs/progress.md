@@ -20,7 +20,11 @@ Updated 2026-11-29. How it is kept: KS-Suite [working method](https://github.com
 - **ks-utility:** `v0.20.0` on `dev`.
 - **DEV build and release pull request:** see below; the pull request from `dev` to `main` is open, not merged.
 
-## DEV build, phase 1 (2026-11-29)
+## Module tag (2026-11-29)
+
+`ks-jaiplayer` is pinned to `playback-v1.0.0` (`1f2fb25`, owner: "Yes, move and rebuild"), 19 commits after `be62c80`; no app code changes beyond comments. `./gradlew check` and `ks-suite-check` pass. Phone emulator (debug build): PIN pairing, a transcoded AVI, a remuxed MKV, a direct-play MP4 with seeking, revocation back to pairing (video already buffered kept playing). The emulator has no Dolby decoder, so Dolby audio arrives converted, and it cannot decode the HEVC HDR sample; both behave the same on `be62c80`. Not checked: Dolby sound on a real device with this pin. **Next action:** the new DEV build, the owner's test and approval of an exact commit.
+
+## DEV build, phase 1 before the pin move (2026-11-29)
 
 [Run 46246806002](https://github.com/kumasumit/ks-streamflix/actions/runs/46246806002), commit `87adf53` (all builds succeeded). Later commits change only specs and the CI start-up checks, not the apps. **Next action:** the owner's manual test and approval of an exact commit; nothing is merged, tagged or released.
 

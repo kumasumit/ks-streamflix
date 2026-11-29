@@ -21,7 +21,7 @@ tags: [plan, security, tls, pairing, storage, transcode, phase-1]
 
 ## Phase 2 (later, not started)
 
-Client playback on JaiPlayer's tagged playback module (pinned transport for every media request), the macOS and Windows client players and the server/client packaging split. The `ks-jaiplayer` pin stays as it is. Until then the Android apps pin the server's key for the whole process (Java's default TLS settings, which Media3's HTTP source uses), with no change in the module.
+Client playback on JaiPlayer's tagged playback module (pinned transport for every media request), the macOS and Windows client players and the server/client packaging split. The pin moved to that tag, `playback-v1.0.0`, before the phase 1 release (owner's decision 2026-11-29), without using its new features. Until then the Android apps pin the server's key for the whole process (Java's default TLS settings, which Media3's HTTP source uses), with no change in the module.
 
 ## Acceptance (phase 1)
 

@@ -1,4 +1,5 @@
 # 2026-11-29
+* **Update**: [Playback engine](playback-engine.md) and [Phase 1](plan-phase1-security.md): the `ks-jaiplayer` pin moves to `playback-v1.0.0` (`1f2fb25`); [Progress](progress.md) records the checks.
 * **Update**: [Phase 1](plan-phase1-security.md): backup and restore recorded as an owner-accepted known gap, to come in a later phase. [Progress](progress.md): phase 1 DEV build checkpoint.
 * **Update**: [Constraints](constraints.md): Android 17 discovery, pairing and playback verified on the Pixel 11 over Wi-Fi.
 * **Update**: [Constraints](constraints.md): the Android apps declare and request Android 17's local network permission.
