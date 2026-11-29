@@ -8,6 +8,10 @@ CREATE TABLE library (
 CREATE TABLE library_folder (
     library_id INTEGER NOT NULL REFERENCES library(id) ON DELETE CASCADE,
     path TEXT NOT NULL,
+    -- The folder's volume (macOS volume UUID, Windows volume GUID) and its path inside it, so a
+    -- changed drive letter or mount point is found again (specs/plan-phase1-security.md).
+    volume_id TEXT,
+    volume_path TEXT,
     PRIMARY KEY (library_id, path)
 );
 
@@ -32,6 +36,15 @@ SELECT id FROM library WHERE name = ? COLLATE NOCASE;
 
 folders:
 SELECT path FROM library_folder WHERE library_id = ? ORDER BY path;
+
+foldersWithVolume:
+SELECT library_id, path, volume_id, volume_path FROM library_folder;
+
+setFolderVolume:
+UPDATE library_folder SET volume_id = ?, volume_path = ? WHERE library_id = ? AND path = ?;
+
+moveFolder:
+UPDATE library_folder SET path = ? WHERE library_id = ? AND path = ?;
 
 allFolders:
 SELECT path FROM library_folder;

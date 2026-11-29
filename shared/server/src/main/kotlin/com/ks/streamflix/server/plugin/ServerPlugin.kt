@@ -30,8 +30,20 @@ class Core(
     val libraries: LibraryService,
     val streamKeys: StreamKeys,
     internal val details: DetailsService,
+    /** PIN pairing of devices (specs/plan-phase1-security.md). */
+    val pairing: com.ks.streamflix.server.domain.PairingService,
     val info: suspend () -> ServerInfo,
 ) {
+    /** Single-use tokens that open the owner's browser session on this computer. */
+    val adminTokens = com.ks.streamflix.server.domain.AdminTokens()
+
+    /** Open streams per paired device; revoking a device closes them. */
+    val openStreams = com.ks.streamflix.server.domain.OpenStreams()
+
+    init {
+        auth.onDevicesRevoked { openStreams.close(it) }
+    }
+
     /** Who may see what. Plugins that serve items check [AccessService.item] for the signed-in user. */
     val access = AccessService(libraries)
 
@@ -93,6 +105,9 @@ private val COOKIE_SUFFIX = if (System.getProperty("streamflix.variant") == "dev
 
 /** The cookie the browser pages keep the session token in. */
 val SESSION_COOKIE = "sf_session$COOKIE_SUFFIX"
+
+/** The browser pages' CSRF cookie (specs/plan-phase1-security.md). */
+val CSRF_COOKIE = "sf_csrf$COOKIE_SUFFIX"
 
 /** The cookie the browser pages keep the language choice in (empty or missing: follow the browser). */
 val LANG_COOKIE = "sf_lang$COOKIE_SUFFIX"

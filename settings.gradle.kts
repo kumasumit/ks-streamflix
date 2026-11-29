@@ -22,7 +22,7 @@ includeBuild("ks-utility/kotlin")
 // and Google TV player engine. The included build offers only :shared:playback and :shared:ffmpeg.
 includeBuild("ks-jaiplayer")
 
-include(":shared:api", ":shared:server")
+include(":shared:api", ":shared:server", ":shared:pairing")
 include(":shared:ffmpeg")
 include(":shared:plugins:web", ":shared:plugins:watch-state", ":shared:plugins:discovery")
 include(":shared:plugins:media-info", ":shared:plugins:subtitles", ":shared:plugins:local-metadata", ":shared:plugins:tmdb", ":shared:plugins:transcode", ":shared:plugins:users", ":shared:plugins:folder-watch")

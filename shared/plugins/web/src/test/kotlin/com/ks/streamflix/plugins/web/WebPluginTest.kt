@@ -19,25 +19,37 @@ class WebPluginTest {
         ServerConfig(Files.createTempDirectory("sf-web"), port = 0, host = "127.0.0.1", name = "test", passwordIterations = 1_000),
         listOf(WebPlugin()),
     )
-    private val base = "http://127.0.0.1:${server.start()}"
+    private val base = "http://127.0.0.1:${server.start().local}"
     private val http = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build()
     private var cookie = ""
+    /** The CSRF token from the last page, sent with the next post (specs/plan-phase1-security.md). */
+    private var csrf = ""
+
+    /** Keeps the CSRF cookie and the form field from a page. */
+    private fun HttpResponse<String>.keepCsrf(): HttpResponse<String> {
+        headers().allValues("Set-Cookie").firstOrNull { it.startsWith("sf_csrf=") }?.let { c ->
+            val pair = c.substringBefore(';')
+            cookie = (cookie.split("; ").filter { it.isNotEmpty() && !it.startsWith("sf_csrf=") } + pair).joinToString("; ")
+        }
+        Regex("name=csrf value=\"([^\"]+)\"").find(body())?.let { csrf = it.groupValues[1] }
+        return this
+    }
 
     private fun get(path: String, lang: String = "en") = http.send(
         HttpRequest.newBuilder(URI("$base$path")).header("Accept-Language", lang)
             .apply { if (cookie.isNotEmpty()) header("Cookie", cookie) }.build(),
         HttpResponse.BodyHandlers.ofString(),
-    )
+    ).keepCsrf()
 
-    private fun post(path: String, form: Map<String, String>, origin: String? = null) = http.send(
+    private fun post(path: String, form: Map<String, String>, origin: String? = null, withCsrf: Boolean = true) = http.send(
         HttpRequest.newBuilder(URI("$base$path"))
             .header("Content-Type", "application/x-www-form-urlencoded")
             .apply { if (cookie.isNotEmpty()) header("Cookie", cookie) }
             .apply { origin?.let { header("Origin", it) } }
-            .POST(HttpRequest.BodyPublishers.ofString(form.entries.joinToString("&") { "${it.key}=${URLEncoder.encode(it.value, Charsets.UTF_8)}" }))
+            .POST(HttpRequest.BodyPublishers.ofString((form + if (withCsrf) mapOf("csrf" to csrf) else emptyMap()).entries.joinToString("&") { "${it.key}=${URLEncoder.encode(it.value, Charsets.UTF_8)}" }))
             .build(),
         HttpResponse.BodyHandlers.ofString(),
-    )
+    ).keepCsrf()
 
     private fun HttpResponse<String>.location() = headers().firstValue("Location").orElse("")
 
@@ -50,7 +62,7 @@ class WebPluginTest {
             ServerConfig(Files.createTempDirectory("sf-web-dev"), port = 0, host = "127.0.0.1", name = "test", passwordIterations = 1_000, dev = true),
             listOf(WebPlugin()),
         ).use { dev ->
-            val page = http.send(HttpRequest.newBuilder(URI("http://127.0.0.1:${dev.start()}/setup")).build(), HttpResponse.BodyHandlers.ofString()).body()
+            val page = http.send(HttpRequest.newBuilder(URI("http://127.0.0.1:${dev.start().local}/setup")).build(), HttpResponse.BodyHandlers.ofString()).body()
             assertContains(page, " · KS StreamFlix DEV</title>")
             assertContains(page, ">KS StreamFlix DEV</a>")
         }
@@ -62,11 +74,13 @@ class WebPluginTest {
         assertContains(setup.body(), "मालिक का अकाउंट बनाएं", message = "the browser's language is followed")
         assertContains(setup.body(), "<html lang=hi>")
 
+        assertEquals(403, post("/setup", mapOf("name" to "owner", "password" to "secret-pass"), withCsrf = false).statusCode(), "a form without the CSRF token is refused")
         val created = post("/setup", mapOf("name" to "owner", "password" to "secret-pass"))
         assertEquals("/", created.location())
-        val setCookie = created.headers().firstValue("Set-Cookie").get()
+        val setCookie = created.headers().allValues("Set-Cookie").first { it.startsWith("sf_session=") }
         assertTrue("HttpOnly" in setCookie && "SameSite=Strict" in setCookie, setCookie)
-        cookie = setCookie.substringBefore(';')
+        cookie = (cookie.split("; ").filter { it.startsWith("sf_csrf=") } + setCookie.substringBefore(';')).joinToString("; ")
+        get("/")
 
         val media = Files.createTempDirectory("sf-media")
         Files.write(media.resolve("The Long Road (2019).mp4"), ByteArray(1000))
@@ -85,13 +99,29 @@ class WebPluginTest {
 
         val hindi = get("/lang?set=hi&back=/library/$library")
         assertEquals("/library/$library", hindi.location())
-        cookie += "; " + hindi.headers().firstValue("Set-Cookie").get().substringBefore(';')
+        cookie += "; " + hindi.headers().allValues("Set-Cookie").first { it.startsWith("sf_lang=") }.substringBefore(';')
         assertContains(get("/", lang = "en").body(), "लाइब्रेरी", message = "the saved choice wins over the browser")
         assertEquals("/", get("/lang?set=hi&back=//evil.example").location(), "no redirect to another site")
 
+        get("/")
         assertEquals("/login", post("/logout", emptyMap()).location())
-        cookie = ""
+        cookie = cookie.split("; ").filter { it.startsWith("sf_csrf=") }.joinToString("; ")
         assertEquals("/login", get("/").location())
+        get("/login")
         assertEquals(401, post("/login", mapOf("name" to "owner", "password" to "nope-nope")).statusCode())
+    }
+
+    @Test fun theDashboardTokenOpensTheOwnersSessionOnce() = server.use {
+        get("/setup")
+        post("/setup", mapOf("name" to "owner", "password" to "secret-pass"))
+        cookie = ""
+        val link = server.dashboardLink()
+        val path = link.substringAfter(base.substringAfter("127.0.0.1")).let { "/admin?" + link.substringAfter("?") }
+        val opened = get(path)
+        assertEquals("/", opened.location())
+        val session = opened.headers().allValues("Set-Cookie").first { it.startsWith("sf_session=") }
+        assertTrue("HttpOnly" in session && "SameSite=Strict" in session, session)
+        assertEquals(403, get(path).statusCode(), "the token works once")
+        assertEquals(403, get("/admin?t=made-up").statusCode())
     }
 }

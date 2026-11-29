@@ -28,5 +28,6 @@
   "web.episode": "S{season} E{episode}",
   "web.watch.unsupported": "This browser can't play this file. Transcoding comes with a later version; try KS JaiPlayer meanwhile.",
   "web.watch.direct": "Direct link for other players",
-  "web.library.removeConfirm": "Remove the library “{name}”? The files stay on the computer; only the server forgets them."
+  "web.library.removeConfirm": "Remove the library “{name}”? The files stay on the computer; only the server forgets them.",
+  "web.admin.expired": "This dashboard link has expired or was already used. Open the dashboard again from StreamFlix in the menu bar or notification area."
 }

@@ -21,9 +21,15 @@ configurations.matching { it.name in setOf("compileClasspath", "runtimeClasspath
 
 dependencies {
     api(project(":shared:api"))
+    // Device pairing (J-PAKE), the same code as on the devices.
+    implementation(project(":shared:pairing"))
     api(libs.kotlinx.coroutines.core)
     api(libs.ktor.server.core)
-    implementation(libs.ktor.server.cio)
+    // Netty: the engine with Ktor's own TLS (the home-network listener); CIO has none.
+    implementation(libs.ktor.server.netty)
+    // The server's key, certificate and EC J-PAKE pairing.
+    api(libs.bouncycastle.prov)
+    implementation(libs.bouncycastle.pkix)
     implementation(libs.ktor.server.content.negotiation)
     implementation(libs.ktor.serialization.kotlinx.json)
     implementation(libs.ktor.server.partial.content)

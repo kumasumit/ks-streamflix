@@ -14,6 +14,8 @@ import com.ks.streamflix.server.plugin.LANG_COOKIE
 import com.ks.streamflix.server.plugin.PluginContext
 import com.ks.streamflix.server.plugin.SESSION_AUTH
 import com.ks.streamflix.server.plugin.SESSION_COOKIE
+import com.ks.streamflix.server.http.postedForm
+import com.ks.streamflix.server.http.withCsrf
 import com.ks.streamflix.server.plugin.ServerPlugin
 import io.ktor.http.ContentType
 import io.ktor.http.Cookie
@@ -72,6 +74,18 @@ private class Pages(private val core: Core, private val strings: Strings) {
             } catch (e: DomainException) {
                 call.credentialsPage(setup = true, error = e.code)
             }
+        }
+
+        // "Open dashboard" in the menu bar or tray: a single-use token, valid 60 s, opens the owner's
+        // session on this computer (specs/plan-phase1-security.md).
+        get("/admin") {
+            val token = call.request.queryParameters["t"].orEmpty()
+            val session = if (core.adminTokens.use(token)) core.auth.ownerSession() else null
+            if (session == null) return@get call.credentialsPage(setup = false, error = "web.admin.expired", status = HttpStatusCode.Forbidden)
+            call.response.cookies.append(
+                Cookie(SESSION_COOKIE, session, path = "/", httpOnly = true, maxAge = 12 * 60 * 60, extensions = mapOf("SameSite" to "Strict")),
+            )
+            call.respondRedirect("/")
         }
 
         get("/login") { call.credentialsPage(setup = false, error = null) }
@@ -298,7 +312,7 @@ private class Pages(private val core: Core, private val strings: Strings) {
         html.append("</main></body></html>")
         response.header("X-Content-Type-Options", "nosniff")
         response.header("Content-Security-Policy", "default-src 'self'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src 'self'; connect-src 'self'")
-        respondText(html.toString(), ContentType.Text.Html.withParameter("charset", "utf-8"), status)
+        respondText(withCsrf(html.toString()), ContentType.Text.Html.withParameter("charset", "utf-8"), status)
     }
 
     private fun StringBuilder.field(label: String, input: String) {
@@ -334,16 +348,9 @@ private class Pages(private val core: Core, private val strings: Strings) {
 
     /**
      * The posted form, or null after refusing a post from another site: the session cookie is
-     * SameSite=Strict, and the Origin header, when sent, must be this server.
+     * SameSite=Strict, every form carries the CSRF token, and the Origin, when sent, is this server.
      */
-    private suspend fun ApplicationCall.form(): Parameters? {
-        val origin = request.headers[HttpHeaders.Origin]
-        if (origin != null && origin != "null" && java.net.URI(origin).host != request.host()) {
-            respondText("", status = HttpStatusCode.Forbidden)
-            return null
-        }
-        return receiveParameters()
-    }
+    private suspend fun ApplicationCall.form(): Parameters? = postedForm()
 
     private suspend fun ApplicationCall.signIn(form: Parameters) {
         val (token, _) = core.auth.signIn(form["name"].orEmpty(), form["password"].orEmpty(), request.origin.remoteAddress)

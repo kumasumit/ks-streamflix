@@ -1,5 +1,8 @@
 package com.ks.streamflix.server.domain
 
+import com.ks.streamflix.api.Device
+import com.ks.streamflix.api.PairingApi
+
 import com.ks.streamflix.api.Item
 import com.ks.streamflix.api.Library
 import com.ks.streamflix.api.LibraryKind
@@ -26,6 +29,12 @@ class DomainException(val code: String, val kind: Kind) : Exception(code) {
 }
 
 /** Sign-in, sessions and the owner account. */
+/** Who made a request: [user], through a paired device ([deviceId]) or a session on this computer (null). */
+data class Principal(val user: User, val deviceId: Long?) {
+    /** Administration: the owner, on this computer only (never through a paired device). */
+    val admin: Boolean get() = user.owner && deviceId == null
+}
+
 class AuthService(
     private val store: Store,
     private val iterations: Int = Passwords.DEFAULT_ITERATIONS,
@@ -77,7 +86,63 @@ class AuthService(
         return token to stored.user
     }
 
-    suspend fun userFor(token: String): User? = store.run { userBySession(Passwords.tokenHash(token), SESSION_IDLE_MILLIS) }
+    suspend fun userFor(token: String): User? = principal(token)?.user
+
+    /** Who a token belongs to: a session (this computer) or a paired device's credential (`sfd1.<id>.<secret>`). */
+    suspend fun principal(token: String): Principal? {
+        if (!token.startsWith(PairingApi.CREDENTIAL_PREFIX)) {
+            return store.run { userBySession(Passwords.tokenHash(token), SESSION_IDLE_MILLIS) }?.let { Principal(it, null) }
+        }
+        val parts = token.removePrefix(PairingApi.CREDENTIAL_PREFIX).split('.')
+        val id = parts.getOrNull(0)?.toLongOrNull() ?: return null
+        val secret = parts.getOrNull(1) ?: return null
+        val now = clock()
+        return store.run {
+            val device = device(id) ?: return@run null
+            if (!java.security.MessageDigest.isEqual(device.secretHash.toByteArray(), Passwords.tokenHash(secret).toByteArray())) return@run null
+            // "Last seen" is kept to the minute, so a stream's requests do not each write.
+            if (now - device.lastSeen > 60_000) touchDevice(id, now)
+            userById(device.userId)?.user?.let { Principal(it, id) }
+        }
+    }
+
+    /** A session for the owner, for the app's own window on this computer (no password typed). */
+    suspend fun ownerSession(): String? {
+        val owner = store.run { users().firstOrNull { it.user.owner } } ?: return null
+        val token = Passwords.newToken()
+        store.run { addSession(Passwords.tokenHash(token), owner.user.id) }
+        return token
+    }
+
+    // ---- Paired devices (specs/plan-phase1-security.md) -----------------------------------------
+
+    private val revokedListeners = CopyOnWriteArrayList<(Set<Long>) -> Unit>()
+
+    /** Called with the ids of devices just revoked, so open streams and transcodes are stopped. */
+    fun onDevicesRevoked(listener: (Set<Long>) -> Unit) {
+        revokedListeners += listener
+    }
+
+    /** Makes a device for [userId] and returns its id and credential; the server keeps only a hash. */
+    suspend fun addDevice(userId: Long, name: String): Pair<Long, String> {
+        user(userId)
+        val secret = Passwords.newToken()
+        val clean = name.trim().take(64).ifEmpty { "Device" }
+        val id = store.run { addDevice(userId, clean, Passwords.tokenHash(secret)) }
+        return id to "${PairingApi.CREDENTIAL_PREFIX}$id.$secret"
+    }
+
+    suspend fun devices(): List<Device> = store.run { devices() }
+
+    /** The user behind device [id], if the device is still paired. */
+    suspend fun deviceHolder(id: Long): Principal? = store.run { device(id)?.let { d -> userById(d.userId)?.user?.let { Principal(it, id) } } }
+
+    /** Revokes a device: its next request is refused and its open streams are closed. */
+    suspend fun revokeDevice(id: Long) {
+        store.run { device(id) } ?: throw DomainException("devices.error.notFound", DomainException.Kind.NOT_FOUND)
+        store.run { removeDevice(id) }
+        revokedListeners.forEach { runCatching { it(setOf(id)) } }
+    }
 
     suspend fun signOut(token: String) = store.run { removeSession(Passwords.tokenHash(token)) }
 
@@ -102,7 +167,10 @@ class AuthService(
     /** Removes a user; the owner cannot be removed. */
     suspend fun removeUser(id: Long) {
         if (user(id).owner) throw DomainException("users.error.owner", DomainException.Kind.BAD_REQUEST)
+        val devices = store.run { deviceIdsOfUser(id) }.toSet()
+        // The user's devices go with them (cascade); their open streams are closed.
         store.run { removeUser(id) }
+        if (devices.isNotEmpty()) revokedListeners.forEach { runCatching { it(devices) } }
     }
 
     /** Sets a new password and ends the user's sessions. */

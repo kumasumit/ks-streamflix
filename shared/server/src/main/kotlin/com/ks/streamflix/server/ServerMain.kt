@@ -10,14 +10,14 @@ import kotlin.system.exitProcess
 
 /**
  * The command line shared by the macOS and Windows apps:
- * `[--headless] [--port N] [--bind HOST] [--data DIR] [--name NAME] [--library Name=movies|shows:FOLDER]...`
+ * `[--headless] [--port N] [--local-port N] [--bind HOST] [--data DIR] [--name NAME] [--library Name=movies|shows:FOLDER]...`
  */
 object ServerMain {
     class Options(val config: ServerConfig, val libraries: List<Triple<String, LibraryKind, String>>, val headless: Boolean)
 
     fun parse(args: Array<String>, defaultDataDir: Path, dev: Boolean = false): Options {
         var config = ServerConfig(dataDir = defaultDataDir)
-        if (dev) config = config.copy(dev = true, port = DiscoveryApi.DEV_PORT, name = "${config.name} DEV")
+        if (dev) config = config.copy(dev = true, port = DiscoveryApi.DEV_PORT, localPort = DiscoveryApi.DEV_PORT + 1, name = "${config.name} DEV")
         var headless = false
         val libraries = mutableListOf<Triple<String, LibraryKind, String>>()
         val it = args.iterator()
@@ -25,7 +25,8 @@ object ServerMain {
         while (it.hasNext()) {
             when (val arg = it.next()) {
                 "--headless" -> headless = true
-                "--port" -> config = config.copy(port = value(arg).toIntOrNull() ?: usage("--port needs a number"))
+                "--port" -> config = (value(arg).toIntOrNull() ?: usage("--port needs a number")).let { p -> config.copy(port = p, localPort = p + 1) }
+                "--local-port" -> config = config.copy(localPort = value(arg).toIntOrNull() ?: usage("--local-port needs a number"))
                 "--bind" -> config = config.copy(host = value(arg))
                 "--data" -> config = config.copy(dataDir = Paths.get(value(arg)))
                 "--name" -> config = config.copy(name = value(arg))
@@ -50,11 +51,11 @@ object ServerMain {
     }
 
     /** Starts the server, adds the command line's libraries, and scans every library in the background. */
-    fun start(options: Options, plugins: List<ServerPlugin>, log: (String) -> Unit = ::println): Pair<StreamflixServer, Int> {
+    fun start(options: Options, plugins: List<ServerPlugin>, log: (String) -> Unit = ::println): Pair<StreamflixServer, ServerPorts> {
         val server = StreamflixServer(options.config, plugins)
         runBlocking { options.libraries.forEach { (name, kind, folder) -> server.ensureLibrary(name, kind, folder) } }
-        val port = server.start()
-        log("KS StreamFlix ${options.config.version} is running: http://localhost:$port/  (data: ${options.config.dataDir})")
+        val ports = server.start()
+        log("KS StreamFlix ${options.config.version} is running: http://localhost:${ports.local}/ on this computer, https on port ${ports.network} for paired devices (server ID ${server.identity.id.take(16)}…, data: ${options.config.dataDir})")
         Thread({
             runBlocking {
                 server.libraries.libraries().forEach { library ->
@@ -64,7 +65,7 @@ object ServerMain {
                 }
             }
         }, "streamflix-startup-scan").apply { isDaemon = true }.start()
-        return server to port
+        return server to ports
     }
 
     /** Runs the server without a window until the process is stopped. */
@@ -77,7 +78,7 @@ object ServerMain {
     private fun usage(problem: String?): Nothing {
         problem?.let { System.err.println(it) }
         System.err.println(
-            "Usage: [--headless] [--port N] [--bind HOST] [--data DIR] [--name NAME] [--library Name=movies|shows:FOLDER]...",
+            "Usage: [--headless] [--port N] [--local-port N] [--bind HOST] [--data DIR] [--name NAME] [--library Name=movies|shows:FOLDER]...",
         )
         exitProcess(if (problem == null) 0 else 2)
     }

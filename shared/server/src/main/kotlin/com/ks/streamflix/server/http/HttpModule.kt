@@ -2,6 +2,8 @@ package com.ks.streamflix.server.http
 
 import com.ks.streamflix.api.ApiError
 import com.ks.streamflix.api.ApiV1
+import com.ks.streamflix.api.PairingApi
+import com.ks.streamflix.server.domain.StreamKeys
 import com.ks.streamflix.api.Credentials
 import com.ks.streamflix.api.ItemList
 import com.ks.streamflix.api.LibraryList
@@ -41,8 +43,33 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 
-/** The signed-in user of a request, and the token it used. */
-data class SessionPrincipal(val user: User, val token: String)
+/** The signed-in user of a request, the token it used, and its paired device (null: a session on this computer). */
+data class SessionPrincipal(val user: User, val token: String, val deviceId: Long? = null) {
+    /** Administration: the owner, on this computer only, never through a paired device. */
+    val admin: Boolean get() = user.owner && deviceId == null
+}
+
+private val LocalCall = io.ktor.util.AttributeKey<Boolean>("streamflix.local")
+
+/**
+ * True when the request came to the loopback listener from this computer (plain HTTP: setup,
+ * administration, the app's own window); false for the home-network TLS listener.
+ */
+val ApplicationCall.isLocal: Boolean get() = attributes.getOrNull(LocalCall) == true
+
+/** Administration (the owner on this computer); everything else answers "owner only". */
+fun ApplicationCall.requireAdmin() {
+    if (principal<SessionPrincipal>()?.admin != true) throw DomainException("auth.error.ownerOnly", DomainException.Kind.FORBIDDEN)
+}
+
+/** Host names a request on the loopback listener may carry (DNS-rebinding protection). */
+private fun loopbackHost(host: String?): Boolean {
+    val name = host?.lowercase()?.let { h -> if (h.startsWith("[")) h.substringBefore(']') + "]" else h.substringBefore(':') } ?: return false
+    return name == "localhost" || name == "127.0.0.1" || name == "[::1]"
+}
+
+private fun loopbackAddress(address: String): Boolean =
+    runCatching { java.net.InetAddress.getByName(address).isLoopbackAddress }.getOrDefault(false)
 
 /** The token of a request: `Authorization: Bearer <token>`, or the browser pages' cookie. */
 fun ApplicationCall.sessionToken(): String? =
@@ -51,7 +78,26 @@ fun ApplicationCall.sessionToken(): String? =
         ?: request.cookies[SESSION_COOKIE]?.ifEmpty { null }
 
 /** Installs the core: JSON, errors, sign-in, byte ranges, and the API; then the plugins' routes. */
-fun Application.coreModule(core: Core, pluginRoutes: List<Route.() -> Unit>) {
+fun Application.coreModule(core: Core, pluginRoutes: List<Route.() -> Unit>, localPort: () -> Int) {
+    // Which listener a request came to (specs/plan-phase1-security.md): the loopback one serves this
+    // computer only (setup, administration, pages); the TLS one serves paired devices the API only.
+    intercept(io.ktor.server.application.ApplicationCallPipeline.Setup) {
+        val call = context
+        val local = call.request.local.localPort == localPort() && loopbackAddress(call.request.local.remoteAddress)
+        call.attributes.put(LocalCall, local)
+        val path = call.request.local.uri.substringBefore('?')
+        if (local) {
+            if (!loopbackHost(call.request.headers[HttpHeaders.Host])) {
+                call.respond(HttpStatusCode.Forbidden, ApiError("auth.error.host"))
+                finish()
+            }
+        } else if (!path.startsWith(ApiV1.BASE + "/") || path == ApiV1.SETUP || path == ApiV1.LOGIN) {
+            // Setup, password sign-in and the pages exist only on the server computer.
+            val code = if (path == ApiV1.LOGIN || path == ApiV1.SETUP) "auth.error.pairDevice" else "auth.error.serverComputer"
+            call.respond(if (path.startsWith(ApiV1.BASE)) HttpStatusCode.Forbidden else HttpStatusCode.NotFound, ApiError(code))
+            finish()
+        }
+    }
     install(ContentNegotiation) { json(ApiV1.json) }
     install(PartialContent)
     install(StatusPages) {
@@ -62,9 +108,11 @@ fun Application.coreModule(core: Core, pluginRoutes: List<Route.() -> Unit>) {
         provider(SESSION_AUTH) {
             authenticate { context ->
                 val token = context.call.sessionToken()
-                val user = token?.let { core.auth.userFor(it) }
-                if (user != null) {
-                    context.principal(SessionPrincipal(user, token))
+                // On the home network only a paired device's credential counts; sessions live on this computer.
+                val usable = token?.takeIf { context.call.isLocal || it.startsWith(PairingApi.CREDENTIAL_PREFIX) }
+                val found = usable?.let { core.auth.principal(it) }
+                if (found != null) {
+                    context.principal(SessionPrincipal(found.user, usable, found.deviceId))
                 } else {
                     // "No credentials" also for an expired token, so pages with optional sign-in
                     // simply see no user; the API answers 401.
@@ -78,6 +126,7 @@ fun Application.coreModule(core: Core, pluginRoutes: List<Route.() -> Unit>) {
     }
     routing {
         apiRoutes(core)
+        pairingRoutes(core)
         pluginRoutes.forEach { it() }
     }
 }
@@ -99,9 +148,7 @@ private fun ApplicationCall.user(): User = principal<SessionPrincipal>()!!.user
  */
 suspend fun ApplicationCall.visibleItem(core: Core, id: Long): com.ks.streamflix.api.Item = core.access.item(user(), id)
 
-private fun ApplicationCall.requireOwner() {
-    if (!user().owner) throw DomainException("auth.error.ownerOnly", DomainException.Kind.FORBIDDEN)
-}
+private fun ApplicationCall.requireOwner() = requireAdmin()
 
 private fun ApplicationCall.longParam(name: String): Long =
     parameters[name]?.toLongOrNull() ?: throw DomainException("common.error.notFound", DomainException.Kind.NOT_FOUND)
@@ -175,7 +222,9 @@ private fun Route.apiRoutes(core: Core) {
             post("{id}/link") {
                 val id = call.longParam("id")
                 call.visibleItem(core, id)
-                val (key, expires) = core.streamKeys.create(id)
+                val principal = call.principal<SessionPrincipal>()!!
+                val holder = principal.deviceId?.let { StreamKeys.Holder.OfDevice(it) } ?: StreamKeys.Holder.OfUser(principal.user.id)
+                val (key, expires) = core.streamKeys.create(id, holder)
                 call.respond(StreamLink("${ApiV1.stream(id)}?key=$key", expires))
             }
         }
@@ -185,19 +234,36 @@ private fun Route.apiRoutes(core: Core) {
     authenticate(SESSION_AUTH, optional = true) {
         get("${ApiV1.ITEMS}/{id}/stream") {
             val id = call.longParam("id")
-            val key = call.request.queryParameters["key"]
-            val principal = call.principal<SessionPrincipal>()
-            if (principal == null && (key == null || !core.streamKeys.isValid(id, key))) {
-                throw DomainException("auth.error.signIn", DomainException.Kind.UNAUTHORIZED)
-            }
-            // A link's key was only made for someone allowed; a session is checked now.
-            if (principal != null && (key == null || !core.streamKeys.isValid(id, key))) core.access.item(principal.user, id)
+            val viewer = call.streamViewer(core, id)
             val file = core.libraries.fileOf(id)
             call.response.header(HttpHeaders.CacheControl, "private, max-age=3600")
-            // Byte ranges (seeking) come from the PartialContent plugin.
-            core.streaming.serving { call.respond(LocalPathContent(file, contentTypeOf(file.fileName.toString()))) }
+            // Byte ranges (seeking) come from the PartialContent plugin; revoking the device closes it.
+            core.openStreams.track(viewer.deviceId) {
+                core.streaming.serving { call.respond(LocalPathContent(file, contentTypeOf(file.fileName.toString()))) }
+            }
         }
     }
+}
+
+/**
+ * Who may watch item [id] in this request: the signed-in principal, or the holder of the link's
+ * `key` (a device still paired, a user still there), checked against the access rules now.
+ */
+suspend fun ApplicationCall.streamViewer(core: Core, id: Long): com.ks.streamflix.server.domain.Principal {
+    principal<SessionPrincipal>()?.let { p ->
+        core.access.item(p.user, id)
+        return com.ks.streamflix.server.domain.Principal(p.user, p.deviceId)
+    }
+    val key = request.queryParameters["key"] ?: throw DomainException("auth.error.signIn", DomainException.Kind.UNAUTHORIZED)
+    val viewer = when (val holder = core.streamKeys.holderOf(id, key)) {
+        is StreamKeys.Holder.OfDevice -> core.auth.deviceHolder(holder.deviceId)
+        is StreamKeys.Holder.OfUser -> runCatching { core.auth.user(holder.userId) }.getOrNull()?.let { com.ks.streamflix.server.domain.Principal(it, null) }
+        null -> null
+    } ?: throw DomainException("auth.error.signIn", DomainException.Kind.UNAUTHORIZED)
+    // A device's link is good only on the home network; a session's only on this computer.
+    if ((viewer.deviceId == null) != isLocal) throw DomainException("auth.error.signIn", DomainException.Kind.UNAUTHORIZED)
+    core.access.item(viewer.user, id)
+    return viewer
 }
 
 /** The MIME type of a video file, by its extension. */

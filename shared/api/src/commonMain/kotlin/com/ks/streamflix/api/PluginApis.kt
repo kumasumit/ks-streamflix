@@ -42,7 +42,15 @@ object DiscoveryApi {
 }
 
 @Serializable
-data class DiscoveryAnswer(val name: String, val port: Int, val version: String, val apiVersion: Int = ApiV1.VERSION)
+data class DiscoveryAnswer(
+    val name: String,
+    /** The TLS port. */
+    val port: Int,
+    val version: String,
+    val apiVersion: Int = ApiV1.VERSION,
+    /** The server ID to pin (SHA-256 of its public key); empty from servers before 1.5, which have no TLS. */
+    val serverId: String = "",
+)
 
 /** Plugin `media-info`: what ffprobe reads from a file. */
 object MediaInfoApi {

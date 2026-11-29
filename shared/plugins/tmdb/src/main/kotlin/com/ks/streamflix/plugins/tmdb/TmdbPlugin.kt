@@ -25,7 +25,8 @@ import io.ktor.server.auth.authenticate
 import io.ktor.server.auth.principal
 import io.ktor.server.request.host
 import io.ktor.server.request.receive
-import io.ktor.server.request.receiveParameters
+import com.ks.streamflix.server.http.postedForm
+import com.ks.streamflix.server.http.withCsrf
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondRedirect
 import io.ktor.server.response.respondText
@@ -126,11 +127,9 @@ class TmdbPlugin(
                 }
                 post("/plugins/tmdb") {
                     val user = call.principal<SessionPrincipal>()?.user ?: return@post call.respondRedirect("/login")
-                    val origin = call.request.headers[HttpHeaders.Origin]
-                    if (!user.owner || (origin != null && origin != "null" && URI(origin).host != call.request.host())) {
-                        return@post call.respondText("", status = HttpStatusCode.Forbidden)
-                    }
-                    val form = call.receiveParameters()
+                    if (!user.owner) return@post call.respondText("", status = HttpStatusCode.Forbidden)
+                    // The CSRF token and a same-origin Origin (specs/plan-phase1-security.md).
+                    val form = call.postedForm() ?: return@post
                     val old = load()
                     save(old.copy(enabled = form["enabled"] == "on", apiKey = form["key"]?.trim()?.ifEmpty { null } ?: old.apiKey, language = form["language"]?.trim()?.ifEmpty { null } ?: old.language))
                     call.respondRedirect("/plugins/tmdb?saved")
@@ -140,7 +139,8 @@ class TmdbPlugin(
     }
 
     private fun ApplicationCall.requireOwner() {
-        if (principal<SessionPrincipal>()?.user?.owner != true) throw DomainException("auth.error.ownerOnly", DomainException.Kind.FORBIDDEN)
+        // The owner on the server computer only, never through a paired device.
+        if (principal<SessionPrincipal>()?.admin != true) throw DomainException("auth.error.ownerOnly", DomainException.Kind.FORBIDDEN)
     }
 
     // ---- Looking things up -------------------------------------------------------------------------
@@ -236,7 +236,7 @@ button{height:2.25rem;border:0;border-radius:8px;background:#18181b;color:#fafaf
 <button>${t("common.save")}</button></form>
 <p class=m>${t("details.attribution.tmdb")}</p></body></html>"""
         response.headers.append("Content-Security-Policy", "default-src 'self'; style-src 'unsafe-inline'")
-        respondText(html, ContentType.Text.Html.withParameter("charset", "utf-8"))
+        respondText(withCsrf(html), ContentType.Text.Html.withParameter("charset", "utf-8"))
     }
 
     private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;")

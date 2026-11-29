@@ -9,13 +9,16 @@ import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * Signed stream links for players that cannot send the sign-in header (KS JaiPlayer, a browser
- * tab, another player): `?key=<expiry>.<HMAC-SHA256(item, expiry)>`, valid for one item until it
- * expires. The secret is kept in the data folder, so links survive a restart.
+ * Signed stream links for players that cannot send the sign-in header (KS JaiPlayer's module, a
+ * browser tab, another player): `?key=<expiry>.<holder>.<HMAC-SHA256(item, expiry, holder)>`. A link
+ * belongs to one item and one holder (a paired device or a user's session), must be used within
+ * 10 minutes and stays valid while it is in use; revoking the device or removing the user ends it
+ * at once (specs/plan-phase1-security.md). The secret is kept in the data folder.
  */
 class StreamKeys(secretFile: Path, private val clock: () -> Long = System::currentTimeMillis) {
     companion object {
-        const val LIFETIME_MILLIS = 6L * 60 * 60 * 1000
+        /** A link must be first used within this time, and stays valid while it is used at least this often. */
+        const val LIFETIME_MILLIS = 10L * 60 * 1000
     }
 
     private val secret: ByteArray = if (Files.exists(secretFile)) {
@@ -28,21 +31,54 @@ class StreamKeys(secretFile: Path, private val clock: () -> Long = System::curre
         }
     }
     private val b64 = Base64.getUrlEncoder().withoutPadding()
+    /** When each key was last used: a stream keeps its link alive; an idle one ends after [LIFETIME_MILLIS]. */
+    private val lastUse = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
-    /** A key for [itemId] and its expiry time. */
-    fun create(itemId: Long): Pair<String, Long> {
+    /** Who a link was made for: a paired device, or a user's session on this computer. */
+    sealed interface Holder {
+        data class OfDevice(val deviceId: Long) : Holder
+        data class OfUser(val userId: Long) : Holder
+    }
+
+    /** A key for [itemId], made for [holder], and the time by which it must first be used. */
+    fun create(itemId: Long, holder: Holder): Pair<String, Long> {
         val expires = clock() + LIFETIME_MILLIS
-        return "$expires.${sign(itemId, expires)}" to expires
+        val who = holder.code()
+        return "$expires.$who.${sign(itemId, expires, who)}" to expires
     }
 
-    fun isValid(itemId: Long, key: String): Boolean {
-        val expires = key.substringBefore('.', "").toLongOrNull() ?: return false
-        if (expires < clock()) return false
-        return MessageDigest.isEqual(sign(itemId, expires).toByteArray(), key.substringAfter('.').toByteArray())
+    /**
+     * The holder of a valid [key] for [itemId], or null. The caller still checks that the holder
+     * may watch (device not revoked, user not removed, the item visible to them).
+     */
+    fun holderOf(itemId: Long, key: String): Holder? {
+        val parts = key.split('.')
+        if (parts.size != 3) return null
+        val expires = parts[0].toLongOrNull() ?: return null
+        val who = parts[1]
+        if (!MessageDigest.isEqual(sign(itemId, expires, who).toByteArray(), parts[2].toByteArray())) return null
+        val now = clock()
+        val used = lastUse[key]
+        if (now > expires && (used == null || now - used > LIFETIME_MILLIS)) {
+            lastUse.remove(key)
+            return null
+        }
+        lastUse[key] = now
+        if (lastUse.size > 10_000) lastUse.entries.removeIf { now - it.value > LIFETIME_MILLIS }
+        return when {
+            who.startsWith("d") -> who.drop(1).toLongOrNull()?.let { Holder.OfDevice(it) }
+            who.startsWith("u") -> who.drop(1).toLongOrNull()?.let { Holder.OfUser(it) }
+            else -> null
+        }
     }
 
-    private fun sign(itemId: Long, expires: Long): String {
+    private fun Holder.code() = when (this) {
+        is Holder.OfDevice -> "d$deviceId"
+        is Holder.OfUser -> "u$userId"
+    }
+
+    private fun sign(itemId: Long, expires: Long, who: String): String {
         val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(secret, "HmacSHA256")) }
-        return b64.encodeToString(mac.doFinal("$itemId:$expires".toByteArray()))
+        return b64.encodeToString(mac.doFinal("$itemId:$expires:$who".toByteArray()))
     }
 }

@@ -10,7 +10,11 @@ CREATE TABLE item (
     series TEXT,
     season INTEGER,
     episode INTEGER,
-    added_at INTEGER NOT NULL
+    added_at INTEGER NOT NULL,
+    -- 0 while its drive or folder is missing: listed as unavailable, never deleted for that.
+    available INTEGER NOT NULL DEFAULT 1,
+    -- Size and a hash of the first and last 1 MB, to find the item again after a move or rename.
+    fingerprint TEXT
 );
 
 CREATE INDEX item_library ON item(library_id);
@@ -32,3 +36,16 @@ WHERE id = ?;
 
 deleteItem:
 DELETE FROM item WHERE id = ?;
+
+setAvailable:
+UPDATE item SET available = ? WHERE id = ?;
+
+setLibraryAvailable:
+UPDATE item SET available = ? WHERE library_id = ? AND path LIKE ? ESCAPE '\';
+
+setFingerprint:
+UPDATE item SET fingerprint = ? WHERE id = ?;
+
+movedItem:
+UPDATE item SET path = ?, size = ?, modified = ?, kind = ?, title = ?, year = ?, series = ?, season = ?, episode = ?, available = 1
+WHERE id = ?;

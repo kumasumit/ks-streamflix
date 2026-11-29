@@ -106,6 +106,29 @@ class Store private constructor(url: String) : AutoCloseable {
 
     private fun User.toApi() = ApiUser(id, name, is_owner == 1L)
 
+    // ---- Paired devices --------------------------------------------------------------------------
+
+    /** A stored device: its user and the hash of its credential's secret. */
+    data class StoredDevice(val id: Long, val userId: Long, val name: String, val secretHash: String, val lastSeen: Long)
+
+    fun addDevice(userId: Long, name: String, secretHash: String): Long = db.transactionWithResult {
+        val t = now()
+        db.deviceQueries.insertDevice(userId, name, secretHash, t, t)
+        db.userQueries.lastId().executeAsOne()
+    }
+
+    fun device(id: Long): StoredDevice? = db.deviceQueries.deviceById(id).executeAsOneOrNull()?.let { StoredDevice(it.id, it.user_id, it.name, it.secret_hash, it.last_seen) }
+
+    fun devices(): List<com.ks.streamflix.api.Device> = db.deviceQueries.allDevices().executeAsList().map {
+        com.ks.streamflix.api.Device(it.id, it.name, it.user_id, it.user_name, it.created_at, it.last_seen)
+    }
+
+    fun deviceIdsOfUser(userId: Long): List<Long> = db.deviceQueries.devicesOfUser(userId).executeAsList()
+
+    fun touchDevice(id: Long, at: Long) = db.deviceQueries.touchDevice(at, id)
+
+    fun removeDevice(id: Long) = db.deviceQueries.deleteDevice(id)
+
     // ---- Libraries -------------------------------------------------------------------------------
 
     fun addLibrary(name: String, kind: LibraryKind, folders: List<String>): ApiLibrary = db.transactionWithResult {

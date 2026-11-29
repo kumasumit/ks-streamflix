@@ -1,0 +1,31 @@
+-- Paired devices (specs/plan-phase1-security.md): one credential each, kept as a SHA-256 hash.
+-- Revoking a device deletes its row; removing a user removes their devices.
+CREATE TABLE device (
+    id INTEGER NOT NULL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES user(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    secret_hash TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    last_seen INTEGER NOT NULL
+);
+
+CREATE INDEX device_user ON device(user_id);
+
+insertDevice:
+INSERT INTO device(user_id, name, secret_hash, created_at, last_seen) VALUES (?, ?, ?, ?, ?);
+
+deviceById:
+SELECT * FROM device WHERE id = ?;
+
+allDevices:
+SELECT device.id, device.user_id, device.name, device.created_at, device.last_seen, user.name AS user_name
+FROM device JOIN user ON user.id = device.user_id ORDER BY device.last_seen DESC;
+
+devicesOfUser:
+SELECT id FROM device WHERE user_id = ?;
+
+touchDevice:
+UPDATE device SET last_seen = ? WHERE id = ?;
+
+deleteDevice:
+DELETE FROM device WHERE id = ?;

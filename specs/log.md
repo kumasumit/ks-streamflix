@@ -1,4 +1,5 @@
 # 2026-11-29
+* **Update**: [Phase 1](plan-phase1-security.md) server: persistent identity and TLS-only network listener (Netty), loopback-only setup and pages, single-use dashboard token, CSRF, J-PAKE PIN pairing, device credentials, revocation closing open streams, device-bound stream links and transcode sessions. New dependencies: `ktor-server-netty` (CIO has no TLS), Bouncy Castle `bcprov`/`bcpkix` 1.82 (certificate, J-PAKE).
 * **Added**: [Phase 1 plan](plan-phase1-security.md): scope from the approved architecture review. [Progress](progress.md): active, phase 1.
 - progress: StreamFlix paused (owner) until JaiPlayer is stable and StreamFlix is authorized; pull request #1 stays open.
 - progress: DEV build 1.5.0 at `e060e8a` (pin `be62c80`, detail screen fix), rechecked on the TV and the Pixel; CI passes at `26b1923`.

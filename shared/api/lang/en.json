@@ -24,5 +24,13 @@
   "users.error.notFound": "This user doesn’t exist.",
   "users.error.exists": "A user with this name already exists.",
   "users.error.owner": "The owner can’t be removed.",
-  "users.error.wrongPassword": "The current password is wrong."
+  "users.error.wrongPassword": "The current password is wrong.",
+  "auth.error.pairDevice": "Pair this device with the server: on the server computer, open the dashboard and choose Pair a device.",
+  "auth.error.serverComputer": "This page opens only on the server computer.",
+  "auth.error.host": "This address is not allowed. Open StreamFlix at localhost on the server computer.",
+  "pair.error.none": "No pairing is open. On the server computer, choose Pair a device to show a PIN.",
+  "pair.error.wrongPin": "The PIN is wrong, or another device answered. Check the PIN and try again.",
+  "pair.error.tooMany": "Too many pairing attempts. Start a new pairing on the server computer later.",
+  "pair.error.invalid": "The pairing request could not be read.",
+  "devices.error.notFound": "This device isn’t paired."
 }

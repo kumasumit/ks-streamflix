@@ -25,7 +25,7 @@ class DiscoveryPlugin(private val udpPort: Int = DiscoveryApi.PORT) : ServerPlug
 
     override fun install(context: PluginContext) {
         var socket: DatagramSocket? = null
-        context.onStarted { httpPort ->
+        context.onStarted { httpPort -> // the TLS port; the answer only suggests a server, the device checks its ID
             val s = try {
                 DatagramSocket(null).apply {
                     reuseAddress = true
@@ -38,7 +38,7 @@ class DiscoveryPlugin(private val udpPort: Int = DiscoveryApi.PORT) : ServerPlug
             socket = s
             boundPort = s.localPort
             val info = runBlocking { context.core.info() }
-            val answer = ApiV1.json.encodeToString(DiscoveryAnswer(info.name, httpPort, info.version)).toByteArray()
+            val answer = ApiV1.json.encodeToString(DiscoveryAnswer(info.name, httpPort, info.version, serverId = info.serverId)).toByteArray()
             Thread({
                 val buffer = ByteArray(256)
                 while (!s.isClosed) {

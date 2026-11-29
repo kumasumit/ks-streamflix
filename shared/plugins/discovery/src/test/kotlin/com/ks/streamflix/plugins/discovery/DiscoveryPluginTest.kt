@@ -28,7 +28,8 @@ class DiscoveryPluginTest {
                 val packet = DatagramPacket(buffer, buffer.size)
                 client.receive(packet)
                 val answer = ApiV1.json.decodeFromString<DiscoveryAnswer>(String(packet.data, 0, packet.length))
-                assertEquals(DiscoveryAnswer("test", s.port, "0.0.0"), answer)
+                // The TLS port and the server ID to pin (specs/plan-phase1-security.md).
+                assertEquals(DiscoveryAnswer("test", s.ports.network, "0.0.0", serverId = s.server.identity.id), answer)
 
                 client.soTimeout = 500
                 ask("something else")

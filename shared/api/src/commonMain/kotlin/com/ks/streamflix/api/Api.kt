@@ -36,6 +36,10 @@ data class ServerInfo(
     val setupNeeded: Boolean,
     /** A DEV build's server (specs/dev-variant.md). */
     val dev: Boolean = false,
+    /** The server ID: SHA-256 (hex) of its public key, which paired devices pin. Empty from servers before 1.5. */
+    val serverId: String = "",
+    /** The home-network (TLS) port. */
+    val port: Int = 0,
 )
 
 @Serializable

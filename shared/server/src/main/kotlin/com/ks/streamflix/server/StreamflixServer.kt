@@ -13,10 +13,12 @@ import com.ks.streamflix.server.lang.Strings
 import com.ks.streamflix.server.plugin.Core
 import com.ks.streamflix.server.plugin.PluginContext
 import com.ks.streamflix.server.plugin.ServerPlugin
-import io.ktor.server.cio.CIO
+import com.ks.streamflix.server.domain.ServerIdentity
 import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.connector
 import io.ktor.server.engine.embeddedServer
+import io.ktor.server.engine.sslConnector
+import io.ktor.server.netty.Netty
 import kotlinx.coroutines.runBlocking
 import java.net.InetAddress
 import java.nio.file.Files
@@ -24,9 +26,12 @@ import java.nio.file.Path
 
 data class ServerConfig(
     val dataDir: Path,
+    /** The home-network port: TLS only, with the server's own key (paired devices). */
     val port: Int = DEFAULT_PORT,
-    /** `0.0.0.0` serves the home network; `127.0.0.1` only this computer. */
+    /** The address of the TLS listener: `0.0.0.0` serves the home network, `127.0.0.1` only this computer. */
     val host: String = "0.0.0.0",
+    /** Plain HTTP on the loopback address only: this computer (setup, administration, the app's own window). */
+    val localPort: Int = if (port == 0) 0 else port + 1,
     val name: String = runCatching { InetAddress.getLocalHost().hostName }.getOrDefault("KS StreamFlix"),
     val version: String = System.getProperty("streamflix.version") ?: "0.0.0",
     val passwordIterations: Int = Passwords.DEFAULT_ITERATIONS,
@@ -38,6 +43,9 @@ data class ServerConfig(
     }
 }
 
+/** The two listeners' ports: [local] (plain HTTP, loopback only) and [network] (TLS). */
+data class ServerPorts(val local: Int, val network: Int)
+
 /** The server: the core plus the [plugins] an app includes. */
 class StreamflixServer(private val config: ServerConfig, plugins: List<ServerPlugin>) : AutoCloseable {
     private val store: Store
@@ -46,10 +54,13 @@ class StreamflixServer(private val config: ServerConfig, plugins: List<ServerPlu
     val strings: Strings
     private val engine: EmbeddedServer<*, *>
     private val contexts: List<PluginContext>
+    private val core: Core
     /** Whether a stream is being watched (the desktop app keeps the computer awake meanwhile). */
     val streaming: com.ks.streamflix.server.domain.StreamActivity
     /** The server's name, shown by clients. */
     val name: String get() = config.name
+    /** The persistent key and certificate; [ServerIdentity.id] is what clients pin. */
+    val identity: ServerIdentity = ServerIdentity.loadOrCreate(config.dataDir.resolve("identity"))
 
     init {
         val ids = plugins.map { it.id }
@@ -59,27 +70,47 @@ class StreamflixServer(private val config: ServerConfig, plugins: List<ServerPlu
         auth = AuthService(store, config.passwordIterations)
         libraries = LibraryService(store)
         strings = Strings(listOf("common", "core") + ids)
-        val core = Core(auth, libraries, StreamKeys(config.dataDir.resolve("stream-key")), DetailsService(config.dataDir.resolve("cache/images"))) { ServerInfo(config.name, config.version, setupNeeded = auth.setupNeeded(), dev = config.dev) }
+        val pairing = com.ks.streamflix.server.domain.PairingService(auth, identity.id, { config.name })
+        core = Core(auth, libraries, StreamKeys(config.dataDir.resolve("stream-key")), DetailsService(config.dataDir.resolve("cache/images")), pairing) { ServerInfo(config.name, config.version, setupNeeded = auth.setupNeeded(), dev = config.dev, serverId = identity.id, port = networkPort) }
         streaming = core.streaming
         contexts = plugins.map { plugin ->
             PluginContext(core, strings, config.dataDir.resolve("plugins").resolve(plugin.id)).also(plugin::install)
         }
         val routes = contexts.flatMap { it.routes }
-        engine = embeddedServer(CIO, configure = {
+        engine = embeddedServer(Netty, configure = {
             connector {
+                host = "127.0.0.1"
+                port = config.localPort
+            }
+            sslConnector(identity.keyStore, ServerIdentity.ALIAS, { identity.keyStorePassword }, { identity.keyStorePassword }) {
                 host = config.host
                 port = config.port
             }
-        }) { coreModule(core, routes) }
+        }) { coreModule(core, routes) { localPort } }
     }
 
-    /** Starts listening and returns the port (useful when [ServerConfig.port] is 0). */
-    fun start(): Int {
+    @Volatile private var localPort = -1
+    @Volatile private var networkPort = 0
+
+    /** Starts listening and returns both ports (useful when the configured ones are 0). */
+    fun start(): ServerPorts {
         engine.start(wait = false)
-        val port = runBlocking { engine.engine.resolvedConnectors().first().port }
-        contexts.forEach { c -> c.startListeners.forEach { it(port) } }
-        return port
+        val connectors = runBlocking { engine.engine.resolvedConnectors() }
+        val ports = ServerPorts(
+            local = connectors.first { it.type != io.ktor.server.engine.ConnectorType.HTTPS }.port,
+            network = connectors.first { it.type == io.ktor.server.engine.ConnectorType.HTTPS }.port,
+        )
+        localPort = ports.local
+        networkPort = ports.network
+        contexts.forEach { c -> c.startListeners.forEach { it(ports.network) } }
+        return ports
     }
+
+    /** "Open dashboard": the browser page on this computer with a single-use token (valid 60 s). */
+    fun dashboardLink(): String = "http://localhost:$localPort/admin?t=${core.adminTokens.issue()}"
+
+    /** A session for the owner, for the app's own window (it runs on this computer). */
+    fun ownerSession(): String? = runBlocking { auth.ownerSession() }
 
     /** Adds the library [name] unless it exists. For the command line and tests. */
     suspend fun ensureLibrary(name: String, kind: LibraryKind, folder: String) =
