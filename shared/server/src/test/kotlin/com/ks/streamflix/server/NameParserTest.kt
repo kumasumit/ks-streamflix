@@ -54,4 +54,16 @@ class NameParserTest {
         assertTrue(NameParser.isExtra(listOf("film-sample.mkv")))
         assertFalse(NameParser.isExtra(listOf("Sampled Lives (2020).mkv")))
     }
+
+    /** Release folders carry the season in their name; the series is the same without it. */
+    @Test fun aSeasonInTheFolderNameIsNotPartOfTheSeries() {
+        assertEquals(
+            ParsedName(ItemKind.EPISODE, "Ishqa Ishqa S01E03", null, "Ishqa Ishqa", 1, 3),
+            show("Ishqa.Ishqa.S01.720p.Hindi.WEB-DL.5.1.ESub.x264-Group", "Ishqa.Ishqa.S01E03.720p.Hindi.WEB-DL.5.1.ESub.x264-Group.mkv"),
+        )
+        assertEquals("Love", show("Love.S01.720p.WEB-DL.Hindi.5.1-Tamil.5.1.ESub.x264-Group", "Love.S01E05.720p.mkv").series)
+        assertEquals("Night Shift", show("Night Shift Season 2", "Night Shift S02E01.mkv").series)
+        assertEquals("Night Shift", show("Night Shift (S03)", "Night Shift S03E01.mkv").series)
+        assertEquals("56 Days", show("56 Days", "56.Days.S01E01.mkv").series)
+    }
 }
