@@ -52,5 +52,7 @@
   "qr.error.none": "This QR code is no longer valid. Show a new one on the server computer.",
   "qr.error.session": "Pairing was interrupted. Try again.",
   "qr.error.wrong": "This QR code doesn’t match the one the server shows now. Show a new one and try again.",
-  "qr.error.tooMany": "Too many pairing attempts. Try again later."
+  "qr.error.tooMany": "Too many pairing attempts. Try again later.",
+  "auth.error.tooManyLater": "Too many attempts. Try again later.",
+  "remote.error.notAllowed": "This device may not connect from outside the home. The administrator can allow it on the server’s dashboard."
 }

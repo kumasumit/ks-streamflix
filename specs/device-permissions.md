@@ -18,7 +18,7 @@ Only the administrator (the owner on the server computer) changes them, on the d
 | Name | given at pairing | 1 to 64 characters; shown on the dashboard, in the device list and in the app's Settings |
 | Profiles | the paired one | As in [Viewing profiles](viewing-profiles.md); the same stored list |
 | Libraries | all (also later ones) | Or only the ticked ones, possibly none. A device sees a library only when **both** its profile and the device allow it, so it never widens a profile; it limits the owner's profile too |
-| Remote access | off | Stored and shown. **Nothing uses it yet** |
+| Remote access | off | Stored and shown. Used only by [train 2D’s remote listener](remote-listener.md) |
 
 ## Enforcement
 
@@ -26,7 +26,7 @@ Only the administrator (the owner on the server computer) changes them, on the d
 - Taking a library away closes the device's open answers at once (the suite's limit: 15 seconds). A player asks again for what is still allowed. A running FFmpeg conversion serves nothing more and ends when idle.
 - A photo album with nothing the device may see is not listed to it, not even its name.
 - With flag B, adding, scanning and removing libraries from the browser pages needs a session on the server computer, never a device (the owner's profile included).
-- **Train 2D:** its remote listener must ask `Core.mayConnectRemotely(device)` on every request and close the device's open streams when the answer turns false. It is false for an unknown device, with nothing saved, and with the flag off.
+- **Train 2D:** its [remote listener](remote-listener.md) asks `Core.mayConnectRemotely(device)` on every request and closes the device's remote connections when the answer turns false. It is false for an unknown device, with nothing saved, and with the flag off.
 
 ## API
 

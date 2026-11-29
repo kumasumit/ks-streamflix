@@ -59,6 +59,10 @@ data class DevicePrincipal(val deviceId: Long)
 
 private val LocalCall = io.ktor.util.AttributeKey<Boolean>("streamflix.local")
 private val HomePageCall = io.ktor.util.AttributeKey<Boolean>("streamflix.homePage")
+private val RemoteCall = io.ktor.util.AttributeKey<Boolean>("streamflix.remote")
+
+/** True when the request came to the remote listener (phase 2, train D; [RemoteListener]). */
+val ApplicationCall.isRemote: Boolean get() = attributes.getOrNull(RemoteCall) == true
 
 /**
  * True when the request came to the loopback listener from this computer (plain HTTP: setup,
@@ -106,13 +110,22 @@ fun ApplicationCall.sessionToken(): String? =
         ?.substring(7)?.trim()?.ifEmpty { null }
         ?: request.cookies[SESSION_COOKIE]?.ifEmpty { null }
 
-/** Installs the core: JSON, errors, sign-in, byte ranges, and the API; then the plugins' routes. */
-fun Application.coreModule(core: Core, pluginRoutes: List<Route.() -> Unit>, localPort: () -> Int, networkPort: () -> Int) {
+/**
+ * Installs the core: JSON, errors, sign-in, byte ranges, and the API; then the plugins' routes. With
+ * [remote], for the remote listener's own server: nothing passes but what that listener admits, and
+ * there are no pairing routes at all.
+ */
+fun Application.coreModule(core: Core, pluginRoutes: List<Route.() -> Unit>, localPort: () -> Int, networkPort: () -> Int, remote: RemoteListener? = null) {
     // Which listener a request came to (specs/plan-phase1-security.md): the loopback one serves this
     // computer only (setup, administration, pages); the TLS one serves paired devices the API only,
     // and the pages a plugin has opened to the home network (specs/network-admin.md).
     intercept(io.ktor.server.application.ApplicationCallPipeline.Setup) {
         val call = context
+        if (remote != null) {
+            call.attributes.put(RemoteCall, true)
+            if (!remote.admit(call, core.remoteRoutes)) finish()
+            return@intercept
+        }
         val local = call.request.local.localPort == localPort() && loopbackAddress(call.request.local.remoteAddress)
         call.attributes.put(LocalCall, local)
         val path = call.request.local.uri.substringBefore('?')
@@ -185,7 +198,7 @@ fun Application.coreModule(core: Core, pluginRoutes: List<Route.() -> Unit>, loc
     }
     routing {
         apiRoutes(core)
-        pairingRoutes(core)
+        if (remote == null) pairingRoutes(core)
         pluginRoutes.forEach { it() }
     }
 }

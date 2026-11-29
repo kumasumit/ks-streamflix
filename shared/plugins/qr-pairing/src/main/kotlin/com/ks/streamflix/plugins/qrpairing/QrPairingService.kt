@@ -7,7 +7,9 @@ import com.ks.streamflix.api.QrPaired
 import com.ks.streamflix.api.QrProve
 import com.ks.streamflix.pairing.QrPairing
 import com.ks.streamflix.pairing.hex
+import com.ks.streamflix.server.domain.AttemptLimit
 import com.ks.streamflix.server.domain.DomainException
+import com.ks.streamflix.server.domain.PairingService
 import com.ks.streamflix.server.plugin.Core
 import java.security.SecureRandom
 
@@ -40,6 +42,8 @@ class QrPairingService(
 
     private var window: Window? = null
     private val failures = ArrayList<Long>()
+    /** Phase 2, train D: a caller's wrong proofs also lock it out, for longer each time. */
+    private val callers = if (core.hardened) AttemptLimit(clock, PairingService.CALLER_ATTEMPTS, PairingService.LOCKOUT_MILLIS, PairingService.LONGEST_LOCKOUT_MILLIS) else null
     /** The name of the device the last window paired, for the owner's page. */
     @Volatile var paired: String? = null
         private set
@@ -86,21 +90,24 @@ class QrPairingService(
      * Step 2: [issued] is the nonce taken from this request's connection (null: none was issued
      * here, so nothing is checked and nothing counts). A right proof spends the secret.
      */
-    suspend fun prove(request: QrProve, issued: Issued?): QrPaired {
+    suspend fun prove(request: QrProve, issued: Issued?, caller: String = ""): QrPaired {
         if (issued == null || issued.expires <= clock()) throw DomainException("qr.error.session", DomainException.Kind.CONFLICT)
         val info = core.info()
         val spent = synchronized(this) {
             val open = current() ?: throw gone()
             checkBudget()
+            if (callers?.locked(caller) == true) throw DomainException("qr.error.tooMany", DomainException.Kind.TOO_MANY)
             val right = request.deviceName.length <= NAME_MAX &&
                 QrPairing.matches(QrPairing.deviceProof(open.secret, info.serverId, issued.nonce, request.deviceName), request.proof)
             if (!right) {
                 failures += clock()
+                callers?.failed(caller)
                 if (++open.failures >= ATTEMPTS) window = null
                 throw DomainException("qr.error.wrong", DomainException.Kind.UNAUTHORIZED)
             }
             // Spent now, before anything can fail: no second use, even at the same time.
             window = null
+            callers?.succeeded(caller)
             open
         }
         if (core.auth.userCreatedAt(spent.userId) != spent.userSince) throw gone()

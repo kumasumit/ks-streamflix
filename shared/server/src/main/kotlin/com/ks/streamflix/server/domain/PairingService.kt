@@ -22,12 +22,18 @@ class PairingService(
     private val serverName: () -> String,
     private val clock: () -> Long = System::currentTimeMillis,
     private val random: SecureRandom = SecureRandom(),
+    /** Phase 2, train D: a caller's wrong PINs also lock it out, for longer each time. */
+    hardened: Boolean = false,
 ) {
     companion object {
         const val WINDOW_MILLIS = 5 * 60_000L
         const val ATTEMPTS = 3
         const val FAILURES_PER_HOUR = 10
         private const val RUN_MILLIS = 60_000L
+        /** Train D: a caller's wrong tries, across windows, before it is locked out. */
+        const val CALLER_ATTEMPTS = 5
+        const val LOCKOUT_MILLIS = 5 * 60_000L
+        const val LONGEST_LOCKOUT_MILLIS = 16L * 60 * 60 * 1000
     }
 
     /** The open pairing window: its PIN, for which user, until when, and wrong PINs so far. */
@@ -38,6 +44,11 @@ class PairingService(
     @Volatile private var window: Window? = null
     private val runs = ConcurrentHashMap<String, Run>()
     private val failures = CopyOnWriteArrayList<Long>()
+    private val callers = if (hardened) AttemptLimit(clock, CALLER_ATTEMPTS, LOCKOUT_MILLIS, LONGEST_LOCKOUT_MILLIS) else null
+
+    private fun checkCaller(caller: String) {
+        if (callers?.locked(caller) == true) throw DomainException("pair.error.tooMany", DomainException.Kind.TOO_MANY)
+    }
 
     /** Opens a window for [userId] (closing any other) and returns it, PIN included, to show the owner. */
     suspend fun open(userId: Long): Window {
@@ -55,7 +66,8 @@ class PairingService(
     }
 
     /** Step 1: the device's J-PAKE round 1 in, the server's rounds 1 and 2 out. */
-    fun start(request: PairStart): PairStarted {
+    fun start(request: PairStart, caller: String = ""): PairStarted {
+        checkCaller(caller)
         val w = current() ?: throw DomainException("pair.error.none", DomainException.Kind.NOT_FOUND)
         checkBudget()
         val now = clock()
@@ -79,7 +91,8 @@ class PairingService(
      * with the pairing key. [certificateFingerprint] is the server's own certificate: a device that
      * saw another one (a machine in the middle) derived another key, and its confirmation fails.
      */
-    suspend fun finish(request: PairFinish, certificateFingerprint: String): PairDone {
+    suspend fun finish(request: PairFinish, certificateFingerprint: String, caller: String = ""): PairDone {
+        checkCaller(caller)
         val run = runs.remove(request.pairingId) ?: throw DomainException("pair.error.none", DomainException.Kind.NOT_FOUND)
         val w = current() ?: throw DomainException("pair.error.none", DomainException.Kind.NOT_FOUND)
         val key = try {
@@ -91,10 +104,12 @@ class PairingService(
         }
         if (key == null || !Pairing.confirmMatches(key, Pairing.CLIENT, request.pairingId, request.confirm)) {
             failed(w)
+            callers?.failed(caller)
             throw DomainException("pair.error.wrongPin", DomainException.Kind.UNAUTHORIZED)
         }
         // One success per window: it closes now.
         close()
+        callers?.succeeded(caller)
         val (deviceId, credential) = auth.addDevice(run.userId, run.deviceName)
         return PairDone(serverId, serverName(), deviceId, Pairing.confirm(key, Pairing.SERVER, request.pairingId), Pairing.seal(key, credential.toByteArray(), random))
     }

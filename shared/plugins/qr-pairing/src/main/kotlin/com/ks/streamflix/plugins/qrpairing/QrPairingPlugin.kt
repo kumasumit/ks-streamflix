@@ -44,7 +44,7 @@ class QrPairingPlugin(
             }
             post(QrPairingApi.PROVE) {
                 val issued = challenges.take(call)
-                call.respond(pairing.prove(call.receive<QrProve>(), issued))
+                call.respond(pairing.prove(call.receive<QrProve>(), issued, call.request.local.remoteAddress))
             }
             pages.routes(this)
         }

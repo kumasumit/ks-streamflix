@@ -13,6 +13,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,10 +36,13 @@ import com.ks.streamflix.client.resources.client_desktop_tray_open
 import com.ks.streamflix.client.resources.client_desktop_tray_quit
 import com.ks.streamflix.client.resources.client_desktop_tray_running
 import com.ks.streamflix.client.resources.client_desktop_tray_running_text
+import com.ks.streamflix.client.resources.client_desktop_tray_stop_remote
 import com.ks.streamflix.client.resources.client_desktop_tray_tooltip
 import com.ks.streamflix.client.settings.resolveLanguage
 import java.awt.desktop.AppReopenedListener
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlin.concurrent.thread
 import java.util.Timer
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.timerTask
@@ -156,9 +160,21 @@ fun runDesktopApp(args: Array<String>, dataDir: Path, serverPlugins: List<Server
         }
         val state by vm.state.collectAsState()
         val trayState = rememberTrayState()
+        // "Stop remote access" (phase 2, train D): offered while it is on.
+        val remote = server.remoteAccess
+        var remoteOn by remember { mutableStateOf(false) }
+        if (remote != null) {
+            LaunchedEffect(Unit) {
+                while (true) {
+                    remoteOn = remote.isOn
+                    delay(1_000)
+                }
+            }
+        }
         ProvideLanguage(resolveLanguage(state.language, vm.host.preferredLanguages)) {
             val runningTitle = stringResource(if (Trains.A) Res.string.client_desktop_server_running else Res.string.client_desktop_tray_running)
             val runningText = stringResource(Res.string.client_desktop_tray_running_text)
+            val stopRemote = stringResource(Res.string.client_desktop_tray_stop_remote)
             if (tray) {
                 Tray(
                     icon = TrayIcon,
@@ -169,6 +185,13 @@ fun runDesktopApp(args: Array<String>, dataDir: Path, serverPlugins: List<Server
                         Item(stringResource(if (Trains.A) Res.string.client_desktop_server_open else Res.string.client_desktop_tray_open)) { visible = true }
                         // Administration in the browser, with a single-use token (specs/plan-phase1-security.md).
                         Item(stringResource(Res.string.client_desktop_tray_dashboard)) { openDashboard(desktop, server.dashboardLink()) }
+                        if (remote != null) {
+                            // Off the window's thread: closing the port takes a moment.
+                            Item(stopRemote, enabled = remoteOn) {
+                                remoteOn = false
+                                thread(name = "streamflix-stop-remote") { remote.turnOff() }
+                            }
+                        }
                         Item(stringResource(Res.string.client_desktop_tray_quit)) { quit() }
                     },
                 )

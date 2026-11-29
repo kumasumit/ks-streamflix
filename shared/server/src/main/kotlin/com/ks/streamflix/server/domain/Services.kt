@@ -41,14 +41,36 @@ class AuthService(
     private val store: Store,
     private val iterations: Int = Passwords.DEFAULT_ITERATIONS,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Phase 2, train D: exponential lockout and an overall cap for password guessing. */
+    hardened: Boolean = false,
 ) {
     companion object {
+        /** Train D: wrong passwords before a lockout (doubling), and from all callers in an hour. */
+        const val ATTEMPTS = 5
+        const val LOCKOUT_MILLIS = 60_000L
+        const val LONGEST_LOCKOUT_MILLIS = 60L * 60 * 1000
+        const val ALL_ATTEMPTS_PER_HOUR = 20
+
         const val SESSION_IDLE_MILLIS = 30L * 24 * 60 * 60 * 1000
         private const val MAX_FAILURES = 5
         private const val FAILURE_WINDOW_MILLIS = 60_000L
     }
 
     private val failures = ConcurrentHashMap<String, MutableList<Long>>()
+
+    private fun limit() = AttemptLimit(clock, ATTEMPTS, LOCKOUT_MILLIS, LONGEST_LOCKOUT_MILLIS, ALL_ATTEMPTS_PER_HOUR)
+    /** Sign-ins, and a signed-in user's current password: apart, so one cannot lock the other. */
+    private val signIns = if (hardened) limit() else null
+    private val passwordChecks = if (hardened) limit() else null
+    /** One check at a time under a limit, so guesses sent together are counted one by one. */
+    private val guessing = Mutex()
+
+    private suspend fun <T> limited(limit: AttemptLimit, caller: String, wrong: (Result<T>) -> Boolean, check: suspend () -> T): T = guessing.withLock {
+        if (limit.locked(caller)) throw DomainException("auth.error.tooManyLater", DomainException.Kind.TOO_MANY)
+        val result = runCatching { check() }
+        if (wrong(result)) limit.failed(caller) else if (result.isSuccess) limit.succeeded(caller)
+        result.getOrThrow()
+    }
 
     suspend fun setupNeeded(): Boolean = store.run { userCount() == 0L }
 
@@ -68,8 +90,16 @@ class AuthService(
 
     /** Signs in and returns a new token. [client] (the remote address) limits repeated failures. */
     suspend fun signIn(name: String, password: String, client: String): Pair<String, User> {
+        val limit = signIns ?: return signInOnce(name, password, client)
+        return limited(limit, client, { (it.exceptionOrNull() as? DomainException)?.kind == DomainException.Kind.UNAUTHORIZED }) {
+            signInOnce(name, password, null)
+        }
+    }
+
+    /** One try. [client] null: the train D limit counts the failures instead. */
+    private suspend fun signInOnce(name: String, password: String, client: String?): Pair<String, User> {
         val now = clock()
-        val recent = failures.computeIfAbsent(client) { CopyOnWriteArrayList() }
+        val recent = if (client == null) CopyOnWriteArrayList() else failures.computeIfAbsent(client) { CopyOnWriteArrayList<Long>() }
         recent.removeIf { it < now - FAILURE_WINDOW_MILLIS }
         if (recent.size >= MAX_FAILURES) throw DomainException("auth.error.tooMany", DomainException.Kind.TOO_MANY)
         val stored = store.run { userByName(name.trim()) }
@@ -223,6 +253,11 @@ class AuthService(
     }
 
     suspend fun checkPassword(id: Long, password: String): Boolean {
+        val limit = passwordChecks ?: return passwordIs(id, password)
+        return limited(limit, id.toString(), { it.getOrNull() == false }) { passwordIs(id, password) }
+    }
+
+    private suspend fun passwordIs(id: Long, password: String): Boolean {
         val stored = store.run { userById(id) } ?: return false
         return cpu { Passwords.verify(password, stored.passwordHash) }
     }

@@ -1,0 +1,45 @@
+name: Dependency watch
+
+# Once a month: known vulnerabilities in the libraries the apps ship (asked of OSV, api.osv.dev) and
+# in the bundled FFmpeg's version (asked of NVD, services.nvd.nist.gov). Only public library names
+# and versions are sent. No secret, no third-party action. It fails when something is listed, or
+# when a service does not answer as expected, so a quiet run means it was really checked. GitHub
+# runs a schedule only from the default branch.
+
+on:
+  schedule:
+    - cron: "23 4 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - name: What the apps ship
+        run: >-
+          ./gradlew --no-daemon -q -Pstreamflix.trains=A,B,C,D
+          :desktop:mac:dependencies --configuration runtimeClasspath
+          :desktop:windows:dependencies --configuration runtimeClasspath
+          :desktop:mac:client:dependencies --configuration runtimeClasspath
+          :desktop:windows:client:dependencies --configuration runtimeClasspath
+          :mobile:android:dependencies --configuration releaseRuntimeClasspath
+          :tv:google-tv:dependencies --configuration releaseRuntimeClasspath
+          > "$RUNNER_TEMP/dependencies.txt"
+      - name: Known vulnerabilities
+        run: node scripts/dependency-watch.mjs "$RUNNER_TEMP/dependencies.txt"

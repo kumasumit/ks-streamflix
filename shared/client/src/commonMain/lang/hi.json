@@ -71,6 +71,7 @@
   "client.desktop.tray.tooltip": "KS StreamFlix सर्वर",
   "client.desktop.tray.open": "KS StreamFlix खोलें",
   "client.desktop.tray.quit": "बंद करें (सर्वर रुक जाएगा)",
+  "client.desktop.tray.stopRemote": "रिमोट ऐक्सेस बंद करें",
   "client.desktop.tray.running": "KS StreamFlix चलता रहेगा",
   "client.desktop.tray.runningText": "सर्वर आपकी लाइब्रेरी देता रहेगा। इसे यहां से बंद करें।",
   "client.media.audio": {

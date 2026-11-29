@@ -208,6 +208,17 @@ private class Pages(private val core: Core, private val strings: Strings, privat
             }
         }
 
+        // "Stop remote access" (phase 2, train D): the administrator on this computer only.
+        if (core.remote != null) {
+            post("/remote/stop") {
+                call.signedIn() ?: return@post
+                call.form() ?: return@post
+                if (call.principal<SessionPrincipal>()?.admin != true) return@post call.home("auth.error.ownerOnly", null)
+                core.remoteSwitch?.let { switch -> withContext(Dispatchers.IO) { switch.turnOff() } }
+                call.respondRedirect("/")
+            }
+        }
+
         post("/server/name") {
             call.signedIn() ?: return@post
             val form = call.form() ?: return@post
@@ -371,6 +382,10 @@ private class Pages(private val core: Core, private val strings: Strings, privat
             append("<h1>").esc(t(lang, "web.libraries.heading")).append("</h1>")
             error?.let { append("<p class=error role=alert>").esc(t(lang, it)).append("</p>") }
             notice?.let { append("<p class=notice role=status>").esc(it).append("</p>") }
+            if (admin && core.remoteSwitch?.isOn == true) {
+                append("<form method=post action=\"/remote/stop\" class=cant><b role=status>").esc(t(lang, "web.remote.on")).append("</b><div><button>")
+                    .esc(t(lang, "web.remote.stop")).append("</button></div></form>")
+            }
             if (libraries.isEmpty()) append("<p class=muted>").esc(t(lang, "web.libraries.empty")).append("</p>")
             append("<ul class=cards>")
             libraries.forEach { library ->

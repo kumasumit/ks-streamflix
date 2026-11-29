@@ -26,7 +26,10 @@ class ConnectionValue<T : Any>(name: String) {
     fun take(call: ApplicationCall): T? = call.tlsChannel()?.attr(key)?.getAndSet(null)
 }
 
-private fun ApplicationCall.tlsChannel(): Channel? {
+private fun ApplicationCall.tlsChannel(): Channel? = nettyChannel()?.takeIf { it.pipeline().get(SslHandler::class.java) != null }
+
+/** The connection [this] request came on. */
+internal fun ApplicationCall.nettyChannel(): Channel? {
     var call: Any = this
     while (true) {
         call = when (call) {
@@ -35,5 +38,5 @@ private fun ApplicationCall.tlsChannel(): Channel? {
             else -> break
         }
     }
-    return (call as? NettyApplicationCall)?.context?.channel()?.takeIf { it.pipeline().get(SslHandler::class.java) != null }
+    return (call as? NettyApplicationCall)?.context?.channel()
 }

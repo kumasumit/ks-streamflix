@@ -24,5 +24,6 @@
   "profiles.page.deviceProfiles": "Profiles",
   "profiles.page.remote": "Remote access allowed",
   "profiles.page.remoteHint": "Remote access isn’t available yet. This choice takes effect when it is.",
+  "profiles.page.remoteOnHint": "Takes effect while remote access is on (see Remote access in Settings).",
   "profiles.page.broken": "Saving a PIN or a device’s settings starts these settings again; set every PIN and device limit once more."
 }

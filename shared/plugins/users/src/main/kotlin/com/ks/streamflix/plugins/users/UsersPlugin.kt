@@ -160,6 +160,11 @@ class UsersPlugin(
 
         context.addAdminPage(if (profiles) "profiles.page.title" else "users.page.title", "/plugins/users")
         val strings = context.strings
+        // Choosing who watches, also away from home (phase 2, train D). No password and nothing of
+        // the administrator's answers there.
+        if (viewing != null) {
+            context.openToRemote("GET ${ProfilesApi.BASE}", "POST ${ProfilesApi.BASE}/{id}/session", "DELETE ${ProfilesApi.SESSION}")
+        }
         context.routes {
             if (viewing != null) profileRoutes(core, viewing)
             authenticate(SESSION_AUTH) {
@@ -408,7 +413,7 @@ button{height:2.25rem;border:0;border-radius:8px;background:#18181b;color:#fafaf
                         append("<label class=row><input type=checkbox name=library value=${l.id} ${if (on) "checked" else ""}> ${esc(l.name)}</label>")
                     }
                     append("</fieldset><label class=row><input type=checkbox name=remote ${if (choice.permissions.remote) "checked" else ""}> ${t("profiles.page.remote")}</label>")
-                    append("<p class=m>${t("profiles.page.remoteHint")}</p>")
+                    append("<p class=m>${t(if (core.remoteSwitch == null) "profiles.page.remoteHint" else "profiles.page.remoteOnHint")}</p>")
                     append("<button>${t("common.save")}</button></form></div>")
                 }
             }

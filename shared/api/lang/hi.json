@@ -11,7 +11,7 @@
   "library.error.name": "1 से 100 अक्षरों का लाइब्रेरी नाम दर्ज करें।",
   "library.error.noFolder": "कम से कम एक फ़ोल्डर चुनें।",
   "library.error.folder": "यह फ़ोल्डर सर्वर पर मौजूद नहीं है।",
-  "library.error.noAccess": "StreamFlix को यह फ़ोल्डर खोलने की इजाज़त नहीं है। Mac पर System Settings › Privacy & Security › Files and Folders में StreamFlix को इजाज़त दें, फिर दोबारा कोशिश करें। नहीं तो फ़ोल्डर की अनुमतियाँ जाँचें।",
+  "library.error.noAccess": "StreamFlix को यह फ़ोल्डर खोलने की इजाज़त नहीं है। Mac पर System Settings › Privacy & Security › Files and Folders में StreamFlix को इजाज़त दें, फिर दोबारा कोशिश करें। नहीं तो फ़ोल्डर की इजाज़तयाँ जाँचें।",
   "library.error.exists": "इस नाम की लाइब्रेरी पहले से है।",
   "library.error.folderPresent": "यह फ़ोल्डर अभी मौजूद है, इसलिए इसे नई जगह की ज़रूरत नहीं है।",
   "library.error.folderUsed": "यह फ़ोल्डर पहले से किसी लाइब्रेरी में है, या उसमें किसी लाइब्रेरी का फ़ोल्डर है।",
@@ -52,5 +52,7 @@
   "qr.error.none": "यह QR कोड अब मान्य नहीं है। सर्वर वाले कंप्यूटर पर नया कोड दिखाएं।",
   "qr.error.session": "पेयरिंग बीच में रुक गई। फिर कोशिश करें।",
   "qr.error.wrong": "यह QR कोड सर्वर पर अभी दिख रहे कोड से मेल नहीं खाता। नया कोड दिखाकर फिर कोशिश करें।",
-  "qr.error.tooMany": "पेयर करने की बहुत ज़्यादा कोशिशें। बाद में फिर कोशिश करें।"
+  "qr.error.tooMany": "पेयर करने की बहुत ज़्यादा कोशिशें। बाद में फिर कोशिश करें।",
+  "auth.error.tooManyLater": "बहुत ज़्यादा कोशिशें हो गईं। बाद में फिर कोशिश करें।",
+  "remote.error.notAllowed": "यह डिवाइस घर के बाहर से कनेक्ट नहीं कर सकता। एडमिन सर्वर के डैशबोर्ड पर इसकी इजाज़त दे सकते हैं।"
 }

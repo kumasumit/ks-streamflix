@@ -59,8 +59,21 @@ class Core(
     val certificateSha256: String = "",
     /** The server's key and certificate: for the plugin that moves a server to another computer (train C). */
     val identity: com.ks.streamflix.server.domain.ServerIdentity? = null,
+    /** Phase 2, train D: guessing at sign-in and pairing is locked out ([com.ks.streamflix.server.domain.AttemptLimit]). */
+    val hardened: Boolean = false,
     private val describe: suspend () -> ServerInfo,
 ) {
+    /** The remote listener (phase 2, train D); null without the train. Only a plugin opens it. */
+    var remote: com.ks.streamflix.server.http.RemoteListener? = null
+        internal set
+
+    /** Set by the plugin that turns remote access on and off, for "Stop remote access". */
+    @Volatile var remoteSwitch: RemoteSwitch? = null
+        internal set
+
+    /** The plugins' API routes that also answer on the remote listener ([PluginContext.openToRemote]). */
+    internal val remoteRoutes: MutableList<com.ks.streamflix.server.http.RemoteRoute> = java.util.concurrent.CopyOnWriteArrayList()
+
     /** Which copy of this identity runs, once it has been moved (phase 2, train C); null: never moved. */
     @Volatile var instance: Long? = null
         internal set
@@ -103,8 +116,8 @@ class Core(
 
     /**
      * Whether [deviceId] may connect from outside the home network: only when the administrator
-     * allowed it. The remote listener (phase 2, train D, not built yet) must ask this for every
-     * request, and close the device's open streams when it stops being true.
+     * allowed it. The remote listener (phase 2, train D) asks this for every request, and closes
+     * the device's remote connections when it stops being true.
      */
     suspend fun mayConnectRemotely(deviceId: Long): Boolean = deviceViewers?.remoteAllowed(deviceId) == true
 
@@ -129,6 +142,14 @@ class Core(
     val pages: MutableList<Pair<String, String>> = java.util.concurrent.CopyOnWriteArrayList()
 }
 
+/** Remote access as the administrator turned it on or off (phase 2, train D). */
+interface RemoteSwitch {
+    val isOn: Boolean
+
+    /** "Stop remote access": closes the remote port and its connections, and keeps it off. */
+    fun turnOff()
+}
+
 internal class HomeNetworkPages(val paths: Set<String>, val open: () -> Boolean)
 
 class PluginContext internal constructor(
@@ -136,6 +157,7 @@ class PluginContext internal constructor(
     val strings: Strings,
     /** The plugin's own folder for its files, created on first use. */
     val dataDir: Path,
+    private val pluginId: String,
 ) {
     internal val routes = mutableListOf<Route.() -> Unit>()
     internal val startListeners = mutableListOf<(Int) -> Unit>()
@@ -181,6 +203,29 @@ class PluginContext internal constructor(
     fun openToHomeNetwork(paths: Set<String>, open: () -> Boolean) {
         require(paths.none { it.startsWith("/api/") }) { "The API has its own checks" }
         core.homeNetworkPages += HomeNetworkPages(paths, open)
+    }
+
+    /**
+     * Lets these of the plugin's own API [routes] (`METHOD /api/v1/plugins/<id>/…`, with `{id}`,
+     * `{name}` and `{file}` places) answer on the remote listener too, to paired devices allowed to
+     * connect remotely. Nothing else of the plugin answers there. List only what a device needs to
+     * browse and play; never administration.
+     */
+    fun openToRemote(vararg routes: String) = routes.forEach { addRemote(com.ks.streamflix.server.http.RemoteRoute(it)) }
+
+    /** The same for one [route] a player asks without a credential: [device] says whose its key is. */
+    fun openToRemote(route: String, device: suspend (values: List<String>) -> Long?) =
+        addRemote(com.ks.streamflix.server.http.RemoteRoute(route) { _, values -> device(values) })
+
+    private fun addRemote(route: com.ks.streamflix.server.http.RemoteRoute) {
+        require(route.template.startsWith("${com.ks.streamflix.api.ApiV1.BASE}/plugins/$pluginId/")) { "Only the plugin's own API: ${route.template}" }
+        core.remoteRoutes += route
+    }
+
+    /** Sets what "Stop remote access" does (phase 2, train D). */
+    fun setRemoteSwitch(switch: RemoteSwitch) {
+        check(core.remoteSwitch == null) { "Only one plugin turns remote access on" }
+        core.remoteSwitch = switch
     }
 
     /** Called when the server stops; close what the plugin opened. */

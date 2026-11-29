@@ -190,6 +190,8 @@ Owner, once the Photos DEV build [46295761840](https://github.com/kumasumit/ks-s
 
 **Fixed (2026-11-30, found while building profiles):** a removed user’s watch history stayed, and the next user added could get the same ID and see it. It is now deleted with the user, and left-over history is removed at the next start. **The tested build `e361011` still has this** (it needs a user to be removed and another added).
 
+**Remote access, server side (flag D, needs B, 2026-11-30; [spec](remote-listener.md)):** *built* - train 2D part 1: the separate remote listener (own port, off by default, API only for paired devices allowed remotely), dashboard page, "Stop remote access" on the dashboard and in the menu bar / tray, connection and request limits, trusted-proxy list, lockouts for sign-in and pairing, redacted output, and a monthly dependency and FFmpeg CVE workflow. No new dependency; no UPnP. *Checked* on the Mac, loopback only: tests with flags off and A,B,C,D. *Not checked*: another network, a router or real proxy, the page in a browser, the menu bar and tray items, Windows (flags-on CI after the push), the CVE workflow’s run and its calls to OSV and NVD. *Not built*: the rest of 2D (apps, endpoints, wizard, browser remote, VPN guide), IPv6. *To confirm (orchestrator)*: the limits; info needing a credential remotely; photo originals remotely where allowed.
+
 ## Night checks (2026-11-30)
 
 - **Installed `e361011` build, own test data on the Mac:** photo formats (HEIC included) shown upright without location, originals refused; 10,000 photos scanned in 6.5 s while a video served; drive unplug 12 s, replug 14 s; direct, remux and conversion of an HDR and a Dolby film; a photo-library video served without its location.

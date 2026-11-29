@@ -16,6 +16,7 @@ import com.ks.streamflix.plugins.tmdb.TmdbPlugin
 import com.ks.streamflix.plugins.transcode.TranscodePlugin
 import com.ks.streamflix.plugins.networkadmin.NetworkAdminPlugin
 import com.ks.streamflix.plugins.qrpairing.QrPairingPlugin
+import com.ks.streamflix.plugins.remoteaccess.RemoteAccessPlugin
 import com.ks.streamflix.plugins.users.UsersPlugin
 import com.ks.streamflix.plugins.folderwatch.FolderWatchPlugin
 import com.ks.streamflix.plugins.frameposters.FramePostersPlugin
@@ -35,6 +36,8 @@ fun main(args: Array<String>) = runDesktopApp(
         UsersPlugin(), QrPairingPlugin(), NetworkAdminPlugin(), FolderWatchPlugin(),
         // Backup and restore: does nothing unless phase 2 train C is on.
         BackupPlugin(),
+        // Remote access: does nothing unless phase 2 trains B and D are on.
+        RemoteAccessPlugin(),
         // Skip intro marks: does nothing unless phase 2 train A is on.
         PlaybackMarksPlugin(),
     ),

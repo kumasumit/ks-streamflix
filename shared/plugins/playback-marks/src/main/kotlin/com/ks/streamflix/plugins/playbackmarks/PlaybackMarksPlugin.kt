@@ -62,6 +62,8 @@ class PlaybackMarksPlugin(
         }
         context.addAdminPage("marks.page.title", DashboardPages.HOME)
         val pages = DashboardPages(core, context.strings, marks, ffmpeg)
+        // Also away from home (phase 2, train D).
+        context.openToRemote("GET ${PlaybackMarksApi.BASE}/items/{id}")
         context.routes {
             authenticate(SESSION_AUTH) {
                 route(PlaybackMarksApi.BASE) {

@@ -1,0 +1,19 @@
+{
+  "remote.title": "Remote access",
+  "remote.intro": "Lets paired devices reach this server from outside your home. It is off until you turn it on here, and only devices you allow can connect. Nothing can be managed or paired from outside.",
+  "remote.on": "Remote access is on, at port {port}.",
+  "remote.off": "Remote access is off. No port is open for it.",
+  "remote.forward": "On your router, forward one TCP port to this port on one of these addresses. StreamFlix never changes your router.",
+  "remote.notChecked": "StreamFlix can’t tell from here whether the port can be reached from outside. Only a test from another network shows that.",
+  "remote.publicKey": "This server’s ID (the SHA-256 of its public key):",
+  "remote.devices": "Choose which devices may connect remotely",
+  "remote.port": "Port",
+  "remote.proxies": "Trusted reverse proxies (optional)",
+  "remote.proxiesHelp": "IP addresses, separated by spaces. Only from these is the X-Forwarded-For header believed, to count attempts for each caller. Leave empty if you use no proxy.",
+  "remote.turnOn": "Turn on remote access",
+  "remote.stop": "Stop remote access",
+  "remote.error.port": "Enter a port from 1024 to 65535.",
+  "remote.error.proxies": "Enter at most 16 IP addresses, as numbers, separated by spaces.",
+  "remote.error.open": "This port couldn’t be opened. Another program or StreamFlix itself may be using it. Choose another port.",
+  "remote.error.profiles": "Viewing profiles are off, so no device can be allowed. Remote access stays off."
+}

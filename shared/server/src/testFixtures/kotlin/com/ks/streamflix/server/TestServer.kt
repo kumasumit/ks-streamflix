@@ -27,9 +27,12 @@ object Measurement {
 }
 
 /** A server on a free local port with fast password hashing, and a small HTTP client for it. */
-class TestServer(val dataDir: Path = Files.createTempDirectory("sf-data"), plugins: List<ServerPlugin> = emptyList(), dev: Boolean = false, secureStore: com.ks.streamflix.secrets.SecureStore? = null) : AutoCloseable {
+class TestServer(val dataDir: Path = Files.createTempDirectory("sf-data"), plugins: List<ServerPlugin> = emptyList(), dev: Boolean = false, secureStore: com.ks.streamflix.secrets.SecureStore? = null,
+    trainD: Boolean = com.ks.streamflix.api.Trains.D,
+    remoteLimits: com.ks.streamflix.server.http.RemoteLimits = com.ks.streamflix.server.http.RemoteLimits(),
+) : AutoCloseable {
     val server = StreamflixServer(
-        ServerConfig(dataDir = dataDir, port = 0, host = "127.0.0.1", name = "test", passwordIterations = 1_000, dev = dev, secureStore = secureStore),
+        ServerConfig(dataDir = dataDir, port = 0, host = "127.0.0.1", name = "test", passwordIterations = 1_000, dev = dev, secureStore = secureStore, trainD = trainD, remoteLimits = remoteLimits),
         plugins,
     )
     val ports = server.start()

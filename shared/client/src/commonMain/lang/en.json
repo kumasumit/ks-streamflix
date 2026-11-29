@@ -71,6 +71,7 @@
   "client.desktop.tray.tooltip": "KS StreamFlix server",
   "client.desktop.tray.open": "Open KS StreamFlix",
   "client.desktop.tray.quit": "Quit (stops the server)",
+  "client.desktop.tray.stopRemote": "Stop remote access",
   "client.desktop.tray.running": "KS StreamFlix keeps running",
   "client.desktop.tray.runningText": "The server keeps serving your library. Quit it from here.",
   "client.media.audio": {

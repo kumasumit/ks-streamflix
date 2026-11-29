@@ -77,6 +77,11 @@ class WatchStatePlugin(private val clock: () -> Long = System::currentTimeMillis
             }
         }
 
+        // Also away from home (phase 2, train D).
+        context.openToRemote(
+            "GET ${WatchStateApi.BASE}/progress", "GET ${WatchStateApi.CONTINUE}",
+            "PUT ${WatchStateApi.BASE}/items/{id}", "POST ${WatchStateApi.BASE}/items/{id}/watched",
+        )
         context.routes {
             authenticate(SESSION_AUTH) {
                 route(WatchStateApi.BASE) {

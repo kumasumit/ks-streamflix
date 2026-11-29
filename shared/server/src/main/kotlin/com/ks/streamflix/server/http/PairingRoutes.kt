@@ -20,10 +20,10 @@ import io.ktor.server.routing.post
 
 /** Pairing (devices, over TLS) and the owner's device list (this computer only). */
 internal fun Route.pairingRoutes(core: Core) {
-    post(PairingApi.START) { call.respond(core.pairing.start(call.receive<PairStart>())) }
+    post(PairingApi.START) { call.respond(core.pairing.start(call.receive<PairStart>(), call.request.local.remoteAddress)) }
 
     // The key is bound to this server's own certificate: a device that saw another one fails here.
-    post(PairingApi.FINISH) { call.respond(core.pairing.finish(call.receive<PairFinish>(), core.info().serverId)) }
+    post(PairingApi.FINISH) { call.respond(core.pairing.finish(call.receive<PairFinish>(), core.info().serverId, call.request.local.remoteAddress)) }
 
     authenticate(SESSION_AUTH) {
         post(PairingApi.WINDOW) {

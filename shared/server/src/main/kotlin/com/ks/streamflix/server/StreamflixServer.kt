@@ -2,6 +2,7 @@ package com.ks.streamflix.server
 
 import com.ks.streamflix.api.LibraryKind
 import com.ks.streamflix.api.ServerInfo
+import com.ks.streamflix.api.Trains
 import com.ks.streamflix.secrets.ProtectedSecrets
 import com.ks.streamflix.secrets.SecureStore
 import com.ks.streamflix.server.data.Store
@@ -42,6 +43,12 @@ data class ServerConfig(
     val dev: Boolean = false,
     /** Where keys are also kept (phase 2, train B; specs/secure-storage.md); null: files only. */
     val secureStore: SecureStore? = null,
+    /**
+     * Phase 2, train D (specs/remote-listener.md): the remote listener a plugin may open, lockouts
+     * for guessing, and secrets taken out of the output.
+     */
+    val trainD: Boolean = Trains.D,
+    val remoteLimits: com.ks.streamflix.server.http.RemoteLimits = com.ks.streamflix.server.http.RemoteLimits(),
 ) {
     companion object {
         const val DEFAULT_PORT = 8742
@@ -70,12 +77,15 @@ class StreamflixServer(private val config: ServerConfig, plugins: List<ServerPlu
     private fun pluginDir(id: String) = config.dataDir.resolve("plugins").resolve(id)
     /** What the plugins hold open from before the core opened the data folder. */
     private val prepared = mutableListOf<AutoCloseable>()
+    /** "Stop remote access" (phase 2, train D); null without the plugin or the train. */
+    val remoteAccess: com.ks.streamflix.server.plugin.RemoteSwitch? get() = core.remoteSwitch
     /** The persistent key and certificate; [ServerIdentity.id] is what clients pin. */
     val identity: ServerIdentity
 
     init {
         val ids = plugins.map { it.id }
         require(ids.size == ids.toSet().size) { "Two plugins have the same id: $ids" }
+        if (config.trainD) com.ks.streamflix.server.domain.LogRedaction.install()
         Files.createDirectories(config.dataDir)
         val folder = com.ks.streamflix.server.plugin.DataFolder(config.dataDir, config.version, config.dev) {
             listOf(coreData(config.dataDir)) + plugins.map { it.storedData(pluginDir(it.id), secrets).under("plugins/${it.id}") }
@@ -85,15 +95,20 @@ class StreamflixServer(private val config: ServerConfig, plugins: List<ServerPlu
             plugins.forEach { plugin -> plugin.prepare(folder)?.let(prepared::add) }
             identity = ServerIdentity.loadOrCreate(config.dataDir.resolve("identity"), secrets)
             store = Store.open(config.dataDir.resolve("streamflix.db")).also { opened = it }
-            auth = AuthService(store, config.passwordIterations)
+            auth = AuthService(store, config.passwordIterations, hardened = config.trainD)
             libraries = LibraryService(store)
             strings = Strings(listOf("common", "core") + ids)
             val serverName = com.ks.streamflix.server.domain.ServerName(config.dataDir.resolve("server-name"), config.name)
-            val pairing = com.ks.streamflix.server.domain.PairingService(auth, identity.id, { serverName.current })
-            core = Core(auth, libraries, StreamKeys(config.dataDir.resolve("stream-key"), secrets = secrets), DetailsService(config.dataDir.resolve("cache/images")), pairing, serverName, secrets, identity.certificateSha256, identity) { ServerInfo(serverName.current, config.version, setupNeeded = auth.setupNeeded(), dev = config.dev, serverId = identity.id, port = networkPort) }
+            val pairing = com.ks.streamflix.server.domain.PairingService(auth, identity.id, { serverName.current }, hardened = config.trainD)
+            core = Core(auth, libraries, StreamKeys(config.dataDir.resolve("stream-key"), secrets = secrets), DetailsService(config.dataDir.resolve("cache/images")), pairing, serverName, secrets, identity.certificateSha256, identity, config.trainD) { ServerInfo(serverName.current, config.version, setupNeeded = auth.setupNeeded(), dev = config.dev, serverId = identity.id, port = networkPort) }
             streaming = core.streaming
+            if (config.trainD) {
+                core.remote = com.ks.streamflix.server.http.RemoteListener(
+                    core, identity, config.host, config.remoteLimits, { setOf(localPort, networkPort) }, { contexts.flatMap { it.routes } },
+                )
+            }
             contexts = plugins.map { plugin ->
-                PluginContext(core, strings, pluginDir(plugin.id)).also(plugin::install)
+                PluginContext(core, strings, pluginDir(plugin.id), plugin.id).also(plugin::install)
             }
             val routes = contexts.flatMap { it.routes }
             engine = embeddedServer(Netty, configure = {
@@ -101,7 +116,8 @@ class StreamflixServer(private val config: ServerConfig, plugins: List<ServerPlu
                     host = "127.0.0.1"
                     port = config.localPort
                 }
-                sslConnector(identity.keyStore, ServerIdentity.ALIAS, { identity.keyStorePassword }, { identity.keyStorePassword }) {
+                // Copies: the engine wipes the password it is given, and the remote listener needs it again.
+                sslConnector(identity.keyStore, ServerIdentity.ALIAS, { identity.keyStorePassword.copyOf() }, { identity.keyStorePassword.copyOf() }) {
                     host = config.host
                     port = config.port
                 }
@@ -147,6 +163,7 @@ class StreamflixServer(private val config: ServerConfig, plugins: List<ServerPlu
             ?: libraries.addLibrary(name, kind, listOf(folder))
 
     override fun close() {
+        core.remote?.stop()
         contexts.forEach { c -> c.stopListeners.forEach { runCatching(it) } }
         engine.stop(gracePeriodMillis = 200, timeoutMillis = 2_000)
         store.close()

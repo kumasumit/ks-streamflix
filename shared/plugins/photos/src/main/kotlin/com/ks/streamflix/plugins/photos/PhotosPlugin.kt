@@ -2,6 +2,7 @@ package com.ks.streamflix.plugins.photos
 
 import com.ks.streamflix.server.plugin.StoredDatabase
 import com.ks.streamflix.server.plugin.StoredData
+import com.ks.streamflix.api.PhotosApi
 import com.ks.streamflix.api.ImageKind
 import com.ks.streamflix.api.Item
 import com.ks.streamflix.api.ItemKind
@@ -93,6 +94,12 @@ class PhotosPlugin(
             store.close()
         }
         val pages = DashboardPages(core, context.strings, photos)
+        // Also away from home (phase 2, train D): looking, never changing.
+        context.openToRemote(
+            "GET ${PhotosApi.BASE}/timeline", "GET ${PhotosApi.BASE}/months", "GET ${PhotosApi.BASE}/folders",
+            "GET ${PhotosApi.BASE}/folders/photos", "GET ${PhotosApi.BASE}/items/{id}", "GET ${PhotosApi.BASE}/items/{id}/original",
+            "GET ${PhotosApi.BASE}/albums", "GET ${PhotosApi.BASE}/albums/{id}/photos",
+        )
         context.routes {
             photoRoutes(core, photos)
             pages.routes(this)
