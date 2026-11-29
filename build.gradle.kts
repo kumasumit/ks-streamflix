@@ -73,6 +73,12 @@ val TV_CODE_OFFSET = 1_000_000_000
 val devVariant = providers.gradleProperty("ksVariant").orNull == "dev"
 extra["ksDev"] = devVariant
 
+// Phase 2, train A (the same property as :shared:api's generated Trains).
+extra["ksTrainA"] = providers.gradleProperty("streamflix.trains").orElse("").get().split(',').any { it.trim().equals("A", ignoreCase = true) }
+
+// Phase 2, train A: the desktop client exists (settings.gradle.kts).
+val desktopClient = findProject(":shared:desktop-client") != null
+
 subprojects {
     plugins.withId("com.android.application") {
         val tv = path == ":tv:google-tv"
@@ -269,6 +275,10 @@ if (!devVariant) {
     }
     project(":desktop:mac") { verifyAfter("mac", "packageReleaseDmg", "compose/binaries/main-release", "dmg/*.dmg", "app/*.app/Contents/Info.plist", "app/*.app/Contents/app/*.cfg") }
     project(":desktop:windows") { verifyAfter("windows", "packageReleaseMsi", "compose/binaries/main-release", "msi/*.msi", "app/*/app/*.cfg") }
+    if (desktopClient) {
+        project(":desktop:mac:client") { verifyAfter("mac", "packageReleaseDmg", "compose/binaries/main-release", "dmg/*.dmg", "app/*.app/Contents/Info.plist", "app/*.app/Contents/app/*.cfg") }
+        project(":desktop:windows:client") { verifyAfter("windows", "packageReleaseMsi", "compose/binaries/main-release", "msi/*.msi", "app/*/app/*.cfg") }
+    }
 }
 
 // ---- Measurements (specs/quality-budgets.md): reported, never failing the build ------------------
@@ -364,11 +374,18 @@ tasks.register("installerSizeReport") {
     mustRunAfter(":desktop:mac:packageReleaseDmg", ":desktop:windows:packageReleaseMsi")
     val installers = listOf("mac" to "dmg", "windows" to "msi")
         .map { (os, type) -> type to layout.projectDirectory.dir("desktop/$os/build/compose/binaries") }
+    val clients = if (!desktopClient) emptyList() else {
+        mustRunAfter(":desktop:mac:client:packageReleaseDmg", ":desktop:windows:client:packageReleaseMsi")
+        listOf("mac" to "dmg", "windows" to "msi")
+            .map { (os, type) -> type to layout.projectDirectory.dir("desktop/$os/client/build/compose/binaries") }
+    }
     val out = measurementsDir
     finalizedBy(measurements)
     doLast {
-        installers.forEach { (type, folder) ->
-            folder.asFile.walkTopDown().firstOrNull { it.extension == type }?.let { SizeFiles.write(out.get().asFile, "size.installer.$type", it.length()) }
+        for ((suffix, built) in listOf("" to installers, ".client" to clients)) {
+            built.forEach { (type, folder) ->
+                folder.asFile.walkTopDown().firstOrNull { it.extension == type }?.let { SizeFiles.write(out.get().asFile, "size.installer.$type$suffix", it.length()) }
+            }
         }
     }
 }
@@ -377,6 +394,7 @@ tasks.register("check") {
     group = "verification"
     description = "Runs every module's checks and reports the measurements."
     dependsOn(":shared:api:check", ":shared:server:check", ":shared:plugins:web:check", ":shared:plugins:watch-state:check", ":shared:plugins:discovery:check", ":shared:ffmpeg:check", ":shared:plugins:media-info:check", ":shared:plugins:subtitles:check", ":shared:plugins:local-metadata:check", ":shared:plugins:tmdb:check", ":shared:plugins:transcode:check", ":shared:plugins:users:check", ":shared:plugins:folder-watch:check", ":shared:client:check", ":shared:desktop:check", ":mobile:android:check", ":tv:google-tv:check", ":desktop:mac:check", ":desktop:windows:check")
+    if (desktopClient) dependsOn(":shared:desktop-client:check", ":desktop:mac:client:check", ":desktop:windows:client:check")
     dependsOn(sizeReport)
 }
 

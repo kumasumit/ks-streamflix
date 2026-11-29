@@ -1,0 +1,24 @@
+package com.ks.streamflix.client
+
+import com.ks.streamflix.api.DeviceProfile
+import com.ks.utility.playbackengine.player.PlaybackCapabilities
+import com.ks.utility.playbackengine.player.PlayerError
+
+/** The playback engine's [can], in the server's (ffprobe's) names, for its direct / remux / transcode decision. */
+fun deviceProfileOf(can: PlaybackCapabilities, maxHeight: Int, maxBitrate: Long): DeviceProfile {
+    // File extensions the server may hold for the module's containers.
+    val also = mapOf("mp4" to listOf("m4v", "mov", "3gp"), "ts" to listOf("m2ts"), "ps" to listOf("mpg", "mpeg"))
+    val containers = can.containers.filter { it != "hls" }.flatMap { listOf(it) + also[it].orEmpty() }
+    val video = can.video.mapNotNull { when (it.codec) { "mpeg2" -> "mpeg2video"; "dolbyvision" -> null; else -> it.codec } }
+    val audio = can.audio.flatMap { if (it.codec == "pcm") listOf("pcm_s16le", "pcm_s24le") else listOf(it.codec) }
+    return DeviceProfile(containers, video, audio, maxHeight = maxHeight, maxBitrate = maxBitrate)
+}
+
+/** Why the engine could not play, as the app tells it. */
+fun problemOf(error: PlayerError): PlaybackProblem = when (error) {
+    PlayerError.Untrusted -> PlaybackProblem.UNTRUSTED
+    PlayerError.Unauthorized -> PlaybackProblem.UNAUTHORIZED
+    PlayerError.Network -> PlaybackProblem.NETWORK
+    PlayerError.CannotOpen, PlayerError.Decoder, PlayerError.Unsupported -> PlaybackProblem.FORMAT
+    PlayerError.EngineMissing, PlayerError.Playback -> PlaybackProblem.OTHER
+}

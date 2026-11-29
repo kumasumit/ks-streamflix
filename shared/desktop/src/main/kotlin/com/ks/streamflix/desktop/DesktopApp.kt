@@ -61,6 +61,9 @@ import com.ks.streamflix.client.resources.Res
 import com.ks.streamflix.client.resources.client_desktop_addresses
 import com.ks.streamflix.client.resources.client_desktop_tray_dashboard
 import com.ks.streamflix.client.resources.client_desktop_open_browser
+import com.ks.streamflix.client.resources.client_desktop_server_open
+import com.ks.streamflix.client.resources.client_desktop_server_running
+import com.ks.streamflix.api.Trains
 import com.ks.streamflix.client.resources.client_desktop_server
 import com.ks.streamflix.client.settings.SettingKeys
 import com.ks.streamflix.client.ui.AppViewModel
@@ -142,7 +145,7 @@ fun runDesktopApp(args: Array<String>, dataDir: Path, serverPlugins: List<Server
         val state by vm.state.collectAsState()
         val trayState = rememberTrayState()
         ProvideLanguage(resolveLanguage(state.language, vm.host.preferredLanguages)) {
-            val runningTitle = stringResource(Res.string.client_desktop_tray_running)
+            val runningTitle = stringResource(if (Trains.A) Res.string.client_desktop_server_running else Res.string.client_desktop_tray_running)
             val runningText = stringResource(Res.string.client_desktop_tray_running_text)
             if (tray) {
                 Tray(
@@ -151,7 +154,7 @@ fun runDesktopApp(args: Array<String>, dataDir: Path, serverPlugins: List<Server
                     tooltip = stringResource(Res.string.client_desktop_tray_tooltip) + if (variant.dev) " DEV" else "",
                     onAction = { visible = true },
                     menu = {
-                        Item(stringResource(Res.string.client_desktop_tray_open)) { visible = true }
+                        Item(stringResource(if (Trains.A) Res.string.client_desktop_server_open else Res.string.client_desktop_tray_open)) { visible = true }
                         // Administration in the browser, with a single-use token (specs/plan-phase1-security.md).
                         Item(stringResource(Res.string.client_desktop_tray_dashboard)) { openDashboard(desktop, server.dashboardLink()) }
                         Item(stringResource(Res.string.client_desktop_tray_quit)) { quit() }
@@ -172,7 +175,7 @@ fun runDesktopApp(args: Array<String>, dataDir: Path, serverPlugins: List<Server
                         }
                     }
                 },
-                title = variant.appName,
+                title = variant.displayName,
                 // The app's own icon (title bar, Windows taskbar), never the framework's default.
                 icon = AppIcon,
                 state = rememberWindowState(size = DpSize(1100.dp, 760.dp)),

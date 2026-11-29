@@ -29,6 +29,8 @@ The KS-Suite [release cycle](https://github.com/kumasumit/ks-suite/blob/dev/spec
 
 macOS and Windows DEV installers are unsigned. File names and artifacts are the shared workflow's (`ks-streamflix-dev-<version>-<platform>`, kept 14 days).
 
+With phase 2's flag A the desktop app is called KS StreamFlix Server (DEV: KS StreamFlix Server DEV; same identity and data), and the [desktop client](desktop-client.md) has identities of its own, DEV and production.
+
 ## Apps and servers
 
 A server keeps watch progress and users, so a DEV app must not use a production server:

@@ -29,3 +29,9 @@ include(":shared:plugins:media-info", ":shared:plugins:subtitles", ":shared:plug
 include(":shared:client", ":shared:desktop")
 include(":desktop:mac", ":desktop:windows")
 include(":mobile:android", ":tv:google-tv")
+// Phase 2, train A (specs/desktop-client.md): the desktop client, a second macOS and Windows app on
+// the playback engine. Without the flag these projects do not exist.
+val trains = providers.gradleProperty("streamflix.trains").orElse("").get()
+if (trains.split(',').any { it.trim().equals("A", ignoreCase = true) }) {
+    include(":shared:desktop-client", ":desktop:mac:client", ":desktop:windows:client")
+}

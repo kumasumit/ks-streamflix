@@ -63,6 +63,9 @@ kotlin {
             }
         }
         androidMain.get().dependsOn(jvmSharedMain)
+        // Code of the apps with their own player and PIN pairing: Android, Google TV and the desktop
+        // client (shared/desktop-client compiles it too). The server app does not carry it.
+        androidMain.get().kotlin.srcDir("src/playingMain/kotlin")
         androidMain.dependencies {
             // The player engine: KS JaiPlayer's playback module (specs/playback-engine.md).
             // It brings Media3, HLS for the server's remux and transcode streams (plugin `transcode`), and its FFmpeg decoder.

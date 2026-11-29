@@ -56,6 +56,11 @@ class GitHubUpdater(
     private val installer: UpdateInstaller,
     private val fetch: (GitHubRepo) -> String = ::fetchReleases,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    /**
+     * The name of this app's own release file, where a release holds more than one for the platform
+     * (the desktop server and client); null: ks-utility's choice for the platform.
+     */
+    private val file: Regex? = null,
 ) : AppUpdater {
     private val repo = requireNotNull(GitHubRepo.parse(repo)) { "Not owner/name: $repo" }
     override val shownVersion = currentVersion.takeUnless { AppUpdate.isDevVersion(it) }
@@ -106,7 +111,7 @@ class GitHubUpdater(
             return
         }
         settings.putString(LAST_CHECK, System.currentTimeMillis().toString())
-        when (val outcome = AppUpdate.evaluateReleases(body, repo, currentVersion, platform)) {
+        when (val outcome = evaluate(body)) {
             null -> if (!silent) _status.value = UpdateStatus.Failed(UpdateFailure.Unreadable)
             is UpdateOutcome.UpToDate -> if (!silent) _status.value = UpdateStatus.UpToDate(outcome.version)
             is UpdateOutcome.NoInstaller -> if (!silent) _status.value = UpdateStatus.NoInstaller(outcome.version)
@@ -115,6 +120,12 @@ class GitHubUpdater(
                 _status.value = UpdateStatus.Available(outcome.version, outcome.asset.size)
             }
         }
+    }
+
+    private fun evaluate(body: String): UpdateOutcome? {
+        val own = file ?: return AppUpdate.evaluateReleases(body, repo, currentVersion, platform)
+        val release = AppUpdate.parseReleases(body, repo, platform) ?: return null
+        return AppUpdate.decide(release, currentVersion, release.find(own::matches))
     }
 
     override fun install() {

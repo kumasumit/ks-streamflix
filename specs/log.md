@@ -1,4 +1,6 @@
 # 2026-11-30
+* **Added**: [Desktop client](desktop-client.md), built behind flag A; [Progress](progress.md), [Dependencies](dependencies.md), [App updates](app-updates.md) and [DEV builds](dev-variant.md) updated. No new third-party library: the macOS and Windows client takes libVLC and JNA with ks-utility's playback engine.
+* **Update**: [Phase 2](plan-phase2.md): names and identities of the Server and the desktop client (orchestrator).
 * **Update**: [Progress](progress.md): the media session, Picture-in-Picture and the Watch Next row are built behind flag A; limits and decisions to confirm.
 * **Update**: [Progress](progress.md): night checks, the startup fix, and the test files added.
 * **Update**: [Progress](progress.md): Skip intro, Skip recap and Next episode are built behind flag A; what is open and the decisions to confirm.

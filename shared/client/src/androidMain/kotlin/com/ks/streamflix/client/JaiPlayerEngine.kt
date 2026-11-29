@@ -12,7 +12,6 @@ import com.ks.utility.playbackengine.audio.MediaKind
 import com.ks.utility.playbackengine.net.PinnedHttp
 import com.ks.utility.playbackengine.player.MediaRef
 import com.ks.utility.playbackengine.player.PlaybackStatus
-import com.ks.utility.playbackengine.player.PlayerError
 import com.ks.utility.playbackengine.player.ServerPin
 import com.ks.utility.playbackengine.ui.VideoSurface
 import java.io.File
@@ -109,14 +108,6 @@ class JaiPlayerEngine(private val context: Context, private val detailed: Boolea
         } finally {
             connection.disconnect()
         }
-    }
-
-    private fun problemOf(error: PlayerError) = when (error) {
-        PlayerError.Untrusted -> PlaybackProblem.UNTRUSTED
-        PlayerError.Unauthorized -> PlaybackProblem.UNAUTHORIZED
-        PlayerError.Network -> PlaybackProblem.NETWORK
-        PlayerError.CannotOpen, PlayerError.Decoder, PlayerError.Unsupported -> PlaybackProblem.FORMAT
-        PlayerError.EngineMissing, PlayerError.Playback -> PlaybackProblem.OTHER
     }
 
     override fun play() = engine.play()

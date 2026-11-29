@@ -34,6 +34,16 @@ Phase 1, Photos included, is released to production. Songs is not in the review;
 | **Skip intro, Skip recap and Next episode** as in [plan-skip-intro-next.md](plan-skip-intro-next.md) (owner, 2026-11-29); a Watch Next row on Google TV, media session and Picture-in-Picture on Android | Status table "missing"; owner's request |
 | Apps older than the trust layer show "Update StreamFlix to keep watching" | Migration decision |
 
+**Names and identities (orchestrator, 2026-11-30):**
+
+| App | Name | macOS bundle ID | Windows | Code |
+|---|---|---|---|---|
+| Server (the current desktop app) | KS StreamFlix Server | `com.ks.streamflix`, unchanged (PROD identities never change) | the current MSI UpgradeCode, unchanged | `com.ks.streamflix.server` (existing) |
+| Desktop client (new) | KS StreamFlix | `com.ks.streamflix.client` | a new UpgradeCode, made once and recorded in the spec | `com.ks.streamflix.client` |
+| DEV builds | the same names with " DEV" | each ID with `.dev` | their own new UpgradeCodes | — |
+
+Android and Google TV keep their IDs. One release tag (`mac-v…`, `windows-v…`, or plain `v…`) publishes both desktop apps with distinct file names (`…-server-macos-arm64.dmg`, `…-macos-arm64.dmg`), and each app's updater looks only for its own file. The rename to "KS StreamFlix Server" shows in the menu bar, the tray and the installer; its data folder and settings don't move.
+
 **Accepted when:** every native client (Android, Google TV, macOS, Windows) plays direct, remuxed and converted media through the engine over the pinned connection, and refuses a server with another key on the first and every later request, ranges and HLS segments included. A server-only install has no playback library (installer size report). The desktop client plays Dolby and HDR as JaiPlayer does on the same Mac. Skip intro and Next episode meet the acceptance criteria of their own plan.
 
 ## Train 2B: profiles, pairing and several servers
@@ -104,3 +114,4 @@ The five trains, their order and acceptance criteria, and the way of working wit
 - 2026-11-29, Claude Opus 5.5 · medium: first draft.
 - 2026-11-29: approved by the owner.
 - 2026-11-29, Claude Opus 5.5 · medium: train 2A takes Skip intro and Next episode (owner: "In phase 2").
+- 2026-11-30, Claude Opus 5.5 · medium: names and identities of the Server and the desktop client.

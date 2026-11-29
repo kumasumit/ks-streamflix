@@ -18,6 +18,8 @@ KS StreamFlix follows the suite's [app-update behaviour](https://github.com/kuma
 - **Install:** download the APK to `cacheDir/updates/`, check its size and SHA-256 (`Sha256.hex`, `Sha256.matches`), then its package name and signing certificate against the installed app's, then hand it to `PackageInstaller` (Android confirms every install). Needs `REQUEST_INSTALL_PACKAGES`; when `canRequestPackageInstalls()` is false, show `common.appUpdate.allowInstall` with **Open system settings** (`ACTION_MANAGE_UNKNOWN_APP_SOURCES` for this package) and continue when the user comes back. Any failed check deletes the file and installs nothing.
 - **Tests:** unit tests for the decisions the app adds (state of the section, the permission step); the shared rules are tested in ks-utility. Reference implementation on Android: `ks-tv-launcher` (`data/updates/`).
 
+**Phase 2, flag A:** a release then holds two desktop apps; each takes only its own file, the server `…-server-macos-arm64.dmg` / `…-server-windows-x64.msi`, the client the names without `-server` ([Desktop client](desktop-client.md), with the order the first such release needs).
+
 ## As built (stage 6, 2026-11-24)
 
 - Plugin `app-update` (`shared/client`): the section on the Settings screen of all four apps; `GitHubUpdater` (`jvmSharedMain`) follows the rules above with ks-utility's `AppUpdate`, `GitHubRepo` and `Sha256`. Downloads follow redirects over HTTPS only and stop past the announced size; size and SHA-256 must match, or the file is deleted.

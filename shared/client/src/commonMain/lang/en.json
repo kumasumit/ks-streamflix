@@ -133,5 +133,13 @@
   "client.settings.autoSkip": "Skip intros automatically",
   "client.settings.autoNext": "Play next episode automatically",
   "client.settings.on": "On",
-  "client.settings.off": "Off"
+  "client.settings.off": "Off",
+  "client.desktop.server.open": "Open KS StreamFlix Server",
+  "client.desktop.server.running": "KS StreamFlix Server keeps running",
+  "client.player.fullScreen": "Full screen",
+  "client.player.leaveFullScreen": "Leave full screen",
+  "client.player.mute": "Mute",
+  "client.player.unmute": "Unmute",
+  "client.player.engineMissing": "The video player could not start. Install KS StreamFlix again.",
+  "client.player.keys": "Space: play or pause · Left and Right: 10 s · Up and Down: volume · A: audio (again: next) · C: subtitles (again: next) · [ and ]: speed · F: full screen · S: skip intro · N: next episode"
 }

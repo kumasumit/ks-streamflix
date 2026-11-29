@@ -60,7 +60,9 @@ compose.desktop {
         jvmArgs += listOf("-Dstreamflix.version=${rootProject.extra["appReportedVersion.windows"]}", "-Dstreamflix.variant=${if (dev) "dev" else "prod"}")
         nativeDistributions {
             targetFormats(TargetFormat.Msi)
-            packageName = if (dev) "KS StreamFlix DEV" else "KS StreamFlix"
+            // With the desktop client a separate app (phase 2, train A) this one is the server; its identity stays.
+            val product = if (rootProject.extra["ksTrainA"] as Boolean) "KS StreamFlix Server" else "KS StreamFlix"
+            packageName = if (dev) "$product DEV" else product
             packageVersion = installerVersion
             description = "KS StreamFlix, a home media server"
             vendor = "KS-Suite"

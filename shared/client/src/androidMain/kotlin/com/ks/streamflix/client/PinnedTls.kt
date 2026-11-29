@@ -2,7 +2,6 @@ package com.ks.streamflix.client
 
 import java.net.Socket
 import java.security.KeyStore
-import java.security.MessageDigest
 import java.security.SecureRandom
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
@@ -28,7 +27,7 @@ import javax.net.ssl.X509TrustManager
  * While pairing, the one server being paired is accepted on its own key once; the key it showed is
  * remembered for the J-PAKE binding, which fails if a machine in the middle showed its own.
  */
-object PinnedTls {
+object PinnedTls : PairingKeys {
     private val pins: MutableSet<String> = ConcurrentHashMap.newKeySet()
     /** The server being paired: its port and its addresses (the name typed and the IP addresses it resolves to). */
     private class Target(val port: Int, val hosts: Set<String>)
@@ -42,11 +41,10 @@ object PinnedTls {
             .trustManagers.filterIsInstance<X509TrustManager>().first()
     }
 
-    fun fingerprint(certificate: X509Certificate): String =
-        MessageDigest.getInstance("SHA-256").digest(certificate.publicKey.encoded).joinToString("") { "%02x".format(it) }
+    fun fingerprint(certificate: X509Certificate): String = keyFingerprint(certificate)
 
     /** Trusts the server whose key hashes to [serverId] from now on. */
-    fun pin(serverId: String) {
+    override fun pin(serverId: String) {
         if (serverId.matches(Regex("[0-9a-f]{64}"))) pins += serverId
         install()
     }
@@ -56,42 +54,21 @@ object PinnedTls {
      * none), and accepts exactly that key until [endPairing]. The key is not trusted yet: pairing
      * binds the PIN exchange to it, which only succeeds when it is the real server's. Blocking.
      */
-    fun beginPairing(host: String, port: Int) {
+    override fun beginPairing(host: String, port: Int) {
         install()
         val bare = host.removePrefix("[").removeSuffix("]")
         val addresses = runCatching { java.net.InetAddress.getAllByName(bare).map { it.hostAddress } }.getOrDefault(emptyList())
-        seenKey = certificateKey(bare, port)
+        seenKey = readServerKey(bare, port)
         pairing = Target(port, (addresses + bare).toSet())
     }
 
     /** The key the server being paired showed, or null when it could not be reached. */
-    fun seenDuringPairing(): String? = seenKey
+    override fun seenDuringPairing(): String? = seenKey
 
     /** Stops accepting the unpinned server's key. */
-    fun endPairing() {
+    override fun endPairing() {
         pairing = null
     }
-
-    /** The key a server shows: only the certificate is read, nothing is sent over this connection. */
-    private fun certificateKey(host: String, port: Int): String? = runCatching {
-        var key: String? = null
-        val read = object : X509TrustManager {
-            override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {
-                key = fingerprint(chain[0])
-            }
-            override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) = throw CertificateException("no client certificates")
-            override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
-        }
-        val context = SSLContext.getInstance("TLS").apply { init(null, arrayOf(read), SecureRandom()) }
-        java.net.Socket().use { plain ->
-            plain.connect(java.net.InetSocketAddress(host, port), 5_000)
-            (context.socketFactory.createSocket(plain, host, port, true) as javax.net.ssl.SSLSocket).use {
-                it.soTimeout = 5_000
-                it.startHandshake()
-            }
-        }
-        key
-    }.getOrNull()
 
     private fun isPairingTarget(host: String?, port: Int): Boolean {
         val t = pairing ?: return false

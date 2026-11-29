@@ -127,9 +127,10 @@ class AndroidHost(
     override val hasPlayer = true
     // Pairing by PIN, TLS with the server's pinned key (specs/plan-phase1-security.md).
     // The name the owner gave the device ("Living Room TV"), else its maker and model.
-    override val pairing: DevicePairing = AndroidPairing(
+    override val pairing: DevicePairing = PinPairing(
         (android.provider.Settings.Global.getString(context.contentResolver, android.provider.Settings.Global.DEVICE_NAME)?.trim()?.ifEmpty { null }
             ?: listOfNotNull(android.os.Build.MANUFACTURER?.replaceFirstChar(Char::uppercase), android.os.Build.MODEL).distinct().joinToString(" ")).take(64),
+        PinnedTls,
     )
     // Phase 2, train A: the playback module checks the server's key and sends the sign-in header
     // itself. Without that it gets no headers and plays a stream link.
@@ -173,12 +174,7 @@ class AndroidHost(
 fun engineProfile(context: Context): DeviceProfile {
     val engine = ExoPlayerEngine(context)
     val can = try { engine.capabilities() } finally { engine.release() }
-    // File extensions the server may hold for the module's containers.
-    val also = mapOf("mp4" to listOf("m4v", "mov", "3gp"), "ts" to listOf("m2ts"), "ps" to listOf("mpg", "mpeg"))
-    val containers = can.containers.filter { it != "hls" }.flatMap { listOf(it) + also[it].orEmpty() }
-    val video = can.video.mapNotNull { when (it.codec) { "mpeg2" -> "mpeg2video"; "dolbyvision" -> null; else -> it.codec } }
-    val audio = can.audio.flatMap { if (it.codec == "pcm") listOf("pcm_s16le", "pcm_s24le") else listOf(it.codec) }
-    return DeviceProfile(containers, video, audio, maxHeight = screenHeight(context), maxBitrate = 80_000_000)
+    return deviceProfileOf(can, maxHeight = screenHeight(context), maxBitrate = 80_000_000)
 }
 
 private fun screenHeight(context: Context): Int {

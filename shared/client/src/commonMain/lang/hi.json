@@ -133,5 +133,13 @@
   "client.settings.autoSkip": "इंट्रो अपने-आप छोड़ें",
   "client.settings.autoNext": "अगला एपिसोड अपने-आप चलाएँ",
   "client.settings.on": "चालू",
-  "client.settings.off": "बंद"
+  "client.settings.off": "बंद",
+  "client.desktop.server.open": "KS StreamFlix Server खोलें",
+  "client.desktop.server.running": "KS StreamFlix Server चलता रहेगा",
+  "client.player.fullScreen": "फ़ुल स्क्रीन",
+  "client.player.leaveFullScreen": "फ़ुल स्क्रीन से बाहर आएं",
+  "client.player.mute": "आवाज़ बंद करें",
+  "client.player.unmute": "आवाज़ चालू करें",
+  "client.player.engineMissing": "वीडियो प्लेयर शुरू नहीं हो सका। KS StreamFlix फिर से इंस्टॉल करें।",
+  "client.player.keys": "Space: चलाएं या रोकें · Left और Right: 10 सेकंड · Up और Down: आवाज़ · A: ऑडियो (फिर से: अगला) · C: सबटाइटल (फिर से: अगला) · [ और ]: रफ़्तार · F: फ़ुल स्क्रीन · S: इंट्रो छोड़ें · N: अगला एपिसोड"
 }

@@ -16,11 +16,16 @@ import java.net.SocketTimeoutException
 import java.net.URI
 
 /** HTTP on java.net, the same on desktop and Android: no HTTP library in the apps. */
-class UrlConnectionTransport(private val timeoutMs: Int = 10_000) : HttpTransport {
+class UrlConnectionTransport(
+    private val timeoutMs: Int = 10_000,
+    /** Sets up each connection before anything is sent (the desktop client pins the server's key); it may refuse by throwing. */
+    private val prepare: (HttpURLConnection) -> Unit = {},
+) : HttpTransport {
     override suspend fun request(method: String, url: String, headers: Map<String, String>, body: String?): HttpResponse =
         withContext(Dispatchers.IO) {
             val c = URI(url).toURL().openConnection() as HttpURLConnection
             try {
+                prepare(c)
                 c.requestMethod = method
                 c.connectTimeout = timeoutMs
                 c.readTimeout = timeoutMs
