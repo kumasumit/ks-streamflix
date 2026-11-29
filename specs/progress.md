@@ -11,7 +11,7 @@ Updated 2026-11-29. How it is kept: KS-Suite [working method](https://github.com
 
 ## Phase
 
-**Paused** (owner, 2026-11-29) until JaiPlayer is stable and the owner explicitly authorizes StreamFlix development: no development, testing or new builds. Work done before the pause: the phone and Google TV player runs on KS JaiPlayer's playback module ([Playback engine](playback-engine.md)); DEV build 1.5.0 is made and checked on the Pixel 11 and the Lumio TV.
+**Active, phase 1** (owner's authorization 2026-11-29: "yes, start Streamflix in two parts"; KS-Suite autonomous standard): server and security, no JaiPlayer change ([Phase 1 plan](plan-phase1-security.md), from the approved [architecture review](https://claude.ai/artifact/PK2iv4m18GzNCWxrhX4R1j)). Phase 2 (client playback on JaiPlayer's tagged module, desktop client players) waits for that tag. DEV 1.5.0 (player on JaiPlayer's module) stays on `dev`.
 
 ## Releases
 
@@ -76,4 +76,4 @@ Updated 2026-11-29. How it is kept: KS-Suite [working method](https://github.com
 
 ## Next action
 
-Wait for the owner's explicit authorization of StreamFlix development (after JaiPlayer is stable). [Pull request #1](https://github.com/kumasumit/ks-streamflix/pull/1) stays open and unmerged; no merge, tag, release or new build without the owner's approval.
+Build phase 1 on `dev` (one consolidated pull request, [#1](https://github.com/kumasumit/ks-streamflix/pull/1)), then one DEV build, a consolidated report and the owner's approval of the exact commit. `v1.4.0` stays untouched; the next release takes a new version.
