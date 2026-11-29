@@ -1,4 +1,5 @@
 # 2026-11-29
+* **Update**: [Constraints](constraints.md): the Android apps declare and request Android 17's local network permission.
 * **Update**: `ks-utility` moved to `v0.20.0` (release checks; the DEV rehearsal refused the old pin).
 * **Update**: [Constraints](constraints.md): network, ports and discovery as built (investigation), the Android 17 local network permission gap, and what is only proposed.
 * **Update**: README, [constraints](constraints.md), [dev variant](dev-variant.md), [media server plan](media-server-plan.md), [per-platform plan](plan-per-platform.md), [dependencies](dependencies.md) and [Phase 1](plan-phase1-security.md) follow phase 1; the open review items are listed in the phase 1 plan.

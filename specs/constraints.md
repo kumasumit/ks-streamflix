@@ -19,7 +19,7 @@ status: draft
 
 ## Network, ports and discovery
 
-Read from the code at `165fd62` (2026-11-29, phase 1, on `dev`, not released). Production v1.3.1 still serves plain HTTP on 8742.
+Read from the code on `dev` (2026-11-29, phase 1, not released). Production v1.3.1 still serves plain HTTP on 8742.
 
 **Implemented**
 
@@ -33,7 +33,7 @@ Read from the code at `165fd62` (2026-11-29, phase 1, on `dev`, not released). P
 - **Discovery** is a custom UDP broadcast, not mDNS/Bonjour/DNS-SD: no multicast, no UDP 5353. A client sends `KS-STREAMFLIX-WHO-IS-THERE/1` to 255.255.255.255, each interface's broadcast address and itself; the server answers the sender (unicast) with JSON: name, TLS port, version, API version, server ID. The server sends nothing unasked. IPv4 broadcast only. A typed address is the fallback. `--port` moves the TCP ports, not the UDP port.
 - **Local only:** broadcasts are not routed, so discovery needs no internet and no router port forwarding. The server does not itself refuse other source addresses: a port the owner forwarded would reach the TLS listener.
 - **Firewall:** inbound TCP and UDP 8742 (DEV 8752); nothing for 8743. No installer adds a rule, and the apps declare no network keys. The owner's Mac has the application firewall off; the macOS prompt (and macOS 15+ local network privacy) and the Windows Defender prompt are **not verified**.
-- **Android 17:** the apps target API 37 and do not declare `ACCESS_LOCAL_NETWORK`. Android's [local network protection](https://developer.android.com/privacy-and-security/local-network-permission) blocks local traffic of such apps without it. v1.3.1 is the same. This is the likely, **not yet confirmed**, reason the Pixel 11 (API 37) neither found nor reached the server over Wi-Fi.
+- **Android 17:** the apps target API 37, so they declare `ACCESS_LOCAL_NETWORK` ([local network protection](https://developer.android.com/privacy-and-security/local-network-permission)) and ask for it (shown as “Nearby devices”) before discovery, connecting or pairing; refused, the app says how to allow it. Builds before 2026-11-29 on `dev`, and v1.3.1, lack it: the likely reason the Pixel 11 could not reach the server over Wi-Fi. **Not yet verified on an Android 17 device.**
 
 **Discovery verified**
 

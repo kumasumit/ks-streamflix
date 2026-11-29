@@ -21,6 +21,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+private const val LOCAL_NETWORK_REFUSED = "client.error.localNetwork"
+
 sealed interface Screen {
     data object Loading : Screen
     data object Connect : Screen
@@ -87,6 +89,7 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
             _state.update { it.copy(server = server, user = settings.getString(SettingKeys.USER)) }
             val serverId = settings.getString(SettingKeys.SERVER_ID)
             work {
+                requireLocalNetwork()
                 // Chosen but not paired yet: accept its key for the PIN step (pairing checks it).
                 if (pairing != null && serverId == null) pairing.begin(server)
                 val info = c.info()
@@ -126,9 +129,18 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
     fun discover() {
         _state.update { it.copy(searching = true) }
         viewModelScope.launch {
+            if (!host.allowLocalNetwork()) {
+                _state.update { it.copy(searching = false, error = LOCAL_NETWORK_REFUSED) }
+                return@launch
+            }
+            _state.update { if (it.error == LOCAL_NETWORK_REFUSED) it.copy(error = null) else it }
             val found = runCatching { host.discover() }.getOrDefault(emptyList())
             _state.update { it.copy(found = found, searching = false) }
         }
+    }
+
+    private suspend fun requireLocalNetwork() {
+        if (!host.allowLocalNetwork()) throw ApiException(0, LOCAL_NETWORK_REFUSED)
     }
 
     /** Where to sign in: the PIN (paired devices) or the name and password (the desktop window). */
@@ -140,6 +152,7 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
         val server = normaliseServer(address, port, if (pairing != null) "https" else "http") ?: return _state.update { it.copy(error = "client.error.address") }
         val c = StreamflixClient(host.transport, server)
         work {
+            requireLocalNetwork()
             pairing?.begin(server)
             val info = c.info()
             // A server from before pairing has no key to pin: it needs an update first.
@@ -162,6 +175,7 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
         val pairing = host.pairing ?: return
         if (!pin.matches(Regex("\\d{4}"))) return _state.update { it.copy(error = "client.error.pin") }
         work {
+            requireLocalNetwork()
             pairing.begin(c.server)
             val paired = pairing.pair(c, pin)
             c.token = paired.credential

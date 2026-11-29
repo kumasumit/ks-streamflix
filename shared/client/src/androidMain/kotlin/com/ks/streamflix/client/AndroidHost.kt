@@ -119,6 +119,8 @@ class AndroidHost(private val context: Context, override val isTv: Boolean, over
     override val playerSendsHeaders = false
     override val isDev = context.packageName.endsWith(".dev")
 
+    override suspend fun allowLocalNetwork() = LocalNetworkPermission.ensure(context.applicationContext)
+
     override suspend fun discover() = discoverServers(port = if (isDev) DiscoveryApi.DEV_PORT else DiscoveryApi.PORT)
 
     @Composable

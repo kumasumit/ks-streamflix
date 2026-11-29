@@ -56,6 +56,9 @@ interface PlatformHost {
     /** A DEV build: it uses [DiscoveryApi.DEV_PORT] and connects to DEV servers only. */
     val isDev: Boolean get() = false
 
+    /** Asks for the system's permission to use the home network where there is one (Android 17); false when refused. */
+    suspend fun allowLocalNetwork(): Boolean = true
+
     /** Servers answering on the home network within a moment. */
     suspend fun discover(): List<FoundServer>
 

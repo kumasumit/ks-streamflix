@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.Box
@@ -16,6 +17,7 @@ import com.ks.streamflix.client.AndroidHost
 import com.ks.streamflix.client.AndroidJaiPlayer
 import com.ks.streamflix.client.AndroidSettings
 import com.ks.streamflix.client.GitHubUpdater
+import com.ks.streamflix.client.LocalNetworkPermission
 import com.ks.streamflix.client.androidUpdater
 import com.ks.streamflix.client.plugin.AppUpdatePlugin
 import com.ks.streamflix.client.plugin.JaiPlayerPlugin
@@ -36,9 +38,17 @@ class MainActivity : ComponentActivity() {
         updater?.onForeground()
     }
 
+    override fun onDestroy() {
+        LocalNetworkPermission.ask = null
+        super.onDestroy()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Android 17's local network question (before the view model first uses the network).
+        val localNetwork = registerForActivityResult(ActivityResultContracts.RequestPermission()) { LocalNetworkPermission.answered(it) }
+        LocalNetworkPermission.ask = { localNetwork.launch(LocalNetworkPermission.NAME) }
         val app = applicationContext
         val vm = ViewModelProvider(this, viewModelFactory {
             initializer {

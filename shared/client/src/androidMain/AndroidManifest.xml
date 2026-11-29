@@ -4,6 +4,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- The home server, found and reached on the local network; app updates from GitHub. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android 17 and later: finding and reaching the home server (asked at run time). -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- App updates (ks-utility app-update rules); Android asks before every install. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
@@ -12,7 +14,7 @@
         <package android:name="com.ks.jaiplayer" />
     </queries>
 
-    <!-- A home server speaks plain HTTP on the local network. -->
+    <!-- No cleartext: the home server speaks TLS with its own pinned key. -->
     <application
         android:label="${appLabel}"
         android:icon="@mipmap/ic_launcher"
