@@ -109,6 +109,11 @@ class ProfilesFlowTest {
         vm.back()
         waitFor("home") { vm.screen() == Screen.Home && vm.state.value.rows.isNotEmpty() }
         assertEquals(0, outside.cleared)
+        // The device's name on the server, which the administrator may change.
+        assertEquals("TV", vm.state.value.device)
+        runBlocking { setup.server.server.auth.renameDevice(setup.device, "Hall TV") }
+        vm.refreshDeviceName()
+        waitFor("the new name") { vm.state.value.device == "Hall TV" }
 
         vm.rememberFocus("home", item.id)
         vm.switchProfile()

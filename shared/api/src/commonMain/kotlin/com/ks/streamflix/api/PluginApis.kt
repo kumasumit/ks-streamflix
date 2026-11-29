@@ -228,14 +228,19 @@ object ProfilesApi {
     fun pin(id: Long) = "$BASE/$id/pin"
     /** The administrator: `PUT` a [DeviceProfiles] for a paired device. */
     fun device(id: Long) = "$BASE/devices/$id"
+    /** The administrator: `PUT` a [DeviceName]. */
+    fun deviceName(id: Long) = "${device(id)}/name"
+    /** The administrator: `PUT` a [DevicePermissions]. */
+    fun devicePermissions(id: Long) = "${device(id)}/permissions"
 }
 
 /** A profile a device may use; [pin]: choosing it asks for its PIN. */
 @Serializable
 data class Profile(val id: Long, val name: String, val pin: Boolean = false)
 
+/** [device]: the asking device's name on the server, which the administrator may change. */
 @Serializable
-data class ProfileList(val profiles: List<Profile>)
+data class ProfileList(val profiles: List<Profile>, val device: String? = null)
 
 @Serializable
 data class ProfileSelect(val pin: String? = null)
@@ -250,6 +255,17 @@ data class ProfilePin(val pin: String? = null)
 /** The profiles a device may use. The profile it was paired for is always one of them. */
 @Serializable
 data class DeviceProfiles(val profiles: List<Long>)
+
+@Serializable
+data class DeviceName(val name: String)
+
+/**
+ * What a paired device may do besides choosing profiles. [libraries]: the only ones it may see,
+ * within what its profile may see; null: no limit of its own. [remote]: may connect from outside the
+ * home network, once remote access exists.
+ */
+@Serializable
+data class DevicePermissions(val libraries: List<Long>? = null, val remote: Boolean = false)
 
 /**
  * Plugin `photos`: the timeline by date taken (newest first), folders as albums, and albums made on

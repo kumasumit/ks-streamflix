@@ -12,4 +12,7 @@ interface DeviceViewers {
 
     /** The user [userId] while [deviceId] still watches as them, for stream links and conversions; else null. */
     suspend fun stillWatching(deviceId: Long, userId: Long): User?
+
+    /** Whether the administrator allows [deviceId] to connect from outside the home network. */
+    suspend fun remoteAllowed(deviceId: Long): Boolean = false
 }

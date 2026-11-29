@@ -80,6 +80,13 @@ class Core(
         return com.ks.streamflix.server.domain.Principal(user, deviceId)
     }
 
+    /**
+     * Whether [deviceId] may connect from outside the home network: only when the administrator
+     * allowed it. The remote listener (phase 2, train D, not built yet) must ask this for every
+     * request, and close the device's open streams when it stops being true.
+     */
+    suspend fun mayConnectRemotely(deviceId: Long): Boolean = deviceViewers?.remoteAllowed(deviceId) == true
+
     /** Set by the plugin that serves a photo library's videos. */
     @Volatile var photoVideos: PhotoVideoContent? = null
 

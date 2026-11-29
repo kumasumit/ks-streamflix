@@ -26,6 +26,9 @@ SELECT library.id, library.name, library.kind,
        (SELECT COUNT(*) FROM item WHERE item.library_id = library.id) AS item_count
 FROM library ORDER BY name COLLATE NOCASE;
 
+libraryCreatedAt:
+SELECT created_at FROM library WHERE id = ?;
+
 libraryById:
 SELECT library.id, library.name, library.kind,
        (SELECT COUNT(*) FROM item WHERE item.library_id = library.id) AS item_count

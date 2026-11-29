@@ -93,6 +93,12 @@ class Store private constructor(url: String) : AutoCloseable {
 
     fun userById(id: Long): StoredUser? = db.userQueries.userById(id).executeAsOneOrNull()?.let { StoredUser(it.toApi(), it.password_hash) }
 
+    fun libraryCreatedAt(id: Long): Long? = db.libraryQueries.libraryCreatedAt(id).executeAsOneOrNull()
+
+    fun renameDevice(id: Long, name: String) {
+        db.deviceQueries.updateDeviceName(name, id)
+    }
+
     fun userCreatedAt(id: Long): Long? = db.userQueries.userById(id).executeAsOneOrNull()?.created_at
 
     fun renameUser(id: Long, name: String) {

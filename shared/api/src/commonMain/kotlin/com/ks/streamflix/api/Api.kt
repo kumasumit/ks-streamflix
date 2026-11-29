@@ -55,7 +55,16 @@ data class Credentials(val name: String, val password: String)
 data class Session(val token: String, val user: User)
 
 @Serializable
-data class User(val id: Long, val name: String, val owner: Boolean)
+data class User(
+    val id: Long,
+    val name: String,
+    val owner: Boolean,
+    /**
+     * Server only, never sent: the libraries the paired device making this request is limited to
+     * (specs/device-permissions.md), whatever the user may see; null: no limit of the device's own.
+     */
+    @kotlinx.serialization.Transient val onlyLibraries: Set<Long>? = null,
+)
 
 @Serializable
 enum class LibraryKind {

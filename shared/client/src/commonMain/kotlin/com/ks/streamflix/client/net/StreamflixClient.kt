@@ -96,9 +96,9 @@ class StreamflixClient(private val transport: HttpTransport, val server: String,
     // Viewing profiles (plugin `users` on the server, phase 2 train B).
 
     /** The profiles this device may use, or null when the server has none (it answers 404). */
-    suspend fun profiles(): List<Profile>? =
+    suspend fun profiles(): ProfileList? =
         try {
-            get<ProfileList>(ProfilesApi.BASE).profiles
+            get<ProfileList>(ProfilesApi.BASE)
         } catch (e: ApiException) {
             if (e.status != 404) throw e
             null

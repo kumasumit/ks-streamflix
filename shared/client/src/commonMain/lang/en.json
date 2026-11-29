@@ -25,6 +25,7 @@
   "client.action.jaiplayer": "Open in KS JaiPlayer",
   "client.settings.server": "Server: {server}",
   "client.settings.user": "Signed in as {name}",
+  "client.settings.device": "This device: {name}",
   "client.settings.signOut": "Sign out",
   "client.settings.changeServer": "Change server",
   "client.settings.version": "Version {version}",

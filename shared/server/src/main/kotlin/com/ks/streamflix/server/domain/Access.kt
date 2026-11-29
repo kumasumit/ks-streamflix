@@ -14,16 +14,21 @@ interface AccessPolicy {
     suspend fun allowsItem(user: User, item: Item): Boolean = true
 }
 
-/** The core's check of all access rules. Without rules, every signed-in user sees everything. */
+/**
+ * The core's check of all access rules. Without rules, every signed-in user sees everything. A
+ * paired device's own limit ([User.onlyLibraries]) comes first and holds for the owner too: it only
+ * narrows what the user may see.
+ */
 class AccessService(private val libraries: LibraryService) {
     private val policies = CopyOnWriteArrayList<AccessPolicy>()
 
     fun add(policy: AccessPolicy) { policies += policy }
 
     suspend fun allows(user: User, library: Library): Boolean =
-        user.owner || policies.all { it.allowsLibrary(user, library) }
+        onDevice(user, library.id) && (user.owner || policies.all { it.allowsLibrary(user, library) })
 
     suspend fun allows(user: User, item: Item): Boolean {
+        if (!onDevice(user, item.libraryId)) return false
         if (user.owner) return true
         if (!allows(user, libraries.library(item.libraryId))) return false
         return policies.all { it.allowsItem(user, item) }
@@ -42,4 +47,6 @@ class AccessService(private val libraries: LibraryService) {
         if (!allows(user, item)) throw DomainException("item.error.notFound", DomainException.Kind.NOT_FOUND)
         return item
     }
+
+    private fun onDevice(user: User, libraryId: Long) = user.onlyLibraries?.contains(libraryId) != false
 }

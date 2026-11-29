@@ -139,6 +139,16 @@ class AuthService(
     suspend fun deviceHolder(id: Long): Principal? = store.run { device(id)?.let { d -> userById(d.userId)?.user?.let { Principal(it, id) } } }
 
     /** Revokes a device: its next request is refused and its open streams are closed. */
+    /** Gives a paired device another name; its credential stays. */
+    suspend fun renameDevice(id: Long, name: String) {
+        val clean = name.trim()
+        if (clean.isEmpty() || clean.length > 64) throw DomainException("auth.error.name", DomainException.Kind.BAD_REQUEST)
+        store.run {
+            if (device(id) == null) throw DomainException("devices.error.notFound", DomainException.Kind.NOT_FOUND)
+            renameDevice(id, clean)
+        }
+    }
+
     suspend fun revokeDevice(id: Long) {
         store.run { device(id) } ?: throw DomainException("devices.error.notFound", DomainException.Kind.NOT_FOUND)
         store.run { removeDevice(id) }
@@ -227,6 +237,9 @@ class LibraryService(private val store: Store, private val volumes: Volumes = Vo
 
     suspend fun library(id: Long): Library =
         store.run { library(id) } ?: throw DomainException("library.error.notFound", DomainException.Kind.NOT_FOUND)
+
+    /** When the library was added, or null without one: tells a library from a removed one whose ID it reuses. */
+    suspend fun libraryCreatedAt(id: Long): Long? = store.run { libraryCreatedAt(id) }
 
     suspend fun addLibrary(name: String, kind: LibraryKind, folders: List<String>): Library {
         val clean = name.trim()

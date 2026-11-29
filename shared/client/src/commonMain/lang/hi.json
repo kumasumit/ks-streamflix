@@ -25,6 +25,7 @@
   "client.action.jaiplayer": "KS JaiPlayer में खोलें",
   "client.settings.server": "सर्वर: {server}",
   "client.settings.user": "{name} के रूप में लॉगिन",
+  "client.settings.device": "यह डिवाइस: {name}",
   "client.settings.signOut": "लॉग आउट",
   "client.settings.changeServer": "सर्वर बदलें",
   "client.settings.version": "वर्ज़न {version}",

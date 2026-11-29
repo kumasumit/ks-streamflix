@@ -18,7 +18,11 @@
   "profiles.page.pin": "PIN, 4 to 8 digits (optional)",
   "profiles.page.newPin": "New PIN (leave empty to keep it)",
   "profiles.page.removePin": "Remove the PIN",
-  "profiles.page.devices": "Profiles on each device",
-  "profiles.page.devicesHint": "A device always keeps the profile it was paired for. Tick the others it may use.",
-  "profiles.page.broken": "Saving a PIN or a device’s profiles starts the settings again; set every PIN once more."
+  "profiles.page.devices": "Paired devices",
+  "profiles.page.devicesHint": "A device always keeps the profile it was paired for; tick the others it may use. It sees only the libraries that both the profile and the device allow.",
+  "profiles.page.deviceName": "Device name",
+  "profiles.page.deviceProfiles": "Profiles",
+  "profiles.page.remote": "Remote access allowed",
+  "profiles.page.remoteHint": "Remote access isn’t available yet. This choice takes effect when it is.",
+  "profiles.page.broken": "Saving a PIN or a device’s settings starts these settings again; set every PIN and device limit once more."
 }

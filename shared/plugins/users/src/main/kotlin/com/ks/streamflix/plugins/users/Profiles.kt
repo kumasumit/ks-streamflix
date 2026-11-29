@@ -2,6 +2,7 @@ package com.ks.streamflix.plugins.users
 
 import com.ks.streamflix.api.ApiV1
 import com.ks.streamflix.api.Device
+import com.ks.streamflix.api.DevicePermissions
 import com.ks.streamflix.api.Profile
 import com.ks.streamflix.api.ProfileSession
 import com.ks.streamflix.api.ProfilesApi
@@ -29,9 +30,9 @@ import kotlin.io.path.writeText
  * Viewing profiles (phase 2, train B; specs/viewing-profiles.md). The users are the profiles, with
  * the same IDs, so nothing is copied: watch progress, libraries and age limits stay attached. This
  * keeps only what is new, in `profiles.json` (a build without profiles never reads it): PINs, as
- * PBKDF2 hashes, and the further profiles the administrator allows a device. Each entry carries
- * when its user or device was added, so an ID used again does not inherit it. Profile sessions are
- * kept in memory.
+ * PBKDF2 hashes, and what the administrator allows a device (specs/device-permissions.md): further
+ * profiles, a limit on libraries, remote access. Each entry carries when its user, library or device
+ * was added, so an ID used again does not inherit it. Profile sessions are kept in memory.
  */
 internal class Profiles(
     private val core: Core,
@@ -52,9 +53,12 @@ internal class Profiles(
     @Serializable
     data class Pin(val created: Long, val hash: String, val failures: Int = 0, val lockouts: Int = 0, val lockedUntil: Long = 0)
 
-    /** [profiles]: further user ID to when that user was added. */
+    /**
+     * [profiles]: further user ID to when that user was added. [libraries]: the only libraries the
+     * device may see, each ID to when it was added; null: no limit of its own.
+     */
     @Serializable
-    data class Grant(val created: Long, val profiles: Map<Long, Long>)
+    data class Grant(val created: Long, val profiles: Map<Long, Long> = emptyMap(), val libraries: Map<Long, Long>? = null, val remote: Boolean = false)
 
     @Serializable
     data class Saved(val pins: Map<Long, Pin> = emptyMap(), val devices: Map<Long, Grant> = emptyMap())
@@ -93,14 +97,31 @@ internal class Profiles(
             core.auth.userCreatedAt(session.userId) != session.userCreated
         ) null else runCatching { core.auth.user(session.userId) }.getOrNull()
         if (user == null) sessions.values.remove(session) else session.lastUsed = now
-        return user
+        // The device's limit goes with the user into every access check of this request.
+        return user?.copy(onlyLibraries = libraryLimit(session.deviceId))
+    }
+
+    override suspend fun remoteAllowed(deviceId: Long): Boolean {
+        val device = core.auth.devices().firstOrNull { it.id == deviceId } ?: return false
+        return grant(device)?.remote == true
+    }
+
+    /** What the administrator saved for [device]; nothing saved for an earlier device with its ID counts. */
+    private fun grant(device: Device): Grant? = saved.devices[device.id]?.takeIf { it.created == device.createdAt }
+
+    /** The libraries [deviceId] is limited to, as they are now; null: no limit. */
+    suspend fun libraryLimit(deviceId: Long): Set<Long>? {
+        // Most devices have nothing saved: no look-up for them.
+        if (saved.devices[deviceId]?.libraries == null) return null
+        val libraries = grant(device(deviceId))?.libraries ?: return null
+        return libraries.filter { (id, added) -> core.libraries.libraryCreatedAt(id) == added }.keys
     }
 
     /** The profiles [deviceId] may use, in the users' order: the one it was paired for, and those allowed since. */
     suspend fun allowed(deviceId: Long): List<User> = allowed(device(deviceId))
 
     private suspend fun allowed(device: Device): List<User> {
-        val grant = saved.devices[device.id]?.takeIf { it.created == device.createdAt }?.profiles.orEmpty()
+        val grant = grant(device)?.profiles.orEmpty()
         return core.auth.users().filter { it.id == device.userId || grant[it.id]?.let { at -> at == core.auth.userCreatedAt(it.id) } == true }
     }
 
@@ -172,15 +193,38 @@ internal class Profiles(
     }
 
     /** The profiles [deviceId] may use besides the one it was paired for, which stays. */
-    suspend fun setDevice(deviceId: Long, profiles: List<Long>) = lock.withLock {
+    suspend fun setDevice(deviceId: Long, profiles: List<Long>) = change(deviceId, profiles, null)
+
+    /** The libraries [deviceId] is limited to (null: none of its own) and whether it may connect remotely. */
+    suspend fun setPermissions(deviceId: Long, permissions: DevicePermissions) = change(deviceId, null, permissions)
+
+    /**
+     * One saved change to what [deviceId] may do; what is not given stays. Taking something away ends
+     * what the device is streaming (within 15 seconds), and a profile taken away ends its session.
+     */
+    suspend fun change(deviceId: Long, profiles: List<Long>?, permissions: DevicePermissions?) = lock.withLock {
         val device = device(deviceId)
-        val grant = profiles.distinct().filter { it != device.userId }.associateWith {
+        val old = grant(device) ?: Grant(device.createdAt)
+        val further = profiles?.distinct()?.filter { it != device.userId }?.associateWith {
             core.auth.userCreatedAt(it) ?: throw DomainException("users.error.notFound", DomainException.Kind.NOT_FOUND)
+        } ?: old.profiles
+        val libraries = if (permissions == null) old.libraries else permissions.libraries?.distinct()?.associateWith {
+            core.libraries.libraryCreatedAt(it) ?: throw DomainException("library.error.notFound", DomainException.Kind.NOT_FOUND)
+        }
+        val lost = libraries != null && core.libraries.libraries().any { library ->
+            val added = core.libraries.libraryCreatedAt(library.id)
+            (old.libraries == null || old.libraries[library.id] == added) && libraries[library.id] != added
         }
         repair()
-        save(saved.copy(devices = saved.devices + (deviceId to Grant(device.createdAt, grant))))
-        end { it.deviceId == deviceId && it.userId != device.userId && it.userId !in grant }
+        val next = Grant(device.createdAt, further, libraries, permissions?.remote ?: old.remote)
+        save(saved.copy(devices = saved.devices + (deviceId to next)))
+        if (profiles != null) end { it.deviceId == deviceId && it.userId != device.userId && it.userId !in further }
+        // The device's open answers are closed; what it may still see, it asks for again.
+        if (lost) core.openStreams.close(setOf(deviceId))
     }
+
+    /** What holds for [device] now: its libraries (null: no limit) and remote access. */
+    suspend fun permissions(device: Device) = DevicePermissions(libraryLimit(device.id)?.toList(), grant(device)?.remote == true)
 
     /** A removed profile: its PIN and allowances go, and its sessions end. */
     suspend fun forget(userId: Long) = lock.withLock {

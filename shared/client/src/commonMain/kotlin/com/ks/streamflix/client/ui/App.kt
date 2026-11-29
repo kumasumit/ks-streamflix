@@ -113,6 +113,7 @@ import com.ks.streamflix.client.resources.client_profiles_pin
 import com.ks.streamflix.client.resources.client_profiles_submit
 import com.ks.streamflix.client.resources.client_profiles_switch
 import com.ks.streamflix.client.resources.client_profiles_watching
+import com.ks.streamflix.client.resources.client_settings_device
 import com.ks.streamflix.client.resources.client_settings_server
 import com.ks.streamflix.client.resources.client_settings_sign_out
 import com.ks.streamflix.client.resources.client_settings_user
@@ -634,6 +635,7 @@ private fun SettingsScreen(vm: AppViewModel, state: UiState) {
         Muted(stringResource(Res.string.client_settings_server, state.serverName?.let { "$it (${state.server})" } ?: state.server.orEmpty()))
         state.user?.let { Muted(stringResource(Res.string.client_settings_user, it)) }
         state.profile?.let { name ->
+            state.device?.let { Muted(stringResource(Res.string.client_settings_device, it)) }
             Muted(stringResource(Res.string.client_profiles_watching, name))
             OutlinedButton(onClick = vm::switchProfile, modifier = Modifier.focusRing(PillShape)) { Text(stringResource(Res.string.client_profiles_switch)) }
         }
@@ -644,7 +646,10 @@ private fun SettingsScreen(vm: AppViewModel, state: UiState) {
         Muted(stringResource(Res.string.client_settings_version, vm.host.appVersion))
         vm.plugins.settingsSections.forEach { it() }
     }
-    LaunchedEffect(Unit) { if (vm.host.isTv) runCatching { chosen.requestFocus() } }
+    LaunchedEffect(Unit) {
+        vm.refreshDeviceName()
+        if (vm.host.isTv) runCatching { chosen.requestFocus() }
+    }
 }
 
 // ---- Parts --------------------------------------------------------------------------------------

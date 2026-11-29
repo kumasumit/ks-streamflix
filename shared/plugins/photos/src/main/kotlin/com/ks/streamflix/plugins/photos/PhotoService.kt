@@ -152,7 +152,8 @@ internal class PhotoService(
         val byAlbum = members.groupBy { it.album_id }
         return albums.mapNotNull { album ->
             val visible = byAlbum[album.id].orEmpty().filter { view.item(it.item_id, it.library_id) != null }
-            if (visible.isEmpty() && !user.owner) null
+            // A limited device is told of no album it sees nothing of, not even for the owner.
+            if (visible.isEmpty() && (!user.owner || user.onlyLibraries != null)) null
             else PhotoAlbum(album.id, album.name, visible.size, visible.firstOrNull()?.item_id)
         }
     }

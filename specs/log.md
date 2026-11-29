@@ -1,4 +1,5 @@
 # 2026-11-30
+* **Added**: [Device names and permissions](device-permissions.md), the third item of train 2B, built behind flag B; [Viewing profiles](viewing-profiles.md) and [Progress](progress.md) follow.
 * **Added**: [Pairing by QR code](qr-pairing.md), the second item of train 2B, built behind flag B with no new dependency; [Progress](progress.md) follows.
 * **Update**: [Progress](progress.md): a removed user's watch history now goes with them.
 * **Added**: [Viewing profiles](viewing-profiles.md), the first item of train 2B, built behind flag B; [Progress](progress.md) follows.

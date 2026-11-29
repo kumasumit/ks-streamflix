@@ -24,6 +24,9 @@ FROM device JOIN user ON user.id = device.user_id ORDER BY device.last_seen DESC
 devicesOfUser:
 SELECT id FROM device WHERE user_id = ?;
 
+updateDeviceName:
+UPDATE device SET name = ? WHERE id = ?;
+
 touchDevice:
 UPDATE device SET last_seen = ? WHERE id = ?;
 

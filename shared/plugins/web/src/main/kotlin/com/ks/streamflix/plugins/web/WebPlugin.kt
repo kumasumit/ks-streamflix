@@ -131,7 +131,7 @@ private class Pages(private val core: Core, private val strings: Strings, privat
             val user = call.signedIn() ?: return@post
             val form = call.form() ?: return@post
             try {
-                if (!user.owner) throw DomainException("auth.error.ownerOnly", DomainException.Kind.FORBIDDEN)
+                if (!call.managesLibraries(user)) throw DomainException("auth.error.ownerOnly", DomainException.Kind.FORBIDDEN)
                 val kind = when (form["kind"]) {
                     "shows" -> LibraryKind.SHOWS
                     "photos" -> LibraryKind.PHOTOS
@@ -149,7 +149,7 @@ private class Pages(private val core: Core, private val strings: Strings, privat
             call.form() ?: return@post
             val id = call.parameters["id"]?.toLongOrNull() ?: return@post call.home("library.error.notFound", null)
             try {
-                if (!user.owner) throw DomainException("auth.error.ownerOnly", DomainException.Kind.FORBIDDEN)
+                if (!call.managesLibraries(user)) throw DomainException("auth.error.ownerOnly", DomainException.Kind.FORBIDDEN)
                 call.home(null, scannedText(call.lang(), core.libraries.scan(id)))
             } catch (e: DomainException) {
                 call.home(e.code, null)
@@ -160,7 +160,7 @@ private class Pages(private val core: Core, private val strings: Strings, privat
             val user = call.signedIn() ?: return@post
             call.form() ?: return@post
             try {
-                if (!user.owner) throw DomainException("auth.error.ownerOnly", DomainException.Kind.FORBIDDEN)
+                if (!call.managesLibraries(user)) throw DomainException("auth.error.ownerOnly", DomainException.Kind.FORBIDDEN)
                 core.libraries.removeLibrary(call.parameters["id"]?.toLongOrNull() ?: -1)
                 call.respondRedirect("/")
             } catch (e: DomainException) {
@@ -310,6 +310,13 @@ private class Pages(private val core: Core, private val strings: Strings, privat
     }
 
     // ---- Pages -----------------------------------------------------------------------------------
+
+    /**
+     * The owner. Where a paired device chooses who watches (viewing profiles), never through a
+     * device: it could change a library the device may not see.
+     */
+    private fun ApplicationCall.managesLibraries(user: User): Boolean =
+        user.owner && (core.deviceViewers == null || principal<SessionPrincipal>()?.deviceId == null)
 
     private suspend fun ApplicationCall.home(error: String?, notice: String?) {
         val user = user() ?: return respondRedirect("/login")

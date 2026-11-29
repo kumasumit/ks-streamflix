@@ -95,6 +95,8 @@ data class UiState(
     val pinFor: Profile? = null,
     /** The name of the profile being watched as; null on a server without profiles. */
     val profile: String? = null,
+    /** This device's name on a server with profiles, where the administrator may change it. */
+    val device: String? = null,
 )
 
 /** The apps' state and navigation: one-way data flow, the screens only read [state] and call these functions. */
@@ -411,8 +413,8 @@ class AppViewModel(
     /** Shows who may be watching, for a paired device on a server with profiles; false where there is nothing to ask. */
     private suspend fun askWho(c: StreamflixClient): Boolean {
         if (!trainB || !c.isDevice) return false
-        val profiles = c.profiles() ?: return false
-        _state.update { it.copy(profiles = profiles, pinFor = null, profile = null, rows = emptyList()) }
+        val list = c.profiles() ?: return false
+        _state.update { it.copy(profiles = list.profiles, device = list.device, pinFor = null, profile = null, rows = emptyList()) }
         show(Screen.Profiles, root = true)
         return true
     }
@@ -421,8 +423,8 @@ class AppViewModel(
     fun switchProfile() {
         val c = client ?: return
         work {
-            val profiles = c.profiles() ?: return@work
-            _state.update { it.copy(profiles = profiles, pinFor = null) }
+            val list = c.profiles() ?: return@work
+            _state.update { it.copy(profiles = list.profiles, device = list.device, pinFor = null) }
             show(Screen.Profiles)
         }
     }
@@ -450,8 +452,9 @@ class AppViewModel(
             } catch (e: ApiException) {
                 // The administrator changed what this device may use: show what it may now.
                 if (e.code == "profiles.error.notAllowed" || e.code == "profiles.error.pinNeeded") {
-                    val profiles = c.profiles().orEmpty()
-                    _state.update { s -> s.copy(profiles = profiles, pinFor = profiles.firstOrNull { it.id == profile.id && it.pin }) }
+                    val list = c.profiles()
+                    val profiles = list?.profiles.orEmpty()
+                    _state.update { s -> s.copy(profiles = profiles, device = list?.device, pinFor = profiles.firstOrNull { it.id == profile.id && it.pin }) }
                 }
                 throw e
             }
@@ -478,18 +481,31 @@ class AppViewModel(
 
     private suspend fun reloadProfiles(c: StreamflixClient) {
         try {
-            val profiles = c.profiles().orEmpty()
-            if (client === c) _state.update { it.copy(profiles = profiles) }
+            val list = c.profiles()
+            if (client === c) _state.update { it.copy(profiles = list?.profiles.orEmpty(), device = list?.device) }
         } catch (e: ApiException) {
             if (client !== c) return
             if (e.status == 401) unpaired() else _state.update { it.copy(error = e.code) }
         }
     }
 
+    /** Asks for this device's name again, for Settings; a server out of reach leaves the one shown. */
+    fun refreshDeviceName() {
+        val c = client ?: return
+        if (_state.value.profile == null) return
+        viewModelScope.launch {
+            try {
+                val name = c.profiles()?.device
+                if (client === c) _state.update { it.copy(device = name) }
+            } catch (_: ApiException) {
+            }
+        }
+    }
+
     private fun forgetProfile() {
         settings.putString(SettingKeys.PROFILE, null)
         client?.profileSession = null
-        _state.update { it.copy(profile = null, profiles = emptyList(), pinFor = null) }
+        _state.update { it.copy(profile = null, profiles = emptyList(), pinFor = null, device = null) }
     }
 
     /** Chooses another server. The one in use stays until the other is paired or signed in; Back returns to it. */

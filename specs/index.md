@@ -9,6 +9,7 @@ okf_version: "0.2"
 * [Desktop client for macOS and Windows](desktop-client.md) - Phase 2, build flag A: the desktop app becomes KS StreamFlix Server, and a new KS StreamFlix client pairs by PIN and plays through ks-utility's playback engine on a pinned connection.
 * [Viewing profiles](viewing-profiles.md) - Phase 2, build flag B: users are viewing profiles with the same IDs; a paired device chooses one it may use, with an optional PIN, and the server authorises every request by device and profile.
 * [Pairing by QR code](qr-pairing.md) - Phase 2, build flag B: phones and desktop clients pair with a QR code or its link, accepting only the server key it names and proving its one-time secret on that TLS connection; TVs keep the PIN.
+* [Device names and permissions](device-permissions.md) - Phase 2, build flag B: the administrator renames a paired device and limits which profiles and libraries it may use and whether it may connect remotely; the server enforces it.
 * [App updates](app-updates.md) - How KS StreamFlix finds a newer version of itself on GitHub, shows it in Settings and installs it, using the suite's shared app-update helpers.
 
 # Plans

@@ -25,7 +25,7 @@ First item of [train 2B](plan-phase2.md), behind `Trains.B` (`-Pstreamflix.train
 
 ## Data
 
-Only `plugins/users/profiles.json` is new (PINs, further profiles per device), owner-readable, replaced atomically. Entries carry the user's or device's creation time, so a reused ID inherits nothing. A build without the flag never reads it; the core's schema is unchanged. If it cannot be read, no profile opens until the administrator saves again, and the file is set aside.
+Only `plugins/users/profiles.json` is new (PINs, further profiles per device, and the [device permissions](device-permissions.md)), owner-readable, replaced atomically. Entries carry the user's or device's creation time, so a reused ID inherits nothing. A build without the flag never reads it; the core's schema is unchanged. If it cannot be read, no profile opens until the administrator saves again, and the file is set aside.
 
 ## Apps
 
@@ -36,4 +36,4 @@ After pairing and at every start a paired app asks "Who's watching?", the focus 
 - A build without the flag ignores PINs and further profiles: each device is its paired user again.
 - Apps without profiles are refused by a server with them (generic error).
 - A profile added with flag B has an unknown random password: no browser sign-in. Existing passwords stay and still sign in on the server computer; the dashboard hides password fields.
-- Per-device library permissions and device rename are later items of the train; [QR pairing](qr-pairing.md) is built.
+- [Device names and permissions](device-permissions.md) and [QR pairing](qr-pairing.md) are built.

@@ -2,6 +2,8 @@ package com.ks.streamflix.plugins.users
 
 import com.ks.streamflix.api.ApiV1
 import com.ks.streamflix.api.Device
+import com.ks.streamflix.api.DeviceName
+import com.ks.streamflix.api.DevicePermissions
 import com.ks.streamflix.api.DeviceProfiles
 import com.ks.streamflix.api.Item
 import com.ks.streamflix.api.ItemKind
@@ -146,7 +148,7 @@ class UsersPlugin(
         context.addAdminPage(if (profiles) "profiles.page.title" else "users.page.title", "/plugins/users")
         val strings = context.strings
         context.routes {
-            if (viewing != null) profileRoutes(viewing)
+            if (viewing != null) profileRoutes(core, viewing)
             authenticate(SESSION_AUTH) {
                 route(UsersApi.BASE) {
                     put("me/password") {
@@ -191,7 +193,7 @@ class UsersPlugin(
                         val users = core.auth.users()
                         ProfilePage(
                             pins = users.map { it.id }.filter { v.hasPin(it) }.toSet(),
-                            devices = core.auth.devices().map { d -> d to v.allowed(d.id).map { it.id }.toSet() },
+                            devices = core.auth.devices().map { d -> DeviceChoice(d, v.allowed(d.id).map { it.id }.toSet(), v.permissions(d)) },
                             broken = v.broken,
                         )
                     }
@@ -222,8 +224,13 @@ class UsersPlugin(
                             }
                             "device" -> {
                                 val id = form["id"]?.toLongOrNull() ?: throw DomainException("devices.error.notFound", DomainException.Kind.NOT_FOUND)
-                                (viewing ?: throw DomainException("common.error.notFound", DomainException.Kind.NOT_FOUND))
-                                    .setDevice(id, form.getAll("profile").orEmpty().mapNotNull { it.toLongOrNull() })
+                                val choices = viewing ?: throw DomainException("common.error.notFound", DomainException.Kind.NOT_FOUND)
+                                // The page sends the name and with it the libraries and remote access.
+                                val name = form["name"]
+                                val permissions = name?.let { DevicePermissions(form.libraries(), form["remote"] == "on") }
+                                // The name is checked first: a refused one changes nothing.
+                                name?.let { core.auth.renameDevice(id, it) }
+                                choices.change(id, form.getAll("profile").orEmpty().mapNotNull { it.toLongOrNull() }, permissions)
                             }
                             "remove" -> remove(form["id"]?.toLongOrNull() ?: throw DomainException("users.error.notFound", DomainException.Kind.NOT_FOUND))
                             else -> throw DomainException("common.error.notFound", DomainException.Kind.NOT_FOUND)
@@ -242,12 +249,14 @@ class UsersPlugin(
     }
 
     /** What a device calls to choose who watches, and the administrator's PINs and device choices. */
-    private fun Route.profileRoutes(viewing: Profiles) {
+    private fun Route.profileRoutes(core: Core, viewing: Profiles) {
         fun ApplicationCall.device() = principal<DevicePrincipal>()!!.deviceId
         fun ApplicationCall.id(code: String) = parameters["id"]?.toLongOrNull() ?: throw DomainException(code, DomainException.Kind.NOT_FOUND)
         authenticate(DEVICE_AUTH) {
             get(ProfilesApi.BASE) {
-                call.respond(ProfileList(viewing.allowed(call.device()).map { viewing.profile(it) }))
+                val id = call.device()
+                val profiles = viewing.allowed(id).map { viewing.profile(it) }
+                call.respond(ProfileList(profiles, core.auth.devices().firstOrNull { it.id == id }?.name))
             }
             post("${ProfilesApi.BASE}/{id}/session") {
                 val id = call.id("users.error.notFound")
@@ -269,11 +278,23 @@ class UsersPlugin(
                 viewing.setDevice(call.id("devices.error.notFound"), call.receive<DeviceProfiles>().profiles)
                 call.respond(HttpStatusCode.NoContent)
             }
+            put("${ProfilesApi.BASE}/devices/{id}/name") {
+                call.requireOwner()
+                core.auth.renameDevice(call.id("devices.error.notFound"), call.receive<DeviceName>().name)
+                call.respond(HttpStatusCode.NoContent)
+            }
+            put("${ProfilesApi.BASE}/devices/{id}/permissions") {
+                call.requireOwner()
+                viewing.setPermissions(call.id("devices.error.notFound"), call.receive<DevicePermissions>())
+                call.respond(HttpStatusCode.NoContent)
+            }
         }
     }
 
-    /** What the profiles page shows beyond the users: who has a PIN, and which profiles each device may use. */
-    private class ProfilePage(val pins: Set<Long>, val devices: List<Pair<Device, Set<Long>>>, val broken: Boolean)
+    /** What the profiles page shows beyond the users: who has a PIN, and what each device may do. */
+    private class ProfilePage(val pins: Set<Long>, val devices: List<DeviceChoice>, val broken: Boolean)
+
+    private class DeviceChoice(val device: Device, val profiles: Set<Long>, val permissions: DevicePermissions)
 
     /** "All libraries" when every box is ticked or the form says so; otherwise the ticked ones. */
     private fun Parameters.libraries(): List<Long>? =
@@ -355,15 +376,27 @@ button{height:2.25rem;border:0;border-radius:8px;background:#18181b;color:#fafaf
             append(rulesForm(null)).append("<button>${t("common.add")}</button></form></div>")
             if (viewing != null && viewing.devices.isNotEmpty()) {
                 append("<h2>${t("profiles.page.devices")}</h2><p class=m>${t("profiles.page.devicesHint")}</p>")
-                viewing.devices.forEach { (device, allowed) ->
-                    append("<div class=card><form method=post action=\"/plugins/users/device\"><input type=hidden name=id value=${device.id}>")
-                    append("<fieldset><legend>${esc(device.name)}</legend>")
+                viewing.devices.forEach { choice ->
+                    val device = choice.device
+                    val allowed = choice.profiles
+                    val only = choice.permissions.libraries
+                    append("<div class=card><h3>${esc(device.name)}</h3><form method=post action=\"/plugins/users/device\"><input type=hidden name=id value=${device.id}>")
+                    append("<label>${t("profiles.page.deviceName")}<input type=text name=name required maxlength=64 value=\"${esc(device.name)}\"></label>")
+                    append("<fieldset><legend>${t("profiles.page.deviceProfiles")}</legend>")
                     users.forEach { u ->
                         // The profile the device was paired for stays allowed.
                         val fixed = if (u.id == device.userId) "checked disabled" else if (u.id in allowed) "checked" else ""
                         append("<label class=row><input type=checkbox name=profile value=${u.id} $fixed> ${esc(u.name)}</label>")
                     }
-                    append("</fieldset><button>${t("common.save")}</button></form></div>")
+                    append("</fieldset><fieldset><legend>${t("users.page.libraries")}</legend>")
+                    append("<label class=row><input type=checkbox name=allLibraries ${if (only == null) "checked" else ""}> ${t("users.page.allLibraries")}</label>")
+                    libraries.forEach { l ->
+                        val on = only?.contains(l.id) == true
+                        append("<label class=row><input type=checkbox name=library value=${l.id} ${if (on) "checked" else ""}> ${esc(l.name)}</label>")
+                    }
+                    append("</fieldset><label class=row><input type=checkbox name=remote ${if (choice.permissions.remote) "checked" else ""}> ${t("profiles.page.remote")}</label>")
+                    append("<p class=m>${t("profiles.page.remoteHint")}</p>")
+                    append("<button>${t("common.save")}</button></form></div>")
                 }
             }
             append("<p class=m>${t("users.page.ratingsHint")}</p></body></html>")
