@@ -3,6 +3,7 @@ package com.ks.streamflix.client
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -86,6 +87,7 @@ import com.ks.streamflix.client.resources.Res
 import com.ks.streamflix.client.resources.client_item_episode
 import com.ks.streamflix.client.resources.client_player_keep_watching
 import com.ks.streamflix.client.resources.client_player_next_episode
+import com.ks.streamflix.client.resources.client_player_notification_channel
 import com.ks.streamflix.client.resources.client_player_next_in
 import com.ks.streamflix.client.resources.client_player_play_now
 import com.ks.streamflix.client.resources.client_player_skip_intro
@@ -158,6 +160,8 @@ fun PlayerScreen(
     onSound: (Sound) -> Unit = {},
     onFailure: (PlaybackProblem, Long) -> Boolean = { _, _ -> false },
     onNext: (durationMs: Long, viewer: Viewer) -> Unit = { _, _ -> },
+    /** A media session, and on the phone its notification and Picture-in-Picture (phase 2, train A). */
+    system: Boolean = false,
 ) {
     var chosenSound by remember { mutableStateOf(sound) }
     val engine = remember {
@@ -201,9 +205,13 @@ fun PlayerScreen(
         onNext(engine.state.value.durationMs, guide.viewer)
     }
 
+    var media by remember { mutableStateOf<MediaControls?>(null) }
+
     fun exit() {
         if (exited) return
         exited = true
+        // At once: a hidden app does not redraw, so the screen may stay a while.
+        media?.close()
         val p = engine.positionMs
         val d = engine.state.value.durationMs
         engine.release()
@@ -240,8 +248,11 @@ fun PlayerScreen(
     val root = remember { FocusRequester() }
     val firstOption = remember { FocusRequester() }
     val promptFocus = remember { FocusRequester() }
+    val context = LocalContext.current
+    // In the small window only the picture shows.
+    val small = if (system && !isTv) pictureInPicture(context.activity() as? ComponentActivity, engine) else false
     // Not while a list, the row of choices or the question is on screen.
-    val prompt = step.prompt.takeIf { menu == null && !inOptions && !asking && !left && state.error == null }
+    val prompt = step.prompt.takeIf { menu == null && !inOptions && !asking && !left && !small && state.error == null }
     fun showControls() { hidden = false; controlsShownAt = System.currentTimeMillis(); guide?.controlsShown() }
     fun togglePlay() { if (engine.state.value.playing) engine.pause() else engine.play(); showControls() }
     fun seek(by: Long) { engine.seekTo(engine.positionMs + by); showControls() }
@@ -271,7 +282,7 @@ fun PlayerScreen(
 
     // `tick` is read so the controls hide by themselves.
     val recent = tick >= 0 && System.currentTimeMillis() - controlsShownAt < CONTROLS_HIDE_MS
-    val visible = !asking && (menu != null || inOptions || (!hidden && (!playing || recent)))
+    val visible = !asking && !small && (menu != null || inOptions || (!hidden && (!playing || recent)))
     if (guide != null) {
         val controls by rememberUpdatedState(visible)
         LaunchedEffect(engine) {
@@ -293,6 +304,46 @@ fun PlayerScreen(
         }
     }
     fun keepWatching() { guide?.interacted = true; asking = false; engine.play(); showControls() }
+
+    if (system) {
+        val words = MediaWords(
+            channel = stringResource(Res.string.client_player_notification_channel),
+            play = stringResource(Res.string.client_player_play),
+            pause = stringResource(Res.string.client_player_pause),
+            next = stringResource(Res.string.client_player_next_episode),
+        )
+        // Named here: inside the object, `next()` would be the command itself.
+        val playNext = ::next
+        val commands by rememberUpdatedState(
+            object : MediaCommands {
+                // Once this episode is left, its player takes no more orders.
+                private fun act(block: () -> Unit) { if (!left && !exited) { guide?.interacted = true; block() } }
+                override fun play() = act { if (asking) keepWatching() else { engine.play(); showControls() } }
+                override fun pause() = act { engine.pause(); showControls() }
+                override fun seekTo(positionMs: Long) = act { engine.seekTo(positionMs); showControls() }
+                override fun seekBy(byMs: Long) = act { seek(byMs) }
+                override fun next() = act { playNext() }
+                override fun stop() = act { exit() }
+            },
+        )
+        DisposableEffect(engine, words) {
+            val controls = MediaControls(
+                context, request.title, hasNext = request.guide?.next != null, notify = !isTv, words = words,
+                commands = object : MediaCommands {
+                    override fun play() = commands.play()
+                    override fun pause() = commands.pause()
+                    override fun seekTo(positionMs: Long) = commands.seekTo(positionMs)
+                    override fun seekBy(byMs: Long) = commands.seekBy(byMs)
+                    override fun next() = commands.next()
+                    override fun stop() = commands.stop()
+                },
+            )
+            media = controls
+            onDispose { controls.close() }
+        }
+        // Collected, not drawn: it goes on while the app is hidden.
+        LaunchedEffect(media) { media?.let { controls -> engine.state.collect(controls::update) } }
+    }
 
     Box(
         Modifier.fillMaxSize().background(Color.Black)
@@ -352,7 +403,7 @@ fun PlayerScreen(
         val subtitled = subtitle != null || state.subtitleTracks.any { it.selected }
         val lift = with(LocalDensity.current) { if (visible && subtitled && menu == null) panelHeight.toDp() else 0.dp }
         engine.VideoSurface(Modifier.padding(bottom = lift), fill)
-        if (state.error != null) {
+        if (state.error != null && !small) {
             val message = when {
                 retrying -> Res.string.client_player_converting
                 state.problem == PlaybackProblem.UNTRUSTED -> Res.string.client_player_untrusted
@@ -453,9 +504,9 @@ fun PlayerScreen(
             }
         }
 
-        if (asking && !left) StillWatching(request.title, ::keepWatching) { exit() }
+        if (asking && !left && !small) StillWatching(request.title, ::keepWatching) { exit() }
 
-        menu?.let { open ->
+        menu?.takeUnless { small }?.let { open ->
             val off = stringResource(Res.string.client_subtitles_off)
             val sounds = Sound.entries.map { it to soundLabel(it) }
             val title = stringResource(

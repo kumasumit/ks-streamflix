@@ -98,6 +98,8 @@ subprojects {
                 if (devVariant) applicationIdSuffix = ".dev"
                 manifestPlaceholders["appLabel"] = if (devVariant) "KS StreamFlix DEV" else "KS StreamFlix"
                 manifestPlaceholders["tvBanner"] = if (devVariant) "@drawable/tv_banner_dev" else "@drawable/tv_banner"
+                // The banner as a bitmap: Google TV does not draw a vector in its Watch Next row.
+                manifestPlaceholders["tvWatchNextArt"] = if (devVariant) "@drawable/tv_watch_next_dev" else "@drawable/tv_watch_next"
             }
             // The DEV icon colours and TV banner; app resources win over :shared:client's.
             if (devVariant) sourceSets.getByName("main").res.srcDir(rootProject.file("shared/android-dev/res"))
@@ -121,6 +123,16 @@ subprojects {
                 targetCompatibility = JavaVersion.VERSION_17
             }
             androidResources { localeFilters += listOf("en", "hi") }
+            // The only notification is the player's, tied to its media session (phase 2, train A),
+            // which Android shows without POST_NOTIFICATIONS; lint cannot tell.
+            lint { disable += "NotificationPermission" }
+        }
+        // Manifest entries of phase 2's train A (src/trainA) exist only in a build that switches it on.
+        val trains = providers.gradleProperty("streamflix.trains").orElse("").get()
+        if (trains.split(',').any { it.trim().equals("A", ignoreCase = true) }) {
+            extensions.configure<com.android.build.api.variant.ApplicationAndroidComponentsExtension> {
+                onVariants { it.sources.manifests.addStaticManifestFile("src/trainA/AndroidManifest.xml") }
+            }
         }
         dependencies.add("implementation", project(":shared:client"))
     }

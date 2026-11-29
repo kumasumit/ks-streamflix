@@ -129,6 +129,7 @@
   "client.player.stillWatching": "Are you still watching?",
   "client.player.keepWatching": "Keep watching",
   "client.player.stop": "Stop",
+  "client.player.notificationChannel": "Playback",
   "client.settings.autoSkip": "Skip intros automatically",
   "client.settings.autoNext": "Play next episode automatically",
   "client.settings.on": "On",

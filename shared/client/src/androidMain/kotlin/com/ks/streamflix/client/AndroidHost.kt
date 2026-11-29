@@ -115,7 +115,12 @@ object AndroidJaiPlayer {
 private const val SOUND_SETTING = "playerSound"
 
 /** The Android and Google TV app: the built-in player on KS JaiPlayer's playback module. */
-class AndroidHost(private val context: Context, override val isTv: Boolean, override val appVersion: String) : PlatformHost {
+class AndroidHost(
+    private val context: Context,
+    override val isTv: Boolean,
+    override val appVersion: String,
+    private val trainA: Boolean = Trains.A,
+) : PlatformHost {
     override val settings: SettingsStore = AndroidSettings(context)
     override val transport: HttpTransport = UrlConnectionTransport()
     override val preferredLanguages: List<String> = LocaleList.getDefault().toLanguageTags().split(',')
@@ -145,6 +150,7 @@ class AndroidHost(private val context: Context, override val isTv: Boolean, over
             onSound = { settings.putString(SOUND_SETTING, it.name) },
             onFailure = onFailure,
             onNext = onNext,
+            system = trainA,
         )
 
     @Composable

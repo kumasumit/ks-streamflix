@@ -1,4 +1,5 @@
 # 2026-11-30
+* **Update**: [Progress](progress.md): the media session, Picture-in-Picture and the Watch Next row are built behind flag A; limits and decisions to confirm.
 * **Update**: [Progress](progress.md): night checks, the startup fix, and the test files added.
 * **Update**: [Progress](progress.md): Skip intro, Skip recap and Next episode are built behind flag A; what is open and the decisions to confirm.
 * **Update**: [Progress](progress.md): the TV home screen’s focus return is fixed.

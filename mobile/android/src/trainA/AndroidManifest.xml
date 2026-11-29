@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Merged only into a build with phase 2's train A (root build.gradle.kts): Picture-in-Picture. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity android:name="com.ks.streamflix.android.MainActivity" android:supportsPictureInPicture="true" />
+    </application>
+</manifest>

@@ -93,6 +93,10 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
     private var unattended = 0
     /** The player that asked for its next episode, while that is being prepared. */
     private var leaving: Screen.Playing? = null
+    /** An item asked for from outside the app before the home screen was there. */
+    private var asked: Long? = null
+    /** The position and length last heard from the player. */
+    private var heard = 0L to 0L
 
     init {
         var server = settings.getString(SettingKeys.SERVER)
@@ -279,6 +283,7 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
         val old = kept ?: return
         kept = null
         if (old.client !== current) viewModelScope.launch { old.client.signOut() }
+        forgetOutside()
         settings.putString(SettingKeys.SERVER_ID, null)
         settings.putString(SettingKeys.USER, null)
         _state.update { it.copy(user = null, rows = emptyList(), lastFocused = emptyMap()) }
@@ -286,6 +291,7 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
 
     fun signOut() {
         kept = null
+        forgetOutside()
         val c = client
         viewModelScope.launch { c?.signOut() }
         settings.putString(SettingKeys.TOKEN, null)
@@ -314,6 +320,39 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
         loadRows()
         show(Screen.Home, root = true)
         _state.update { it.copy(homeVersion = it.homeVersion + 1) }
+        asked?.let(::openFromOutside)
+    }
+
+    /**
+     * Opens the page of the item with [itemId], asked for from outside the app (the TV's Watch Next
+     * row): at once on a screen of a signed-in app, else when the home screen is there.
+     */
+    fun openFromOutside(itemId: Long) {
+        val c = client
+        val screen = _state.value.screen
+        if (c?.token == null || screen == Screen.Loading || screen == Screen.Connect || screen == Screen.SignIn || screen == Screen.Pair) {
+            asked = itemId
+            return
+        }
+        asked = null
+        // Already playing or showing it: nothing to do.
+        if ((screen as? Screen.Playing)?.item?.id == itemId || (screen as? Screen.Detail)?.item?.id == itemId) return
+        viewModelScope.launch {
+            try {
+                val item = c.item(itemId)
+                if (client !== c || c.token == null) return@launch
+                // Something else is playing: leave it first, saved where it was last heard.
+                (_state.value.screen as? Screen.Playing)?.let { playbackStopped(it.item, heard.first, heard.second) }
+                openItem(item)
+            } catch (e: ApiException) {
+                if (e.status == 401 && client === c) unpaired() else _state.update { it.copy(error = e.code) }
+            }
+        }
+    }
+
+    private fun forgetOutside() {
+        asked = null
+        plugins.signOutListeners.forEach { runCatching { it() } }
     }
 
     fun refreshHome() {
@@ -404,6 +443,7 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
     fun play(item: Item, startMs: Long = 0) {
         val c = client ?: return
         unattended = 0
+        heard = startMs to 0L
         if (host.hasPlayer) {
             work { show(Screen.Playing(item, playRequest(c, item, startMs))) }
         } else {
@@ -465,8 +505,10 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
                 val request = playRequest(c, next, 0)
                 if (_state.value.screen !== playing) return@work
                 val guided = request.copy(guide = request.guide?.copy(skipIntroOnce = viewer.skippedIntro, askStillWatching = ask))
+                heard = 0L to 0L
                 _state.update { it.copy(screen = Screen.Playing(next, guided), error = null) }
                 movedOn(c, item, next)
+                plugins.playbackListeners.forEach { runCatching { it.started(c, next) } }
             } catch (e: ApiException) {
                 // The next episode cannot be played: leave the player, saying why.
                 if (_state.value.screen === playing) back()
@@ -492,8 +534,11 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
 
     fun playbackProgress(item: Item, positionMs: Long, durationMs: Long) {
         val c = client ?: return
+        heard = positionMs to durationMs
         viewModelScope.launch {
             plugins.playbackListeners.forEach { listener ->
+                // Signed out meanwhile: nothing more is told, so nothing is handed outside again.
+                if (client !== c || c.token == null) return@launch
                 val failure = runCatching { listener.progress(c, item, positionMs, durationMs) }.exceptionOrNull()
                 // Refused while playing: this device was revoked (or its user removed). Stop at once,
                 // not when the player's buffer runs out.
@@ -507,6 +552,7 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
         if (client?.token == null) return
         job?.cancel()
         client?.token = null
+        forgetOutside()
         settings.putString(SettingKeys.TOKEN, null)
         _state.update { it.copy(rows = emptyList(), busy = false) }
         show(signInScreen(), root = true)
@@ -544,6 +590,7 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
                 if (e.status == 401 && _state.value.screen != signInScreen() && client?.token != null) {
                     // Revoked on the server, or its user removed: pair again (or sign in, on the desktop).
                     settings.putString(SettingKeys.TOKEN, null)
+                    forgetOutside()
                     show(signInScreen(), root = true)
                     if (host.pairing != null) code = "client.error.unpaired"
                 }

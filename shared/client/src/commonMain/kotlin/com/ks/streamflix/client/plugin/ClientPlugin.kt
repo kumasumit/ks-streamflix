@@ -52,6 +52,8 @@ interface DetailSection {
 
 /** Hears what the built-in player does. */
 interface PlaybackListener {
+    /** The player moved on to [item], the next episode. */
+    suspend fun started(client: StreamflixClient, item: Item) {}
     suspend fun progress(client: StreamflixClient, item: Item, positionMs: Long, durationMs: Long) {}
     suspend fun stopped(client: StreamflixClient, item: Item, positionMs: Long, durationMs: Long) {}
 }
@@ -89,9 +91,14 @@ class ClientPluginContext internal constructor(val host: PlatformHost) {
     internal val libraryPages = mutableListOf<(Library) -> PluginPage?>()
     internal val itemPages = mutableListOf<(Item, List<Item>) -> PluginPage?>()
 
+    internal val signOutListeners = mutableListOf<() -> Unit>()
+
     fun addHomeSection(section: HomeSection) { homeSections += section }
     fun addItemAction(action: ItemAction) { itemActions += action }
     fun addPlaybackListener(listener: PlaybackListener) { playbackListeners += listener }
+
+    /** The app no longer uses the server it did (signed out, revoked, or another one chosen): forget what was handed outside the app. */
+    fun addSignOutListener(listener: () -> Unit) { signOutListeners += listener }
 
     /** Where to start an item (ms), for "Resume"; the first non-null answer wins. */
     fun addResumePosition(provider: suspend (StreamflixClient, Item) -> Long?) { resumeProviders += provider }
@@ -126,6 +133,7 @@ class InstalledPlugins(
     val settingsSections: List<@Composable () -> Unit> = emptyList(),
     val libraryPages: List<(Library) -> PluginPage?> = emptyList(),
     val itemPages: List<(Item, List<Item>) -> PluginPage?> = emptyList(),
+    val signOutListeners: List<() -> Unit> = emptyList(),
 ) {
     companion object {
         fun install(plugins: List<ClientPlugin>, host: PlatformHost): InstalledPlugins {
@@ -136,7 +144,7 @@ class InstalledPlugins(
             return InstalledPlugins(
                 context.homeSections, context.itemActions, context.playbackListeners, context.resumeProviders,
                 context.cardImages, context.detailSections, context.playDecorators, context.settingsSections,
-                context.libraryPages, context.itemPages,
+                context.libraryPages, context.itemPages, context.signOutListeners,
             )
         }
     }

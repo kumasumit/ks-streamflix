@@ -1,5 +1,11 @@
 package com.ks.streamflix.android
 
+import com.ks.streamflix.client.plugin.WatchNextPlugin
+import com.ks.streamflix.client.TvWatchNextRow
+import com.ks.streamflix.client.EXTRA_ITEM_ID
+import com.ks.streamflix.api.Trains
+import androidx.compose.runtime.LaunchedEffect
+import android.content.Intent
 import android.os.Bundle
 import androidx.compose.runtime.collectAsState
 import androidx.activity.ComponentActivity
@@ -44,6 +50,17 @@ class MainActivity : ComponentActivity() {
         model?.onForeground()
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openAskedItem(intent)
+    }
+
+    /** An entry of the TV's Watch Next row (phase 2, train A): it opens the item's page. */
+    private fun openAskedItem(intent: Intent) {
+        val id = intent.getLongExtra(EXTRA_ITEM_ID, -1)
+        if (Trains.A && id >= 0) model?.openFromOutside(id)
+    }
+
     override fun onDestroy() {
         LocalNetworkPermission.ask = null
         super.onDestroy()
@@ -64,7 +81,7 @@ class MainActivity : ComponentActivity() {
                 AppViewModel(
                     AndroidHost(app, tv, version),
                     // The plugins this app includes (specs/media-server-plan.md).
-                    listOf(
+                    listOfNotNull(
                         WatchStatePlugin(), MetadataPlugin(), MediaInfoPlugin(),
                         // Subtitles first: the transcode plugin needs the subtitle choice (burn-in).
                         SubtitlesPlugin(), TranscodePlugin(),
@@ -72,11 +89,14 @@ class MainActivity : ComponentActivity() {
                         PlaybackMarksPlugin(),
                         JaiPlayerPlugin({ AndroidJaiPlayer.canOpen(app) }) { url, title -> AndroidJaiPlayer.open(app, url, title) },
                         AppUpdatePlugin(updates),
+                        if (tv) WatchNextPlugin(TvWatchNextRow(app)) else null,
                     ),
                 )
             }
         })[AppViewModel::class.java]
         model = vm
+        // Not again when the activity is rebuilt, or reopened from the list of recent apps.
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) openAskedItem(intent)
         // Back goes back one screen; at the first screen it leaves the app. The player handles Back itself.
         onBackPressedDispatcher.addCallback(this) {
             if (!vm.back()) finish()
@@ -84,6 +104,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             // The player uses the whole screen; every other screen keeps clear of the system bars.
             val playing = vm.state.collectAsState().value.screen is Screen.Playing
+            // Playback ended in the small window: the rest of the app does not belong in it.
+            LaunchedEffect(playing) { if (!playing && isInPictureInPictureMode) moveTaskToBack(false) }
             Box(Modifier.fillMaxSize().then(if (playing) Modifier else Modifier.safeDrawingPadding())) { StreamflixApp(vm) }
         }
     }

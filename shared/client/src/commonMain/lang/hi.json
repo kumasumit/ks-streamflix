@@ -129,6 +129,7 @@
   "client.player.stillWatching": "क्या आप अब भी देख रहे हैं?",
   "client.player.keepWatching": "देखते रहें",
   "client.player.stop": "रोकें",
+  "client.player.notificationChannel": "प्लेबैक",
   "client.settings.autoSkip": "इंट्रो अपने-आप छोड़ें",
   "client.settings.autoNext": "अगला एपिसोड अपने-आप चलाएँ",
   "client.settings.on": "चालू",
