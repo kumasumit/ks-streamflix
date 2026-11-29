@@ -17,6 +17,35 @@ status: draft
 - **Separate phone and Google TV apps** (KS-Suite [platform folders](https://github.com/kumasumit/ks-suite/blob/main/specs/platform-folders.md)): `mobile/android` and `tv/google-tv`, same package name, version and keystore, the TV versionCode plus 1,000,000,000. The TV app requires `android.software.leanback`, does not require `android.hardware.touchscreen`, has a banner (320×180) for the TV home row and the `com.ks.streamflix.FORM_FACTOR` meta-data; the layout follows the app, not the device.
 - Watch progress and favourites live on the server, per user. Any local database in the apps needs a `Migration` plus an exported schema for every schema change.
 
+## Network, ports and discovery
+
+Read from the code at `165fd62` (2026-11-29, phase 1, on `dev`, not released). Production v1.3.1 still serves plain HTTP on 8742.
+
+**Implemented**
+
+| Use | Port (DEV) | Listens on | Notes |
+|---|---|---|---|
+| Apps: API, direct play, HLS | TCP 8742 (8752) | all addresses | TLS only, paired devices |
+| Setup, administration, browser pages, the desktop window | TCP 8743 (8753) | 127.0.0.1 | plain HTTP, this computer only |
+| Discovery | UDP 8742 (8752) | all addresses | custom protocol (below) |
+| Remote access | none | none | not built |
+
+- **Discovery** is a custom UDP broadcast, not mDNS/Bonjour/DNS-SD: no multicast, no UDP 5353. A client sends `KS-STREAMFLIX-WHO-IS-THERE/1` to 255.255.255.255, each interface's broadcast address and itself; the server answers the sender (unicast) with JSON: name, TLS port, version, API version, server ID. The server sends nothing unasked. IPv4 broadcast only. A typed address is the fallback. `--port` moves the TCP ports, not the UDP port.
+- **Local only:** broadcasts are not routed, so discovery needs no internet and no router port forwarding. The server does not itself refuse other source addresses: a port the owner forwarded would reach the TLS listener.
+- **Firewall:** inbound TCP and UDP 8742 (DEV 8752); nothing for 8743. No installer adds a rule, and the apps declare no network keys. The owner's Mac has the application firewall off; the macOS prompt (and macOS 15+ local network privacy) and the Windows Defender prompt are **not verified**.
+- **Android 17:** the apps target API 37 and do not declare `ACCESS_LOCAL_NETWORK`. Android's [local network protection](https://developer.android.com/privacy-and-security/local-network-permission) blocks local traffic of such apps without it. v1.3.1 is the same. This is the likely, **not yet confirmed**, reason the Pixel 11 (API 37) neither found nor reached the server over Wi-Fi.
+
+**Discovery verified**
+
+| Part | How |
+|---|---|
+| Server answer | test (`DiscoveryPluginTest`, loopback; Linux CI and the Mac, not run on Windows) |
+| Android phone | emulator only (API 36); **failed** on the Pixel 11 over Wi-Fi (earlier build) |
+| Google TV | emulator; the Lumio TV found a server over Wi-Fi with an earlier DEV build, not yet with phase 1 |
+| macOS, Windows clients | code only (the window normally uses its own server) |
+
+**Proposed, not built** ([architecture review](https://claude.ai/artifact/PK2iv4m18GzNCWxrhX4R1j)): three separate listeners (administration; local; remote on its own port, off by default, forwarded by the owner, never by the server); optional LAN administration with its own credential; DNS-SD `_ks-streamflix._tcp` only if broadcast stays unreliable; a Windows firewall rule for private networks in the `.msi`.
+
 ## Server
 
 - The database schema has a version number and a migration step for every change; a library is never lost on upgrade.
