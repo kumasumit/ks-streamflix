@@ -26,7 +26,7 @@ StreamFlix differs from JaiPlayer in one way that shapes everything below: **the
 | Keep screen on while playing | n/a | n/a | **Not set** in `Media3Player` (no `keepScreenOn` found); needs a check on a phone with a short timeout | Same (TVs usually show the screensaver) |
 | Media session | None | None | **None**: no lock-screen or notification controls, no PiP | **None**: Assistant "pause" and the remote's media keys outside the app do nothing |
 | TV-specific playback | | | | No frame-rate matching, no passthrough (the profile lists decoders only, so AC-3/DTS are transcoded instead of sent to the receiver), HDR untested |
-| Transcoding (server) | FFmpeg found on the machine (Homebrew); `h264_videotoolbox` first, `libx264` fallback | FFmpeg found on the machine; `h264_nvenc`, `h264_qsv`, `h264_amf`, then `libx264` | n/a | n/a |
+| Transcoding (server) | Bundled FFmpeg; `h264_videotoolbox`, with software allowed as the fallback | Bundled FFmpeg; `h264_nvenc`, `h264_amf`, then `h264_mf` (software) | n/a | n/a |
 | **Needs installing separately** | **FFmpeg** (and KS JaiPlayer to play) | **FFmpeg** (and KS JaiPlayer) | Nothing | Nothing |
 | Packaging | dmg (arm64), jlink with 9 modules, ProGuard off, SQLite natives trimmed to the OS; 79.4 MB | msi, same modules, ProGuard off; 69 MB; no per-user install, no start-menu folder choice | APK 1.96 MB, R8 and resource shrinking on | In the phone APK (v1.0.1); its own APK and AAB from v1.1.0 |
 | Version | One tag `vX.Y.Z` for all builds | Same | Same | Same |
@@ -55,7 +55,7 @@ Dependencies: no new library on desktop (JNA is not used today; where a native c
   - "Start when I sign in" through the `HKCU\...\Run` registry key, written by the app (`reg.exe`, no new dependency). A Windows service is left out: it needs admin rights and a separate account to reach the user's folders.
   - **Stay awake while streaming**: `SetThreadExecutionState(ES_SYSTEM_REQUIRED | ES_CONTINUOUS)` while a stream is active (one JNA call, or a PowerShell-free `powercfg /requestsoverride` if JNA is not wanted).
   - Firewall: the msi adds an inbound rule for the app on private networks, so phones and TVs can reach port 8742 without the user finding the Defender dialog.
-- **Transcoding with nothing to install**: bundle an LGPL FFmpeg build for x64 with `h264_mf` (Media Foundation, on every Windows), `h264_nvenc`, `h264_qsv` and `h264_amf`; the encoder probe already picks the first that works. `libx264` is not in an LGPL build, so `h264_mf` is the software-free fallback.
+- **Transcoding with nothing to install**: bundle an LGPL FFmpeg build for x64 with `h264_mf` (Media Foundation, on every Windows), `h264_nvenc` and `h264_amf`; the encoder probe already picks the first that works. `libx264` is not in an LGPL build, so `h264_mf` is the software fallback. Quick Sync (`h264_qsv`) would need another library and is not built.
 - **Look**: system look and feel for the Swing parts, dark title bar (`DWMWA_USE_IMMERSIVE_DARK_MODE`) when the app is dark, the native folder picker for "Add library".
 - **Packaging**: per-user install by default (no admin prompt), start-menu shortcut, `jdk.accessibility` added to the runtime so Narrator and NVDA see the app.
 - **Checks**: CI already installs, starts and uninstalls the msi; add a check that the tray icon starts and the server survives closing the window. The owner's manual test of the DEV build comes before a release ([release cycle](https://github.com/kumasumit/ks-suite/blob/dev/specs/release-cycle.md)).

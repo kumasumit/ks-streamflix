@@ -20,7 +20,7 @@ The KS-Suite [release cycle](https://github.com/kumasumit/ks-suite/blob/dev/spec
 | Windows `Run` value | KS StreamFlix | KS StreamFlix DEV |
 | Server data folder (database, plugin data, caches) | `…/KS StreamFlix` | `…/KS StreamFlix DEV` (`~/Library/Application Support`, `%APPDATA%`) |
 | Desktop app settings (`java.util.prefs`) | `com/ks/streamflix/client` | `com/ks/streamflix-dev/client` |
-| HTTP and discovery port | 8742 | 8752, so both servers run at once |
+| Ports (TLS and discovery; loopback HTTP) | 8742; 8743 | 8752; 8753, so both servers run at once |
 | Server name | the computer's name | the computer's name + " DEV" |
 | Browser pages | KS StreamFlix in the title and header | KS StreamFlix DEV |
 | Browser cookies | `sf_session`, `sf_lang` | the same with `_dev` (cookies are shared between ports) |

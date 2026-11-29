@@ -26,7 +26,7 @@ Jellyfin's [documentation](https://jellyfin.org/docs/) and download repository (
 | **Metadata** | Local first: posters and backdrops next to the file (`poster.jpg`, `folder.jpg`, `fanart.jpg`), and `.nfo` files. Online: TMDB, with the owner's own free API key, switched off by default. Images are resized on the server to the size the client asks for. | 3 |
 | **Subtitles** | Side-car `.srt`/`.vtt` files and embedded text subtitle tracks, served as WebVTT. | 3 |
 | **Watch state** | Watch progress, watched/unwatched, resume, "continue watching" and "next up", kept on the server per user so every client agrees. | 2 |
-| **Transcoding** | When a client cannot play a file (codec, container, bitrate), FFmpeg converts it on the fly to HLS (H.264/AAC), with hardware encoding where the computer has it (VideoToolbox on macOS; NVENC, Quick Sync or AMF on Windows). Remuxing (copying streams into a new container) is tried before re-encoding. | 4 |
+| **Transcoding** | When a client cannot play a file (codec, container, bitrate), FFmpeg converts it on the fly to HLS (H.264/AAC), with hardware encoding where the computer has it (VideoToolbox on macOS; NVENC or AMF on Windows), else a software encoder in the bundled FFmpeg. Remuxing (copying streams into a new container) is tried before re-encoding. | 4 |
 | **Discovery** | Clients on the home network find the server without typing an address (a UDP broadcast answer on the local network). | 2 |
 | **Admin pages** | Setup, libraries, users, scan status and server settings, as pages served by the server, in English and Hindi. | 1 (setup, libraries), 5 (the rest) |
 | **Later, not planned yet** | Music, photos, live TV and recording, DLNA, Chromecast, synced group watching, plugins, remote access outside the home. Each needs its own plan. | — |
@@ -78,7 +78,7 @@ Only what each stage needs, each justified when it is added ([Dependencies](depe
 | Piece | Used for | Licence | Stage |
 |---|---|---|---|
 | Kotlin standard library, coroutines, JDK 17 | Everything; PBKDF2 and `SecureRandom` from the JDK | Apache-2.0; JDK GPL-2.0 with Classpath Exception | 1 |
-| [Ktor](https://ktor.io/) server, CIO engine | The HTTP server: routing, JSON, byte ranges, sign-in, error pages; each plugin adds its own routes | Apache-2.0 | 1 |
+| [Ktor](https://ktor.io/) server, Netty engine (CIO has no TLS) | The HTTP server: routing, JSON, byte ranges, sign-in, error pages; each plugin adds its own routes | Apache-2.0 | 1 |
 | [SQLDelight](https://github.com/sqldelight/sqldelight) on SQLite (`sqlite-jdbc`) | The library database: type-safe Kotlin from `.sq` files, migration files checked in the build | Apache-2.0 (SQLite: public domain) | 1 |
 | [`kotlinx.serialization`](https://github.com/Kotlin/kotlinx.serialization) JSON | The API's request and response bodies, on server and client | Apache-2.0 | 1 |
 | SLF4J simple logger (desktop apps only) | Ktor's log output | MIT | 1 |
@@ -116,7 +116,7 @@ Each stage is built and tested on `dev` and ends in something that works on its 
 - **Stage 4** (2026-11-23): server plugin `transcode` and app plugin `transcode`.
   - **Decision:** each app sends what it plays (containers, codecs, largest height, bitrate; Android reads its decoders and display). Direct play when everything fits; **remux** (streams copied into HLS) when only the container does not fit; **transcode** to H.264/AAC when the video codec, height or bitrate does not, or to burn in a picture subtitle. Audio the client cannot play becomes AAC in both cases.
   - **HLS, as a normal video:** the server writes the whole playlist at once (VOD, segments of about 4 s, fMP4), so every player sees the length and can seek anywhere. FFmpeg makes the segments in order; a request far ahead of it, or behind where it started, restarts FFmpeg at that segment with the item's own timestamps. A transcode cuts every 4 s (a keyframe forced there); a remux cuts at the file's keyframes, read from its packets beforehand. Subtitles keep the item's timeline.
-  - **Encoders:** the first hardware H.264 encoder that works (VideoToolbox on macOS; NVENC, Quick Sync or AMF on Windows), tested on a few frames, else `libx264`. On the owner's Mac: VideoToolbox.
+  - **Encoders:** the first H.264 encoder that works, tested on a few frames: hardware (VideoToolbox on macOS; NVENC or AMF on Windows), else software from the bundled build (VideoToolbox with software allowed; Media Foundation), or `libx264` from an installed FFmpeg. Quick Sync is not built in. On the owner's Mac: VideoToolbox.
   - **Limits:** two sessions at once by default (`transcode.error.busy` beyond; a session quiet for a minute gives way), a session idle for 10 minutes is stopped, the app stops its session when playback stops, the browser page when it is closed, and every session's files are deleted when it stops and when the server starts.
   - **Session files** are reached by the session id alone (128 random bits), as a stream link is.
   - **Browser pages:** the watch page asks the same question with the browser's `canPlayType` answers and plays the HLS stream natively (Chrome 156 and Safari do; Firefox does not, and says so).
