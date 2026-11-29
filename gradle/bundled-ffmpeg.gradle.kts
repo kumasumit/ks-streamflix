@@ -64,6 +64,7 @@ if (resourceOs != null) {
     val sha = ffmpegSourceSha
     val flags = configureFlags
     val mac = isMac
+    val osKey: String = resourceOs
 
     val bundleFfmpeg = tasks.register("bundleFfmpeg") {
         description = "Builds FFmpeg $version (LGPL) from its source and lays it out in the app's resources."
@@ -79,13 +80,25 @@ if (resourceOs != null) {
                 log.appendBytes(p.inputStream.readAllBytes())
                 check(p.waitFor() == 0) { "FFmpeg build step failed: ${command.take(3)} (see $log)" }
             }
+            // CI keeps the built copy between runs in STREAMFLIX_FFMPEG_CACHE (release builds do not set
+            // it and always compile). The folder's name changes with the version, source and flags.
+            fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+            val cache = System.getenv("STREAMFLIX_FFMPEG_CACHE")?.takeIf { it.isNotEmpty() }
+                ?.let { File(it, "$osKey-" + sha256("$version|$sha|${flags.joinToString(" ")}".toByteArray()).take(16)) }
+            // SOURCE.txt is written last, so its presence means the copy is whole.
+            if (cache != null && File(cache, "SOURCE.txt").isFile) {
+                target.deleteRecursively()
+                cache.copyRecursively(target)
+                target.listFiles()!!.filter { it.nameWithoutExtension in setOf("ffmpeg", "ffprobe") }.forEach { it.setExecutable(true, false) }
+                logger.lifecycle("FFmpeg $version taken from ${cache.name}")
+                return@doLast
+            }
             downloads.mkdirs()
             val tarball = File(downloads, "ffmpeg-$version.tar.xz")
-            fun sha256(f: File) = MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) }
-            if (!tarball.isFile || sha256(tarball) != sha) {
+            if (!tarball.isFile || sha256(tarball.readBytes()) != sha) {
                 URI(url).toURL().openStream().use { input -> tarball.outputStream().use { input.copyTo(it) } }
             }
-            check(sha256(tarball) == sha) { "ffmpeg-$version.tar.xz does not match its pinned SHA-256" }
+            check(sha256(tarball.readBytes()) == sha) { "ffmpeg-$version.tar.xz does not match its pinned SHA-256" }
             work.deleteRecursively()
             work.mkdirs()
             val out = File(work, "out")
@@ -146,6 +159,13 @@ if (resourceOs != null) {
                 |FFmpeg is a trademark of Fabrice Bellard, originator of the FFmpeg project.
                 |""".trimMargin(),
             )
+            if (cache != null) {
+                val partial = File(cache.path + ".partial")
+                partial.deleteRecursively()
+                target.copyRecursively(partial)
+                cache.deleteRecursively()
+                check(partial.renameTo(cache)) { "cannot keep FFmpeg in $cache" }
+            }
         }
     }
     tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(bundleFfmpeg) }

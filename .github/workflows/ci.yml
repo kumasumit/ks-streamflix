@@ -7,6 +7,7 @@ name: CI
 #            (the server must answer), and uninstalled; the unsigned .msi as an artifact.
 #   macos    the .dmg built and its size reported, the packaged server started;
 #            the unsigned .dmg as an artifact.
+# The bundled FFmpeg and Gradle's caches are kept between runs; release builds compile FFmpeg.
 # Runner images are named versions (never -latest); GitHub's own actions only, pinned to a full
 # commit SHA (the same ones as ks-utility's shared release workflow).
 
@@ -24,6 +25,8 @@ concurrency:
 
 jobs:
   linux:
+    # A pull request from this repository's own branch was already checked by its push.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -35,6 +38,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+          cache: gradle
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24"
@@ -54,6 +58,8 @@ jobs:
           retention-days: 14
 
   windows:
+    # A pull request from this repository's own branch was already checked by its push.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: windows-2025
     defaults:
       run:
@@ -67,10 +73,17 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+          cache: gradle
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/ffmpeg-cache
+          key: ffmpeg-${{ runner.os }}-${{ hashFiles('gradle/bundled-ffmpeg.gradle.kts') }}
       - name: Server and app tests, and the .msi
+        env:
+          STREAMFLIX_FFMPEG_CACHE: ${{ runner.temp }}/ffmpeg-cache
         run: ./gradlew --no-daemon :shared:server:test :shared:client:desktopTest :shared:plugins:folder-watch:test :desktop:windows:test :desktop:windows:packageReleaseMsi installerSizeReport
       - name: Install, start, stop and uninstall
         shell: pwsh
@@ -129,6 +142,8 @@ jobs:
           retention-days: 14
 
   macos:
+    # A pull request from this repository's own branch was already checked by its push.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: macos-15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -139,10 +154,17 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+          cache: gradle
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/ffmpeg-cache
+          key: ffmpeg-${{ runner.os }}-${{ hashFiles('gradle/bundled-ffmpeg.gradle.kts') }}
       - name: The .dmg and its size
+        env:
+          STREAMFLIX_FFMPEG_CACHE: ${{ runner.temp }}/ffmpeg-cache
         run: ./gradlew --no-daemon :desktop:mac:test :desktop:mac:packageReleaseDmg installerSizeReport
       - name: Start the packaged server
         run: |
