@@ -101,7 +101,7 @@ object Decision {
      * [startSeconds]), written into [dir]. Timestamps are shifted back to the item's own, so the
      * segments of every restart line up in one playlist.
      */
-    fun ffmpegArgs(plan: Plan, input: String, startIndex: Int, startSeconds: Double, dir: String, encoder: String): List<String> = buildList {
+    fun ffmpegArgs(plan: Plan, input: String, startIndex: Int, startSeconds: Double, dir: String, encoder: String, encoderOptions: List<String> = emptyList()): List<String> = buildList {
         val start = "%.3f".format(java.util.Locale.ROOT, startSeconds)
         if (startSeconds > 0) addAll(listOf("-ss", start))
         addAll(listOf("-i", input))
@@ -120,6 +120,7 @@ object Decision {
                 addAll(listOf("-vf", "${scale}format=yuv420p"))
             }
             addAll(listOf("-c:v", encoder))
+            addAll(encoderOptions)
             val rate = plan.videoBitrate
             when (encoder) {
                 "libx264" -> addAll(listOf("-preset", "veryfast", "-crf", "22", "-maxrate", "$rate", "-bufsize", "${rate * 2}"))

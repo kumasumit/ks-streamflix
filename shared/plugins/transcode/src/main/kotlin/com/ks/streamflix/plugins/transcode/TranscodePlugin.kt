@@ -122,6 +122,10 @@ class TranscodePlugin(
                         if (plan.method == PlayMethod.DIRECT || duration == null || duration <= 0) {
                             return@post call.respond(PlaybackDecision(PlayMethod.DIRECT, ApiV1.stream(id), durationMs = duration))
                         }
+                        // Converting video needs an encoder this computer has; say so plainly instead of failing later.
+                        if (!plan.copyVideo && ffmpeg.ffmpeg != null && ffmpeg.videoEncoder == null) {
+                            throw DomainException("transcode.error.noEncoder", DomainException.Kind.CONFLICT)
+                        }
                         val seconds = duration / 1000.0
                         val keyframes = if (plan.copyVideo) ffmpeg.keyframes(file) else null
                         val starts = Decision.segmentStarts(seconds, keyframes)
@@ -227,7 +231,7 @@ class TranscodePlugin(
         // FFmpeg's playlist of the old run is replaced; the segments it finished stay valid.
         Files.deleteIfExists(session.dir.resolve("ffmpeg.m3u8"))
         val encoder = if (session.plan.copyVideo) "copy" else ffmpeg.h264Encoder
-        val args = Decision.ffmpegArgs(session.plan, session.input.toString(), index, session.starts[index], com.ks.streamflix.ffmpeg.Ffmpeg.path(session.dir.toString()), encoder)
+        val args = Decision.ffmpegArgs(session.plan, session.input.toString(), index, session.starts[index], com.ks.streamflix.ffmpeg.Ffmpeg.path(session.dir.toString()), encoder, if (session.plan.copyVideo) emptyList() else ffmpeg.videoEncoder?.options.orEmpty())
         session.runStart = index
         session.process = ffmpeg.start(args, session.dir.resolve("ffmpeg.log").toFile())
             ?: throw DomainException("transcode.error.failed", DomainException.Kind.CONFLICT)

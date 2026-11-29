@@ -78,31 +78,47 @@ class Ffmpeg(val ffprobe: File?, val ffmpeg: File?) {
         }.getOrNull()
     }
 
+    /** An H.264 encoder that works here: its FFmpeg name and the options it needs. */
+    data class H264Encoder(val name: String, val options: List<String> = emptyList(), val software: Boolean = false)
+
     /**
-     * The H.264 encoder to use: the first that works on this computer (VideoToolbox on macOS;
-     * NVENC, Quick Sync or AMF, then Media Foundation on Windows), else `libx264` (an FFmpeg
-     * installed by hand; the bundled LGPL build has no libx264). Each candidate encodes five blank
-     * frames, read from stdin as raw video, because FFmpeg lists encoders the hardware may not have.
+     * The H.264 encoder to use, found once by encoding five blank frames (FFmpeg lists encoders the
+     * hardware may not have): the hardware one (VideoToolbox on macOS; NVENC or AMF on Windows),
+     * else a software one the FFmpeg really contains (VideoToolbox with software allowed on macOS,
+     * Media Foundation on Windows; `libx264` only in an FFmpeg installed by hand). Null when
+     * video cannot be converted on this computer.
      */
-    val h264Encoder: String by lazy {
-        val exe = ffmpeg ?: return@lazy "libx264"
+    val videoEncoder: H264Encoder? by lazy {
+        val exe = ffmpeg ?: return@lazy null
         val listed = run(listOf(exe.path, "-hide_banner", "-encoders"), 20).orEmpty()
-        val mac = System.getProperty("os.name").startsWith("Mac")
-        val candidates = if (mac) listOf("h264_videotoolbox") else listOf("h264_nvenc", "h264_qsv", "h264_amf", "h264_mf")
-        candidates.firstOrNull { enc -> enc in listed && encodes(exe, enc) } ?: "libx264"
+        val os = System.getProperty("os.name")
+        chooseEncoder(os, listed) { candidate -> encodes(exe, candidate) }
     }
 
-    /** Whether [encoder] encodes five blank 256×144 frames (no lavfi, which the bundled build leaves out). */
-    private fun encodes(exe: File, encoder: String): Boolean = runCatching {
+    /** The encoder's FFmpeg name, empty when there is none. */
+    val h264Encoder: String get() = videoEncoder?.name.orEmpty()
+
+    /** Whether [candidate] encodes five blank 256×144 frames (no lavfi, which the bundled build leaves out). */
+    private fun encodes(exe: File, candidate: H264Encoder): Boolean = runCatching {
         val frame = ByteArray(256 * 144 * 3 / 2) // yuv420p
         val p = ProcessBuilder(listOf(exe.path, "-hide_banner", "-v", "error", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", "256x144", "-r", "25",
-            "-i", "-", "-frames:v", "5", "-c:v", encoder, "-f", "null", "-"))
+            "-i", "-", "-frames:v", "5", "-c:v", candidate.name) + candidate.options + listOf("-f", "null", "-"))
             .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start()
         runCatching { p.outputStream.use { out -> repeat(5) { out.write(frame) } } }
         p.waitFor(20, java.util.concurrent.TimeUnit.SECONDS) && p.exitValue() == 0
     }.getOrDefault(false)
 
     companion object {
+        /** The candidates for this system, best first; only those FFmpeg lists are tried. Quick Sync is not built in. */
+        fun chooseEncoder(os: String, listed: String, works: (H264Encoder) -> Boolean): H264Encoder? {
+            val candidates = when {
+                os.startsWith("Mac") -> listOf(H264Encoder("h264_videotoolbox"), H264Encoder("h264_videotoolbox", listOf("-allow_sw", "1"), software = true))
+                os.startsWith("Windows") -> listOf(H264Encoder("h264_nvenc"), H264Encoder("h264_amf"), H264Encoder("h264_mf", software = true))
+                else -> emptyList()
+            } + H264Encoder("libx264", software = true)
+            return candidates.firstOrNull { c -> Regex("(^|\\s)" + c.name + "(\\s|$)", RegexOption.MULTILINE).containsMatchIn(listed) && works(c) }
+        }
+
         /**
          * A path as FFmpeg should get it: with forward slashes, which it takes on Windows too. Its HLS
          * muxer finds the folder for `init.mp4` from the playlist's path, and `C:\a\b` confuses that.

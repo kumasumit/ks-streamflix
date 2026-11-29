@@ -65,4 +65,20 @@ class FfmpegTest {
         assertTrue(info.durationMs!! in 900..1100)
         assertNotNull(ff.version)
     }
+
+    private val listed = " V....D h264_videotoolbox    VideoToolbox\n V....D h264_nvenc  NVIDIA\n V....D h264_amf AMD\n V....D h264_mf MF\n"
+
+    @Test fun theEncoderIsTheHardwareOneThenSoftwareThenNone() {
+        // macOS: hardware VideoToolbox, then VideoToolbox with software allowed.
+        assertEquals(listOf<String>(), Ffmpeg.chooseEncoder("Mac OS X", listed) { true }?.options)
+        assertEquals(listOf("-allow_sw", "1"), Ffmpeg.chooseEncoder("Mac OS X", listed) { it.software }?.options)
+        // Windows: NVENC, AMF, then Media Foundation; Quick Sync and libx264 are never tried when absent.
+        val tried = mutableListOf<String>()
+        assertNull(Ffmpeg.chooseEncoder("Windows 11", listed) { tried += it.name; false })
+        assertEquals(listOf("h264_nvenc", "h264_amf", "h264_mf"), tried)
+        // An FFmpeg installed by hand with libx264 is a software fallback too; with nothing that works, none.
+        assertEquals("libx264", Ffmpeg.chooseEncoder("Linux", " V..... libx264  H.264\n") { true }?.name)
+        assertNull(Ffmpeg.chooseEncoder("Linux", listed) { true })
+    }
 }
+

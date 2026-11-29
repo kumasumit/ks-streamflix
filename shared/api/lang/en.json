@@ -32,5 +32,6 @@
   "pair.error.wrongPin": "The PIN is wrong, or another device answered. Check the PIN and try again.",
   "pair.error.tooMany": "Too many pairing attempts. Start a new pairing on the server computer later.",
   "pair.error.invalid": "The pairing request could not be read.",
-  "devices.error.notFound": "This device isn’t paired."
+  "devices.error.notFound": "This device isn’t paired.",
+  "transcode.error.noEncoder": "This film needs its picture converted, and this server has no video encoder that works. Play it on a device that supports it."
 }

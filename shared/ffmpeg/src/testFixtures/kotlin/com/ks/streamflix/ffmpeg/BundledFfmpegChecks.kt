@@ -27,19 +27,14 @@ object BundledFfmpegChecks {
         val config = output(listOf(ff.ffmpeg!!.path, "-hide_banner", "-buildconf"))
         assertFalse("--enable-gpl" in config || "--enable-nonfree" in config || "libx264" in config, "LGPL only:\n$config")
 
+        // The software fallback must really be in the bundled build: it encodes without any hardware.
+        val os = if (windows) "Windows" else "Mac OS X"
+        val listed = output(listOf(ff.ffmpeg!!.path, "-hide_banner", "-encoders"))
+        val software = Ffmpeg.chooseEncoder(os, listed) { it.software && encodesRaw(ff.ffmpeg!!, it) }
+        assertNotNull(software, "a software H.264 encoder of the bundle works; encoders: ${listed.lines().filter { "h264" in it }}")
+        assertTrue("h264_qsv" !in listed && "libx264" !in listed, "no encoder is built that the server does not use")
         val encoder = ff.h264Encoder
-        if (encoder == "libx264") {
-            // Say why: which H.264 encoders the build lists, and what each one answers.
-            val listed = output(listOf(ff.ffmpeg.path, "-hide_banner", "-encoders")).lines().filter { "h264" in it }
-            val tries = listed.mapNotNull { Regex("""\s(h264_\w+)\s""").find(it)?.groupValues?.get(1) }.joinToString("\n") { enc ->
-                val p = ProcessBuilder(ff.ffmpeg.path, "-hide_banner", "-v", "error", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", "256x144", "-r", "25",
-                    "-i", "-", "-frames:v", "5", "-c:v", enc, "-f", "null", "-").redirectErrorStream(true).start()
-                runCatching { p.outputStream.use { o -> repeat(5) { o.write(ByteArray(256 * 144 * 3 / 2)) } } }
-                "$enc: " + p.inputStream.readAllBytes().decodeToString().trim().take(400)
-            }
-            println("No H.264 encoder works here.\nListed:\n${listed.joinToString("\n")}\nTried:\n$tries")
-        }
-        assertNotEquals("libx264", encoder, "a working H.264 encoder of the bundle (see the output above)")
+        assertTrue(encoder.isNotEmpty(), "an encoder is chosen")
 
         val work = Files.createTempDirectory("bundled-ffmpeg").toFile()
         // Two seconds of video (raw grey frames on stdin) and of silence, encoded as the server would.
@@ -47,7 +42,7 @@ object BundledFfmpegChecks {
         val clip = File(work, "clip.mp4")
         val encode = ProcessBuilder(
             ff.ffmpeg.path, "-hide_banner", "-v", "error", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", "320x240", "-r", "25", "-i", "-",
-            "-f", "s16le", "-ar", "48000", "-ac", "2", "-i", pcm.path, "-c:v", encoder, "-c:a", "aac", "-shortest", clip.path,
+            "-f", "s16le", "-ar", "48000", "-ac", "2", "-i", pcm.path, "-c:v", encoder, *ff.videoEncoder!!.options.toTypedArray(), "-c:a", "aac", "-shortest", clip.path,
         ).redirectErrorStream(true).start()
         encode.outputStream.use { out -> repeat(50) { i -> out.write(ByteArray(320 * 240 * 3 / 2) { (i * 4).toByte() }) } }
         val encodeLog = encode.inputStream.readAllBytes().decodeToString()
@@ -81,5 +76,15 @@ object BundledFfmpegChecks {
         val text = p.inputStream.readAllBytes().decodeToString()
         p.waitFor(30, TimeUnit.SECONDS)
         return text
+    }
+
+    private fun encodesRaw(exe: File, candidate: Ffmpeg.H264Encoder): Boolean {
+        val p = ProcessBuilder(listOf(exe.path, "-hide_banner", "-v", "error", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", "256x144", "-r", "25",
+            "-i", "-", "-frames:v", "5", "-c:v", candidate.name) + candidate.options + listOf("-f", "null", "-")).redirectErrorStream(true).start()
+        runCatching { p.outputStream.use { o -> repeat(5) { o.write(ByteArray(256 * 144 * 3 / 2)) } } }
+        val log = p.inputStream.readAllBytes().decodeToString()
+        val ok = p.waitFor(30, TimeUnit.SECONDS) && p.exitValue() == 0
+        if (!ok) println("${candidate.name} ${candidate.options}: ${log.take(400)}")
+        return ok
     }
 }
