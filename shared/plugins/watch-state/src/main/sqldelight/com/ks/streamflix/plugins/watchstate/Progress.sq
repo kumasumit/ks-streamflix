@@ -26,3 +26,9 @@ ORDER BY updated_at DESC LIMIT ?;
 
 deleteItem:
 DELETE FROM progress WHERE item_id = ?;
+
+deleteUser:
+DELETE FROM progress WHERE user_id = ?;
+
+deleteOtherUsers:
+DELETE FROM progress WHERE user_id NOT IN ?;

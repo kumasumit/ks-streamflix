@@ -26,6 +26,7 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.nio.file.Files
 import java.util.Properties
@@ -59,6 +60,17 @@ class WatchStatePlugin(private val clock: () -> Long = System::currentTimeMillis
         fun ApplicationCall.itemId() = parameters["id"]?.toLongOrNull()
             ?: throw DomainException("item.error.notFound", DomainException.Kind.NOT_FOUND)
         val libraries = context.core.libraries
+
+        // A removed user's history goes with them: the next user may get the same ID.
+        val auth = context.core.auth
+        auth.onUserRemoved { id -> db { q.deleteUser(id) } }
+        // And what an earlier version left behind for users who are gone.
+        context.onStarted {
+            runBlocking {
+                val known = auth.users().map { it.id }
+                if (known.isNotEmpty()) db { q.deleteOtherUsers(known) }
+            }
+        }
 
         context.routes {
             authenticate(SESSION_AUTH) {

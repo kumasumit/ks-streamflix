@@ -21,6 +21,28 @@ import kotlin.test.assertTrue
 class WatchStatePluginTest {
     private inline fun <reified T> String.decode(): T = ApiV1.json.decodeFromString(this)
 
+    @Test fun aRemovedUsersHistoryDoesNotPassToTheNextOne() {
+        val data = Files.createTempDirectory("sf-data")
+        val media = mediaFolder("A (2001).mp4" to 10)
+        TestServer(data, listOf(WatchStatePlugin())).use { s ->
+            s.setupOwner()
+            val library = runBlocking { s.server.ensureLibrary("Films", LibraryKind.MOVIES, media.toString()) }.id
+            s.send(ApiV1.libraryScan(library), "POST")
+            val item = s.send("${ApiV1.ITEMS}?library=$library").body().decode<ItemList>().items.single()
+            val owner = s.token
+            fun signIn(name: String) = runBlocking { s.server.auth.signIn(name, "secret-pass", "t").first }
+            val first = runBlocking { s.server.auth.addUser("first", "secret-pass") }
+            s.token = signIn("first")
+            assertEquals(200, s.send(WatchStateApi.item(item.id), "PUT", ApiV1.json.encodeToString(ProgressUpdate(30_000, 100_000))).statusCode())
+            runBlocking { s.server.auth.removeUser(first.id) }
+            val second = runBlocking { s.server.auth.addUser("second", "secret-pass") }
+            assertEquals(first.id, second.id, "the ID is used again")
+            s.token = signIn("second")
+            assertEquals(emptyList(), s.send(WatchStateApi.CONTINUE).body().decode<ContinueList>().items)
+            s.token = owner
+        }
+    }
+
     @Test fun progressContinueWatchedAndRestart() {
         val data = Files.createTempDirectory("sf-data")
         val media = mediaFolder("A (2001).mp4" to 10, "B (2002).mp4" to 10)

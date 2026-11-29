@@ -1,4 +1,5 @@
 # 2026-11-30
+* **Update**: [Progress](progress.md): a removed user's watch history now goes with them.
 * **Added**: [Viewing profiles](viewing-profiles.md), the first item of train 2B, built behind flag B; [Progress](progress.md) follows.
 * **Update**: [Phase 2](plan-phase2.md) (orchestrator): how old and new apps learn about updates; [Progress](progress.md) follows.
 * **Update**: [Progress](progress.md): Skip and Next episode in the browser pages; what is left of train 2A.

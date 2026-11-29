@@ -149,6 +149,13 @@ class AuthService(
 
     // ---- For plugins that manage users (the core itself has only the owner) ----------------------
 
+    private val userRemovedListeners = CopyOnWriteArrayList<suspend (Long) -> Unit>()
+
+    /** Called with the ID of a user just removed, so what plugins keep for them goes too: the ID is used again. */
+    fun onUserRemoved(listener: suspend (Long) -> Unit) {
+        userRemovedListeners += listener
+    }
+
     suspend fun users(): List<User> = store.run { users().map { it.user } }
 
     suspend fun user(id: Long): User = store.run { userById(id)?.user } ?: throw DomainException("users.error.notFound", DomainException.Kind.NOT_FOUND)
@@ -187,6 +194,7 @@ class AuthService(
         // The user's devices go with them (cascade); their open streams are closed.
         store.run { removeUser(id) }
         if (devices.isNotEmpty()) revokedListeners.forEach { runCatching { it(devices) } }
+        userRemovedListeners.forEach { runCatching { it(id) } }
     }
 
     /** Sets a new password and ends the user's sessions. */
