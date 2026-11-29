@@ -4,13 +4,16 @@ import android.content.Context
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.ks.jaiplayer.android.ExoPlayerEngine
-import com.ks.jaiplayer.audio.AudioPreset
-import com.ks.jaiplayer.audio.AudioSettings
-import com.ks.jaiplayer.audio.MediaKind
-import com.ks.jaiplayer.player.MediaRef
-import com.ks.jaiplayer.player.PlaybackStatus
-import com.ks.jaiplayer.ui.VideoSurface
+import com.ks.utility.playbackengine.android.ExoPlayerEngine
+import com.ks.utility.playbackengine.audio.AudioPreset
+import com.ks.utility.playbackengine.audio.AudioSettings
+import com.ks.utility.playbackengine.audio.MediaKind
+import com.ks.utility.playbackengine.player.MediaRef
+import com.ks.utility.playbackengine.player.PlaybackStatus
+import com.ks.utility.playbackengine.ui.VideoSurface
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -21,12 +24,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 
 /**
- * [PlaybackEngine] on KS JaiPlayer's playback module (`com.ks.jaiplayer:playback`): Media3 with
+ * [PlaybackEngine] on ks-utility's playback engine (`com.ks:playback-engine`, from KS JaiPlayer): Media3 with
  * JaiPlayer's decoder fallback, its FFmpeg AC-3 / E-AC-3 decoder and its subtitle drawing.
  *
  * The module sends request headers only to pinned servers, which this app does not pass yet

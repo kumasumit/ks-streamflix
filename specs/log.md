@@ -1,4 +1,5 @@
 # 2026-11-29
+* **Update**: [Playback engine](playback-engine.md) and [Dependencies](dependencies.md): the player engine comes from ks-utility (`com.ks:playback-engine`); the `ks-jaiplayer` submodule is removed (owner: "switch first").
 * **Update**: [Progress](progress.md): test round on `0568abf`, its fixes and the phase 2 list.
 * **Update**: [Progress](progress.md), [Media server plan](media-server-plan.md) and [Playback engine](playback-engine.md): the next build from the owner's device tests (series cards, player controls, revocation, the `frame-posters` plugin, six-month TMDB cache).
 * **Update**: [Progress](progress.md): device name at pairing and Back from Change server, from the owner's test; Songs and Photos after phase 1.

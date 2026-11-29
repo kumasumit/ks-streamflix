@@ -31,13 +31,14 @@ on:
 permissions:
   contents: read
 
+# A newer DEV build replaces a running one; a release or its rehearsal is never cancelled.
 concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: false
+  group: release-${{ github.ref }}-${{ inputs.platform || 'all' }}-${{ inputs.production-commit && 'rehearsal' || 'dev' }}
+  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' && !inputs.production-commit }}
 
 jobs:
   release:
-    uses: kumasumit/ks-utility/.github/workflows/kotlin-app-release.yml@main
+    uses: kumasumit/ks-utility/.github/workflows/kotlin-app-release.yml@dev
     permissions:
       contents: write
       id-token: write
@@ -54,6 +55,12 @@ jobs:
       # Every test, lint and the language files, before the Android build.
       test-tasks: "check"
       desktop-test-tasks: ":shared:server:test :shared:client:desktopTest"
+      # DEV builds only (back to @main without these before a production release): keep the FFmpeg builds.
+      native-cache-env: STREAMFLIX_FFMPEG_CACHE
+      native-cache-paths: ks-utility/kotlin/playback-engine/build/ffmpeg-download
+      native-cache-files: |
+        gradle/bundled-ffmpeg.gradle.kts
+        ks-utility/kotlin/playback-engine/ffmpeg/build-ffmpeg.sh
     secrets:
       # A tag signs with the suite's key; a manual run (the DEV build) with the DEV key only.
       KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}

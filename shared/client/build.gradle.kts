@@ -64,7 +64,7 @@ kotlin {
         androidMain.dependencies {
             // The player engine: KS JaiPlayer's playback module (specs/playback-engine.md).
             // It brings Media3, HLS for the server's remux and transcode streams (plugin `transcode`), and its FFmpeg decoder.
-            implementation(libs.jaiplayer.playback)
+            implementation(libs.ks.playback.engine)
             // Device pairing (J-PAKE), the same code as on the server.
             implementation(project(":shared:pairing"))
             implementation(libs.androidx.activity.compose)

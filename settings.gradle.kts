@@ -18,9 +18,9 @@ rootProject.name = "ks-streamflix"
 
 // Generic KS-Suite helpers, from the pinned submodule (com.ks:utility).
 includeBuild("ks-utility/kotlin")
-// KS JaiPlayer's playback module (com.ks.jaiplayer:playback), from the pinned submodule: the phone
-// and Google TV player engine. The included build offers only :shared:playback and :shared:ffmpeg.
-includeBuild("ks-jaiplayer")
+// ks-utility's playback engine (com.ks:playback-engine, specs/playback-module.md there), a build of
+// its own: the phone and Google TV player.
+includeBuild("ks-utility/kotlin/playback-engine")
 
 include(":shared:api", ":shared:server", ":shared:pairing")
 include(":shared:ffmpeg")

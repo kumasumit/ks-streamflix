@@ -7,7 +7,7 @@ A free, open-source home media server with its own apps. The server runs on macO
 | | |
 |---|---|
 | **Server** | macOS and Windows (Kotlin/JVM, Ktor, SQLite, bundled LGPL FFmpeg) |
-| **Apps** | Android phone and Google TV (Compose Multiplatform, playback through KS JaiPlayer's playback module) |
+| **Apps** | Android phone and Google TV (Compose Multiplatform, playback through ks-utility's playback engine) |
 | **Security** | TLS with the server's own key, PIN pairing, device revocation ([phase 1](specs/plan-phase1-security.md)) |
 
 ## Pairing a device
