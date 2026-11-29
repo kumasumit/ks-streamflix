@@ -1,26 +1,46 @@
 package com.ks.streamflix.client
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -28,37 +48,90 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.ks.streamflix.client.resources.Res
+import com.ks.streamflix.client.resources.client_player_audio
 import com.ks.streamflix.client.resources.client_player_error
+import com.ks.streamflix.client.resources.client_player_fill
+import com.ks.streamflix.client.resources.client_player_fit
+import com.ks.streamflix.client.resources.client_player_forward
+import com.ks.streamflix.client.resources.client_player_options_hint
+import com.ks.streamflix.client.resources.client_player_pause
+import com.ks.streamflix.client.resources.client_player_play
+import com.ks.streamflix.client.resources.client_player_rewind
+import com.ks.streamflix.client.resources.client_player_sound
+import com.ks.streamflix.client.resources.client_player_speed
+import com.ks.streamflix.client.resources.client_sound_bass
+import com.ks.streamflix.client.resources.client_sound_cinema
+import com.ks.streamflix.client.resources.client_sound_dialogue
+import com.ks.streamflix.client.resources.client_sound_loud
+import com.ks.streamflix.client.resources.client_sound_night
+import com.ks.streamflix.client.resources.client_sound_original
+import com.ks.streamflix.client.resources.client_subtitles_heading
+import com.ks.streamflix.client.resources.client_subtitles_off
+import com.ks.streamflix.client.resources.common_back
 import com.ks.streamflix.client.ui.formatTime
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 
 private const val SEEK_MS = 10_000L
 private const val PROGRESS_EVERY_MS = 10_000L
-private const val CONTROLS_HIDE_MS = 4_000L
+private const val CONTROLS_HIDE_MS = 5_000L
+
+/** The speeds offered while watching. */
+private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f, 3f)
+
+/** A list to choose from, over the video. */
+private enum class Menu { Audio, Subtitles, Speed, Sound }
+
+private class Choice(val label: String, val selected: Boolean, val choose: () -> Unit)
 
 /**
- * The built-in player screen on a [PlaybackEngine]. Remote and keyboard: OK or Space plays and
- * pauses, left and right seek 10 s, Back stops. On a phone a tap shows the controls and pauses.
+ * The built-in player screen on a [PlaybackEngine], full screen.
+ *
+ * Phone: a tap shows or hides the controls: back and forward 10 s, play and pause, a bar to drag,
+ * and the audio, subtitles, speed, sound and fit or fill choices. Remote and keyboard: OK or Space
+ * plays and pauses, left and right seek 10 s, down picks the next audio track, up opens the
+ * choices, Back closes them and then stops.
  */
 @Composable
-fun PlayerScreen(request: PlayRequest, isTv: Boolean, newEngine: () -> PlaybackEngine, onProgress: (Long, Long) -> Unit, onExit: (Long, Long) -> Unit) {
+fun PlayerScreen(
+    request: PlayRequest,
+    isTv: Boolean,
+    newEngine: () -> PlaybackEngine,
+    onProgress: (Long, Long) -> Unit,
+    onExit: (Long, Long) -> Unit,
+    sound: Sound = Sound.Original,
+    onSound: (Sound) -> Unit = {},
+) {
+    var chosenSound by remember { mutableStateOf(sound) }
     val engine = remember {
         newEngine().apply {
             open(PlaybackSource(
                 url = request.url, title = request.title, headers = request.headers, hls = request.hls,
                 externalSubtitles = listOfNotNull(request.subtitle?.let { ExternalSubtitle(it.url, it.language, it.label) }),
             ), request.startMs)
+            setSound(sound)
         }
     }
     val state by engine.state.collectAsState()
@@ -66,8 +139,16 @@ fun PlayerScreen(request: PlayRequest, isTv: Boolean, newEngine: () -> PlaybackE
     val position = state.positionMs
     val duration = state.durationMs
     var controlsShownAt by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var hidden by remember { mutableStateOf(false) }
     var tick by remember { mutableIntStateOf(0) }
     var exited by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf<Menu?>(null) }
+    // The remote is in the row of choices (the arrows move between them instead of seeking).
+    var inOptions by remember { mutableStateOf(false) }
+    var fill by remember { mutableStateOf(false) }
+    var subtitle by remember { mutableStateOf(request.subtitle?.url) }
+    var scrub by remember { mutableFloatStateOf(-1f) }
+    var panelHeight by remember { mutableIntStateOf(0) }
 
     fun exit() {
         if (exited) return
@@ -79,7 +160,10 @@ fun PlayerScreen(request: PlayRequest, isTv: Boolean, newEngine: () -> PlaybackE
     }
 
     LaunchedEffect(state.ended) { if (state.ended) exit() }
+    // A failure may be the server refusing this device: saving the position finds that out at once.
+    LaunchedEffect(state.error) { if (state.error != null) onProgress(engine.state.value.positionMs, engine.state.value.durationMs) }
     DisposableEffect(engine) { onDispose { engine.release() } }
+    FullScreen(keepOn = playing)
     // The controls are redrawn every half second; the server hears the position every 10 s.
     LaunchedEffect(engine) {
         var lastSaved = System.currentTimeMillis()
@@ -93,73 +177,256 @@ fun PlayerScreen(request: PlayRequest, isTv: Boolean, newEngine: () -> PlaybackE
             }
         }
     }
-    BackHandler { exit() }
 
-    val focus = remember { FocusRequester() }
-    fun showControls() { controlsShownAt = System.currentTimeMillis() }
+    val root = remember { FocusRequester() }
+    val firstOption = remember { FocusRequester() }
+    fun showControls() { hidden = false; controlsShownAt = System.currentTimeMillis() }
     fun togglePlay() { if (engine.state.value.playing) engine.pause() else engine.play(); showControls() }
     fun seek(by: Long) { engine.seekTo(engine.positionMs + by); showControls() }
+    fun closeOptions() { inOptions = false; showControls(); runCatching { root.requestFocus() } }
     /** The next audio track (films with several languages or a commentary), shown in the controls. */
     fun nextAudio() {
         val tracks = engine.state.value.audioTracks
         if (tracks.size > 1) engine.selectAudioTrack(tracks[(tracks.indexOfFirst { it.selected } + 1) % tracks.size].id)
         showControls()
     }
+    BackHandler {
+        when {
+            menu != null -> { menu = null; showControls() }
+            inOptions -> closeOptions()
+            else -> exit()
+        }
+    }
 
+    // `tick` is read so the controls hide by themselves.
+    val recent = tick >= 0 && System.currentTimeMillis() - controlsShownAt < CONTROLS_HIDE_MS
+    val visible = menu != null || inOptions || (!hidden && (!playing || recent))
 
     Box(
         Modifier.fillMaxSize().background(Color.Black)
-            .focusRequester(focus)
+            .focusRequester(root)
             .onKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
+                // In a list or the row of choices the arrows and OK belong to the focused button.
+                if (menu != null || inOptions) {
+                    controlsShownAt = System.currentTimeMillis()
+                    return@onKeyEvent false
+                }
                 when (e.key) {
                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.Spacebar, Key.MediaPlayPause -> { togglePlay(); true }
+                    Key.MediaPlay -> { engine.play(); showControls(); true }
+                    Key.MediaPause -> { engine.pause(); showControls(); true }
                     Key.DirectionLeft, Key.MediaRewind -> { seek(-SEEK_MS); true }
                     Key.DirectionRight, Key.MediaFastForward -> { seek(SEEK_MS); true }
-                    Key.DirectionUp -> { showControls(); true }
+                    Key.DirectionUp, Key.Menu -> { showControls(); inOptions = true; true }
                     Key.DirectionDown -> { nextAudio(); true }
                     else -> false
                 }
             }
             .focusable()
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                if (isTv) togglePlay() else showControls()
+                when {
+                    menu != null -> menu = null
+                    isTv -> togglePlay()
+                    visible -> hidden = true
+                    else -> showControls()
+                }
             },
         contentAlignment = Alignment.Center,
     ) {
-        engine.VideoSurface(if (state.videoAspect > 0f) Modifier.aspectRatio(state.videoAspect) else Modifier)
+        // With a subtitle on, the picture moves up while the controls show, so they never cover it.
+        val subtitled = subtitle != null || state.subtitleTracks.any { it.selected }
+        val lift = with(LocalDensity.current) { if (visible && subtitled && menu == null) panelHeight.toDp() else 0.dp }
+        engine.VideoSurface(Modifier.padding(bottom = lift), fill)
         if (state.error != null) Text(stringResource(Res.string.client_player_error), color = Color.White)
-        if (state.cues.isNotEmpty()) {
-            Text(
-                state.cues, color = Color.White, style = MaterialTheme.typography.headlineSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = if (isTv) 96.dp else 72.dp, start = 48.dp, end = 48.dp)
-                    .background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 12.dp, vertical = 4.dp),
-            )
-        }
-        val visible = !playing || System.currentTimeMillis() - controlsShownAt < CONTROLS_HIDE_MS || tick < 0
+
         if (visible && state.error == null) {
+            if (!isTv && menu == null) {
+                // Back and the title sit at the top, so the lower panel stays small on a turned phone.
+                Row(
+                    Modifier.align(Alignment.TopCenter).fillMaxWidth().background(Color.Black.copy(alpha = 0.45f)).safeDrawingPadding()
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    PlayerButton("←", stringResource(Res.string.common_back)) { exit() }
+                    Text(request.title, Modifier.weight(1f), color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                // In the middle of the space above the lower panel.
+                val below = with(LocalDensity.current) { panelHeight.toDp() }
+                Row(Modifier.align(Alignment.Center).padding(bottom = below), horizontalArrangement = Arrangement.spacedBy(32.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PlayerButton("« 10", stringResource(Res.string.client_player_rewind)) { seek(-SEEK_MS) }
+                    PlayerButton(if (playing) "❚❚" else "▶", stringResource(if (playing) Res.string.client_player_pause else Res.string.client_player_play), large = true) { togglePlay() }
+                    PlayerButton("10 »", stringResource(Res.string.client_player_forward)) { seek(SEEK_MS) }
+                }
+            }
             Column(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black.copy(alpha = 0.6f))
-                    .padding(horizontal = if (isTv) 48.dp else 16.dp, vertical = if (isTv) 27.dp else 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { panelHeight = it.height }
+                    .background(Color.Black.copy(alpha = 0.65f)).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+                    .padding(horizontal = if (isTv) 48.dp else 16.dp, vertical = if (isTv) 27.dp else 6.dp),
+                verticalArrangement = Arrangement.spacedBy(if (isTv) 8.dp else 2.dp),
             ) {
-                Text(request.title, color = Color.White, style = MaterialTheme.typography.titleMedium)
-                LinearProgressIndicator(
-                    progress = { if (duration > 0) position.toFloat() / duration else 0f },
-                    modifier = Modifier.fillMaxWidth(), color = Color.White, trackColor = Color.White.copy(alpha = 0.25f),
-                )
+                if (isTv) Text(request.title, color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val shown = if (scrub >= 0f) (scrub * duration).toLong() else position
+                if (isTv) {
+                    LinearProgressIndicator(
+                        progress = { if (duration > 0) position.toFloat() / duration else 0f },
+                        modifier = Modifier.fillMaxWidth(), color = Color.White, trackColor = Color.White.copy(alpha = 0.25f),
+                    )
+                } else {
+                    // Dragged to where it is let go.
+                    Slider(
+                        modifier = Modifier.height(32.dp),
+                        value = if (duration > 0) shown.toFloat() / duration else 0f,
+                        onValueChange = { scrub = it; showControls() },
+                        onValueChangeFinished = { if (scrub >= 0f && duration > 0) engine.seekTo((scrub * duration).toLong()); scrub = -1f; showControls() },
+                        colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.White.copy(alpha = 0.25f)),
+                    )
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text((if (playing) "▶ " else "❚❚ ") + formatTime(position), color = Color.White)
+                    Text((if (playing) "▶ " else "❚❚ ") + formatTime(shown), color = Color.White)
                     Text(formatTime(duration), color = Color.White)
                 }
-                if (state.audioTracks.size > 1) {
-                    val audio = state.audioTracks.firstOrNull { it.selected }
-                    // Down on the remote, or a tap here, picks the next audio track.
-                    Text("♪ " + (listOfNotNull(audio?.language, audio?.label).joinToString(" · ").ifEmpty { "–" }) + "  (${state.audioTracks.indexOf(audio) + 1}/${state.audioTracks.size})",
-                        color = Color.White, modifier = Modifier.clickable { nextAudio() })
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    var first = true
+                    @Composable
+                    fun option(text: String, open: () -> Unit) {
+                        val modifier = if (first) Modifier.focusRequester(firstOption) else Modifier
+                        first = false
+                        PlayerButton(text, text, modifier) { open(); showControls() }
+                    }
+                    if (state.audioTracks.size > 1) {
+                        val audio = state.audioTracks.firstOrNull { it.selected }
+                        // Short, so the other choices fit beside it; the list shows the full names.
+                        option("♪ " + (audio?.language ?: audio?.label?.take(12) ?: stringResource(Res.string.client_player_audio)) +
+                            " (${state.audioTracks.indexOf(audio) + 1}/${state.audioTracks.size})") { menu = Menu.Audio }
+                    }
+                    if (request.subtitles.isNotEmpty() || state.subtitleTracks.isNotEmpty()) option(stringResource(Res.string.client_subtitles_heading)) { menu = Menu.Subtitles }
+                    option(stringResource(Res.string.client_player_speed) + " " + speedLabel(state.speed)) { menu = Menu.Speed }
+                    option(stringResource(Res.string.client_player_sound) + ": " + soundLabel(chosenSound)) { menu = Menu.Sound }
+                    option(stringResource(if (fill) Res.string.client_player_fill else Res.string.client_player_fit)) { fill = !fill }
+                }
+                if (isTv && !inOptions) Text(stringResource(Res.string.client_player_options_hint), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+
+        menu?.let { open ->
+            val off = stringResource(Res.string.client_subtitles_off)
+            val sounds = Sound.entries.map { it to soundLabel(it) }
+            val title = stringResource(
+                when (open) {
+                    Menu.Audio -> Res.string.client_player_audio
+                    Menu.Subtitles -> Res.string.client_subtitles_heading
+                    Menu.Speed -> Res.string.client_player_speed
+                    Menu.Sound -> Res.string.client_player_sound
+                },
+            )
+            val choices = when (open) {
+                Menu.Audio -> state.audioTracks.map { t ->
+                    Choice(listOfNotNull(t.language, t.label).joinToString(" · ").ifEmpty { t.id }, t.selected) { engine.selectAudioTrack(t.id) }
+                }
+                Menu.Subtitles -> buildList {
+                    // The server's subtitles when it lists them; else the file's own tracks.
+                    val server = request.subtitles
+                    add(Choice(off, if (server.isNotEmpty()) subtitle == null else state.subtitleTracks.none { it.selected }) { subtitle = null; engine.selectSubtitleTrack(null) })
+                    if (server.isNotEmpty()) {
+                        server.forEach { s ->
+                            add(Choice(s.label, subtitle == s.url) { subtitle = s.url; engine.showSubtitle(ExternalSubtitle(s.url, s.language, s.label)) })
+                        }
+                    } else {
+                        state.subtitleTracks.forEach { t ->
+                            add(Choice(listOfNotNull(t.language, t.label).joinToString(" · ").ifEmpty { t.id }, t.selected) { engine.selectSubtitleTrack(t.id) })
+                        }
+                    }
+                }
+                Menu.Speed -> SPEEDS.map { speed -> Choice(speedLabel(speed), state.speed == speed) { engine.setSpeed(speed) } }
+                Menu.Sound -> sounds.map { (value, label) -> Choice(label, chosenSound == value) { chosenSound = value; engine.setSound(value); onSound(value) } }
+            }
+            ChoiceList(title, choices, isTv, Modifier.align(Alignment.CenterEnd)) { menu = null; showControls() }
+        }
+    }
+    // The remote's focus: the player itself, or the row of choices while it is open.
+    LaunchedEffect(menu, inOptions) {
+        if (menu == null) {
+            delay(50)
+            runCatching { if (inOptions) firstOption.requestFocus() else root.requestFocus() }
+        }
+    }
+}
+
+private fun speedLabel(speed: Float): String = (if (speed == speed.toInt().toFloat()) speed.toInt().toString() else speed.toString()) + "×"
+
+@Composable
+private fun soundLabel(sound: Sound): String = stringResource(
+    when (sound) {
+        Sound.Original -> Res.string.client_sound_original
+        Sound.Dialogue -> Res.string.client_sound_dialogue
+        Sound.Loud -> Res.string.client_sound_loud
+        Sound.Night -> Res.string.client_sound_night
+        Sound.Cinema -> Res.string.client_sound_cinema
+        Sound.Bass -> Res.string.client_sound_bass
+    },
+)
+
+/** A button over the video, for a finger or the remote (white while focused). */
+@Composable
+private fun PlayerButton(text: String, description: String, modifier: Modifier = Modifier, large: Boolean = false, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Box(
+        modifier.onFocusChanged { focused = it.isFocused }
+            .clip(RoundedCornerShape(50))
+            .background(if (focused) Color.White else Color.Black.copy(alpha = 0.55f))
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = description }
+            .heightIn(min = if (large) 72.dp else 44.dp).widthIn(min = if (large) 72.dp else 44.dp)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, color = if (focused) Color.Black else Color.White, style = if (large) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleSmall, maxLines = 1)
+    }
+}
+
+@Composable
+private fun ChoiceList(title: String, choices: List<Choice>, isTv: Boolean, modifier: Modifier, close: () -> Unit) {
+    val chosen = choices.indexOfFirst { it.selected }.coerceAtLeast(0)
+    val focus = remember { FocusRequester() }
+    val list = rememberLazyListState(chosen)
+    Column(
+        modifier.safeDrawingPadding().padding(16.dp).widthIn(min = 220.dp, max = 360.dp)
+            .clip(RoundedCornerShape(16.dp)).background(Color.Black.copy(alpha = 0.85f)).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(title, color = Color.White, style = MaterialTheme.typography.titleMedium)
+        LazyColumn(Modifier.weight(1f, fill = false), state = list, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            itemsIndexed(choices) { i, choice ->
+                PlayerButton((if (choice.selected) "✓ " else "") + choice.label, choice.label, (if (i == chosen) Modifier.focusRequester(focus) else Modifier).fillMaxWidth()) {
+                    choice.choose()
+                    close()
                 }
             }
         }
     }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    LaunchedEffect(Unit) { if (isTv) { delay(50); runCatching { focus.requestFocus() } } }
+}
+
+/** While the player shows: no system bars (a swipe brings them back for a moment), and the screen stays on while playing. */
+@Composable
+private fun FullScreen(keepOn: Boolean) {
+    val view = LocalView.current
+    val window = LocalContext.current.activity()?.window
+    DisposableEffect(window) {
+        val bars = window?.let { WindowCompat.getInsetsController(it, view) }
+        bars?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        bars?.hide(WindowInsetsCompat.Type.systemBars())
+        onDispose { bars?.show(WindowInsetsCompat.Type.systemBars()) }
+    }
+    DisposableEffect(keepOn) {
+        view.keepScreenOn = keepOn
+        onDispose { view.keepScreenOn = false }
+    }
+}
+
+private tailrec fun Context.activity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.activity()
+    else -> null
 }

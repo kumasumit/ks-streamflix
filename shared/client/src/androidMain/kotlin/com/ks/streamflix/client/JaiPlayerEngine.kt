@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.ks.jaiplayer.android.ExoPlayerEngine
+import com.ks.jaiplayer.audio.AudioPreset
+import com.ks.jaiplayer.audio.AudioSettings
+import com.ks.jaiplayer.audio.MediaKind
 import com.ks.jaiplayer.player.MediaRef
 import com.ks.jaiplayer.player.PlaybackStatus
 import com.ks.jaiplayer.ui.VideoSurface
@@ -51,14 +54,33 @@ class JaiPlayerEngine(private val context: Context) : PlaybackEngine {
 
     override fun open(source: PlaybackSource, startMs: Long) {
         engine.open(MediaRef(source.url, source.title), startMs)
+        headers = source.headers
         // No subtitles unless one was chosen (the file's own text tracks stay off).
-        if (source.externalSubtitles.none { it.selected }) engine.selectSubtitleTrack(null)
-        source.externalSubtitles.filter { it.selected }.forEachIndexed { i, sub ->
-            scope.launch {
-                val file = withContext(Dispatchers.IO) { runCatching { download(sub.url, source.headers, i) }.getOrNull() } ?: return@launch
-                engine.addSubtitle(file.toURI().toString())
-            }
+        val chosen = source.externalSubtitles.firstOrNull { it.selected }
+        if (chosen == null) engine.selectSubtitleTrack(null) else showSubtitle(chosen)
+    }
+
+    private var headers: Map<String, String> = emptyMap()
+    private var subtitleFiles = 0
+
+    override fun showSubtitle(subtitle: ExternalSubtitle) {
+        val number = subtitleFiles++
+        scope.launch {
+            val file = withContext(Dispatchers.IO) { runCatching { download(subtitle.url, headers, number) }.getOrNull() } ?: return@launch
+            engine.addSubtitle(file.toURI().toString())
         }
+    }
+
+    override fun setSound(sound: Sound) {
+        val preset = when (sound) {
+            Sound.Original -> AudioPreset.Original
+            Sound.Dialogue -> AudioPreset.Dialogue
+            Sound.Loud -> AudioPreset.LoudClear
+            Sound.Night -> AudioPreset.Night
+            Sound.Cinema -> AudioPreset.Cinema
+            Sound.Bass -> AudioPreset.BassBoost
+        }
+        engine.setAudioEffects(AudioSettings(videoPreset = preset).chain(MediaKind.Video), null)
     }
 
     /** The subtitle file, fetched with the sign-in header, in the app's cache (replaced on each play). */
@@ -88,9 +110,9 @@ class JaiPlayerEngine(private val context: Context) : PlaybackEngine {
     override fun selectSubtitleTrack(id: String?) = engine.selectSubtitleTrack(id?.toIntOrNull())
     override val positionMs: Long get() = engine.player.currentPosition.coerceAtLeast(0)
 
-    /** The module fits the picture to its own aspect ratio and draws the subtitles over it. */
+    /** The module fits the picture to its own aspect ratio (or fills the space) and draws the subtitles over it. */
     @Composable
-    override fun VideoSurface(modifier: Modifier) = VideoSurface(engine, modifier.fillMaxSize())
+    override fun VideoSurface(modifier: Modifier, fill: Boolean) = VideoSurface(engine, modifier.fillMaxSize(), fill)
 
     override fun release() {
         scope.cancel()

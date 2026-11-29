@@ -1,4 +1,5 @@
 # 2026-11-29
+* **Update**: [Progress](progress.md), [Media server plan](media-server-plan.md) and [Playback engine](playback-engine.md): the next build from the owner's device tests (series cards, player controls, revocation, the `frame-posters` plugin, six-month TMDB cache).
 * **Update**: [Progress](progress.md): device name at pairing and Back from Change server, from the owner's test; Songs and Photos after phase 1.
 * **Update**: [Constraints](constraints.md) and [Progress](progress.md): folder access on macOS (scan reports what it cannot open and keeps those items), folder browsing on the dashboard, the Movies kind and device names, from the owner's Mac test.
 * **Update**: [Playback engine](playback-engine.md) and [Phase 1](plan-phase1-security.md): the `ks-jaiplayer` pin moves to `playback-v1.0.0` (`1f2fb25`); [Progress](progress.md) records the checks.

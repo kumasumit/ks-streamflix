@@ -1,6 +1,7 @@
 package com.ks.streamflix.android
 
 import android.os.Bundle
+import androidx.compose.runtime.collectAsState
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.activity.compose.setContent
@@ -27,6 +28,7 @@ import com.ks.streamflix.client.plugin.SubtitlesPlugin
 import com.ks.streamflix.client.plugin.TranscodePlugin
 import com.ks.streamflix.client.plugin.WatchStatePlugin
 import com.ks.streamflix.client.ui.AppViewModel
+import com.ks.streamflix.client.ui.Screen
 import com.ks.streamflix.client.ui.StreamflixApp
 
 /** The one activity of both apps; the TV app's build (its manifest) chooses the TV layout ([isTvBuild]). */
@@ -76,7 +78,9 @@ class MainActivity : ComponentActivity() {
             if (!vm.back()) finish()
         }
         setContent {
-            Box(Modifier.fillMaxSize().safeDrawingPadding()) { StreamflixApp(vm) }
+            // The player uses the whole screen; every other screen keeps clear of the system bars.
+            val playing = vm.state.collectAsState().value.screen is Screen.Playing
+            Box(Modifier.fillMaxSize().then(if (playing) Modifier else Modifier.safeDrawingPadding())) { StreamflixApp(vm) }
         }
     }
 }

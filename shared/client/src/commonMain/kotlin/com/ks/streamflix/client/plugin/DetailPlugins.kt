@@ -152,10 +152,14 @@ class SubtitlesPlugin : ClientPlugin {
             }
         })
         context.addPlayDecorator { client, item, request ->
-            val track = tracks.takeIf { forItem == item.id }?.firstOrNull { it.id == chosen } ?: return@addPlayDecorator request
+            val available = tracks.takeIf { forItem == item.id }.orEmpty()
+            fun asPlay(track: SubtitleTrack) = PlaySubtitle(client.url(track.path), track.language, track.label)
+            // The player can switch between the text tracks while watching.
+            val all = request.copy(subtitles = available.filterNot { it.burnIn }.map(::asPlay))
+            val track = available.firstOrNull { it.id == chosen } ?: return@addPlayDecorator all
             // A picture track is burned in by the server's transcode plugin; a text track is drawn by the player.
-            if (track.burnIn) request.copy(burnSubtitleIndex = track.streamIndex)
-            else request.copy(subtitle = PlaySubtitle(client.url(track.path), track.language, track.label))
+            if (track.burnIn) all.copy(burnSubtitleIndex = track.streamIndex)
+            else all.copy(subtitle = asPlay(track))
         }
     }
 }

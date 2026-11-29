@@ -26,15 +26,24 @@ interface PlaybackEngine {
     /** Picks a subtitle track from [PlaybackState.subtitleTracks]; null turns subtitles off. */
     fun selectSubtitleTrack(id: String?)
 
+    /** Fetches [subtitle] and shows it in place of the one shown. */
+    fun showSubtitle(subtitle: ExternalSubtitle)
+
+    /** Changes how the sound is processed. */
+    fun setSound(sound: Sound)
+
     /** The current position, read now (the state is updated about twice a second). */
     val positionMs: Long
 
-    /** The video, fitted to its own aspect ratio by the caller ([PlaybackState.videoAspect]). */
+    /** The video in [modifier]'s space: whole (bars where its shape differs), or filling it with the edges cut off ([fill]). */
     @Composable
-    fun VideoSurface(modifier: Modifier)
+    fun VideoSurface(modifier: Modifier, fill: Boolean)
 
     fun release()
 }
+
+/** How the sound is processed: [Original] leaves it untouched. */
+enum class Sound { Original, Dialogue, Loud, Night, Cinema, Bass }
 
 /** What to play: a URL with the sign-in headers, and any subtitle files from the server. */
 data class PlaybackSource(

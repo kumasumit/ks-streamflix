@@ -107,6 +107,8 @@ object AndroidJaiPlayer {
     }
 }
 
+private const val SOUND_SETTING = "playerSound"
+
 /** The Android and Google TV app: the built-in player on KS JaiPlayer's playback module. */
 class AndroidHost(private val context: Context, override val isTv: Boolean, override val appVersion: String) : PlatformHost {
     override val settings: SettingsStore = AndroidSettings(context)
@@ -129,7 +131,12 @@ class AndroidHost(private val context: Context, override val isTv: Boolean, over
 
     @Composable
     override fun Player(request: PlayRequest, onProgress: (Long, Long) -> Unit, onExit: (Long, Long) -> Unit) =
-        PlayerScreen(request, isTv, { JaiPlayerEngine(context) }, onProgress, onExit)
+        PlayerScreen(
+            request, isTv, { JaiPlayerEngine(context) }, onProgress, onExit,
+            // The chosen sound is remembered for the next video.
+            sound = Sound.entries.firstOrNull { it.name == settings.getString(SOUND_SETTING) } ?: Sound.Original,
+            onSound = { settings.putString(SOUND_SETTING, it.name) },
+        )
 
     override fun openExternally(url: String): Boolean = AndroidJaiPlayer.open(context, url, "")
 

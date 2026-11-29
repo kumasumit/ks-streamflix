@@ -489,9 +489,9 @@ fun ChoiceButton(label: String, selected: Boolean, modifier: Modifier = Modifier
 }
 
 /** One width and one picture shape (a poster's, 2:3) for every card, with or without a picture. */
-private val CARD_WIDTH = 156.dp
-private val CARD_PICTURE_WIDTH = 132.dp
-private val CARD_PICTURE_HEIGHT = 198.dp
+private val CARD_WIDTH = 128.dp
+private val CARD_PICTURE_WIDTH = 104.dp
+private val CARD_PICTURE_HEIGHT = 156.dp
 
 @Composable
 fun ItemCard(item: Item, modifier: Modifier = Modifier, focus: Boolean = false, onFocused: () -> Unit = {}, onClick: () -> Unit) {

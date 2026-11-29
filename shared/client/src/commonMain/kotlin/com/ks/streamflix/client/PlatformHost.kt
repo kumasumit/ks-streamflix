@@ -45,6 +45,8 @@ data class PlayRequest(
     /** A picture subtitle (ffprobe index) to burn in on the server. */
     val burnSubtitleIndex: Int? = null,
     val hls: Boolean = false,
+    /** Every text subtitle of the item, for choosing one while watching. */
+    val subtitles: List<PlaySubtitle> = emptyList(),
 )
 
 /** What each platform gives the shared app. */

@@ -48,7 +48,8 @@ Every app keeps a bare-minimum core and adds every other feature as a plugin (ow
 | Local metadata | `local-metadata` | Posters, backdrops and `.nfo` next to the files; resized images | 3 |
 | Media details | `media-info` | ffprobe details (duration, codecs, tracks), read after every scan | 3 |
 | Subtitles | `subtitles` | Side-car and embedded text subtitles as WebVTT | 3 |
-| TMDB | `tmdb` | Online metadata with the owner's own key | 3 |
+| TMDB | `tmdb` | Online metadata with the owner's own key; answers and images kept at most six months | 3 |
+| Frame posters | `frame-posters` | A poster cut from the video's first two minutes (bundled FFmpeg) when no other plugin has one | 5 |
 | Transcoding | `transcode` | Remux and FFmpeg HLS transcoding, hardware encoding | 4 |
 | Users | `users` | More users, per-library access, parental ratings | 5 |
 | Folder watching | `folder-watch` | Rescan when files change | 5 |
