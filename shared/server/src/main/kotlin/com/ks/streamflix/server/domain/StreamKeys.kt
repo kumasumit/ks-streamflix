@@ -1,5 +1,8 @@
 package com.ks.streamflix.server.domain
 
+import com.ks.streamflix.secrets.PlainCopy
+import com.ks.streamflix.secrets.ProtectedSecrets
+import com.ks.streamflix.secrets.SecretUnavailableException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
@@ -15,19 +18,43 @@ import javax.crypto.spec.SecretKeySpec
  * 10 minutes and stays valid while it is in use; revoking the device or removing the user ends it
  * at once (specs/plan-phase1-security.md). The secret is kept in the data folder.
  */
-class StreamKeys(secretFile: Path, private val clock: () -> Long = System::currentTimeMillis) {
+class StreamKeys(
+    secretFile: Path,
+    private val clock: () -> Long = System::currentTimeMillis,
+    /** Keeps the secret in the system's secure store too (specs/secure-storage.md). */
+    secrets: ProtectedSecrets? = null,
+) {
     companion object {
         /** A link must be first used within this time, and stays valid while it is used at least this often. */
         const val LIFETIME_MILLIS = 10L * 60 * 1000
     }
 
-    private val secret: ByteArray = if (Files.exists(secretFile)) {
+    private val secret: ByteArray = if (secrets != null) {
+        protectedSecret(secretFile, secrets)
+    } else if (Files.exists(secretFile)) {
         Files.readAllBytes(secretFile)
     } else {
-        ByteArray(32).also(SecureRandom()::nextBytes).also { bytes ->
+        newSecret().also { bytes ->
             Files.createDirectories(secretFile.parent)
             Files.write(secretFile, bytes)
             runCatching { Files.setPosixFilePermissions(secretFile, java.nio.file.attribute.PosixFilePermissions.fromString("rw-------")) }
+        }
+    }
+
+    private fun newSecret() = ByteArray(32).also(SecureRandom()::nextBytes)
+
+    private fun protectedSecret(file: Path, secrets: ProtectedSecrets): ByteArray {
+        val protected = secrets.secret("the stream-link secret", file.resolveSibling("${file.fileName}.sealed"), object : PlainCopy {
+            override fun read() = if (Files.exists(file)) Files.readAllBytes(file) else null
+            override fun write(value: ByteArray?) {
+                if (value == null) Files.deleteIfExists(file) else ProtectedSecrets.replace(file, value)
+            }
+        })
+        return try {
+            protected.read { it.size == 32 } ?: newSecret().also(protected::write)
+        } catch (_: SecretUnavailableException) {
+            // Links live for minutes: one for this run only, and the stored one is left alone.
+            newSecret()
         }
     }
     private val b64 = Base64.getUrlEncoder().withoutPadding()

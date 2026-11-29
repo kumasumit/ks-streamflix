@@ -60,6 +60,7 @@
   "client.player.network": "सर्वर से संपर्क नहीं हो पा रहा। जाँचें कि वह चालू है और उसी नेटवर्क पर है।",
   "client.desktop.server": "इस कंप्यूटर का सर्वर",
   "client.desktop.addresses": "दूसरे डिवाइस यहां कनेक्ट करें: {addresses}",
+  "client.desktop.keys.unprotected": "सिस्टम का सुरक्षित भंडार काम नहीं कर सका। कुंजियां जहां हैं वहीं रहेंगी।",
   "client.desktop.openBrowser": "ब्राउज़र में खोलें",
   "client.desktop.serverFailed": "सर्वर शुरू नहीं हो सका: {reason}",
   "client.desktop.section": "इस कंप्यूटर पर",

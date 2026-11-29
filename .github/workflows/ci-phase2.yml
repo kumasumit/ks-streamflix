@@ -103,6 +103,7 @@ jobs:
         run: >-
           ./gradlew --no-daemon -Pstreamflix.trains=$TRAINS
           :shared:server:test :shared:client:desktopTest :desktop:mac:test
+          :shared:secrets:test :shared:plugins:tmdb:test
           :shared:desktop-client:check :desktop:mac:client:check
 
   windows:
@@ -166,4 +167,5 @@ jobs:
         run: >-
           ./gradlew --no-daemon -Pstreamflix.trains=$TRAINS
           :shared:server:test :shared:client:desktopTest :desktop:windows:test
+          :shared:secrets:test :shared:plugins:tmdb:test
           :shared:desktop-client:check :desktop:windows:client:check

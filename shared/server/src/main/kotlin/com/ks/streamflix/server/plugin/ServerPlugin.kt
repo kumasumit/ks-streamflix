@@ -44,6 +44,8 @@ class Core(
     val pairing: com.ks.streamflix.server.domain.PairingService,
     /** The name clients show; the owner can change it on the dashboard. */
     val serverName: com.ks.streamflix.server.domain.ServerName,
+    /** Keys also kept in the system's secure store (phase 2, train B); null: files only. A plugin with a secret uses it. */
+    val secrets: com.ks.streamflix.secrets.ProtectedSecrets? = null,
     val info: suspend () -> ServerInfo,
 ) {
     /** Single-use tokens that open the owner's browser session on this computer. */

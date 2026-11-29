@@ -1,5 +1,8 @@
 package com.ks.streamflix.server.domain
 
+import com.ks.streamflix.secrets.PlainCopy
+import com.ks.streamflix.secrets.ProtectedSecrets
+import com.ks.streamflix.secrets.SecretUnavailableException
 import org.bouncycastle.asn1.x500.X500Name
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
 import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
@@ -44,14 +47,35 @@ class ServerIdentity private constructor(
         fun fingerprintOf(certificate: X509Certificate): String =
             MessageDigest.getInstance("SHA-256").digest(certificate.publicKey.encoded).joinToString("") { "%02x".format(it) }
 
-        /** Loads the identity in [dir], or makes it the first time. */
-        fun loadOrCreate(dir: Path): ServerIdentity {
+        /** What stands in [SECRET_FILE] once the password is only in the secure store: no password. */
+        private const val REMOVED = "in the system's secure store"
+
+        /**
+         * Loads the identity in [dir], or makes it the first time. With [secrets] the key store's
+         * password, which protects the private key, is also kept in the system's secure store
+         * (specs/secure-storage.md). An identity whose password cannot be had is never replaced.
+         */
+        fun loadOrCreate(dir: Path, secrets: ProtectedSecrets? = null): ServerIdentity {
             Files.createDirectories(dir)
             ownerOnly(dir, directory = true)
             val store = dir.resolve(STORE_FILE)
             val secretFile = dir.resolve(SECRET_FILE)
-            if (Files.exists(store) && Files.exists(secretFile)) {
-                val password = Files.readString(secretFile).trim().toCharArray()
+            val sealedFile = dir.resolve("$SECRET_FILE.sealed")
+            val protected = secrets?.secret("the server's key", sealedFile, object : PlainCopy {
+                override fun read() = if (Files.exists(secretFile)) Files.readAllBytes(secretFile) else null
+                // Never removed: a build that does not know the secure store finds both files, so it
+                // stops with an error rather than make a new identity over this one.
+                override fun write(value: ByteArray?) = writeOwnerOnly(secretFile, value ?: REMOVED.toByteArray())
+            })
+            if (Files.exists(store) && (Files.exists(secretFile) || protected != null && Files.exists(sealedFile))) {
+                val password = if (protected == null) {
+                    Files.readString(secretFile).trim().toCharArray()
+                } else {
+                    // Only a password that opens the key store counts.
+                    val found = protected.read { opens(store, String(it).trim().toCharArray()) }
+                        ?: throw SecretUnavailableException("the server's key")
+                    String(found).trim().toCharArray()
+                }
                 val ks = KeyStore.getInstance("PKCS12").apply { Files.newInputStream(store).use { load(it, password) } }
                 val key = ks.getKey(ALIAS, password) as PrivateKey
                 val cert = ks.getCertificate(ALIAS) as X509Certificate
@@ -72,8 +96,13 @@ class ServerIdentity private constructor(
             writeOwnerOnly(secretFile, String(password).toByteArray())
             val bytes = java.io.ByteArrayOutputStream().also { ks.store(it, password) }.toByteArray()
             writeOwnerOnly(store, bytes)
+            protected?.read()
             return ServerIdentity(cert, pair.private, ks, password)
         }
+
+        private fun opens(store: Path, password: CharArray): Boolean = runCatching {
+            KeyStore.getInstance("PKCS12").apply { Files.newInputStream(store).use { load(it, password) } }.getKey(ALIAS, password) != null
+        }.getOrDefault(false)
 
         private fun writeOwnerOnly(file: Path, bytes: ByteArray) {
             val tmp = file.resolveSibling(file.fileName.toString() + ".tmp")

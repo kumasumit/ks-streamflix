@@ -55,10 +55,13 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.ks.streamflix.client.DesktopHost
 import com.ks.streamflix.client.PrefsSettings
+import com.ks.streamflix.client.ProtectedSettings
+import com.ks.streamflix.secrets.ProtectedSecrets
 import com.ks.streamflix.client.applyStartAtLoginDefault
 import com.ks.streamflix.client.plugin.ClientPlugin
 import com.ks.streamflix.client.resources.Res
 import com.ks.streamflix.client.resources.client_desktop_addresses
+import com.ks.streamflix.client.resources.client_desktop_keys_unprotected
 import com.ks.streamflix.client.resources.client_desktop_tray_dashboard
 import com.ks.streamflix.client.resources.client_desktop_open_browser
 import com.ks.streamflix.client.resources.client_desktop_server_open
@@ -94,7 +97,11 @@ fun runDesktopApp(args: Array<String>, dataDir: Path, serverPlugins: List<Server
     val (server, ports) = ServerMain.start(options, serverPlugins)
     // The window talks to its own server on the loopback listener (plain HTTP, this computer only).
     val local = "http://localhost:${ports.local}"
-    val settings = PrefsSettings()
+    // The window's own credential (phase 2, train B) is kept as the server's keys are.
+    val prefs = PrefsSettings()
+    val settings = options.config.secureStore?.let { store ->
+        ProtectedSettings(prefs, ProtectedSecrets(store, options.config.dataDir), options.config.dataDir.resolve("window"))
+    } ?: prefs
     // The first time, the app connects to this computer's own server; an address saved before 1.5
     // (the home-network port, now TLS only) moves to the loopback listener.
     val saved = settings.getString(SettingKeys.SERVER)
@@ -181,7 +188,9 @@ fun runDesktopApp(args: Array<String>, dataDir: Path, serverPlugins: List<Server
                 state = rememberWindowState(size = DpSize(1100.dp, 760.dp)),
                 onPreviewKeyEvent = { e -> e.type == KeyEventType.KeyDown && e.key == Key.Escape && vm.back() },
             ) {
-                StreamflixApp(vm, header = { ServerCard(if (loopbackOnly) listOf(local) else addresses) { server.dashboardLink() } })
+                StreamflixApp(vm, header = {
+                    ServerCard(if (loopbackOnly) listOf(local) else addresses, server.secureStoreUnavailable) { server.dashboardLink() }
+                })
             }
         }
     }
@@ -235,7 +244,7 @@ private object TrayIcon : Painter() {
 }
 
 @Composable
-private fun ServerCard(addresses: List<String>, dashboardLink: () -> String) {
+private fun ServerCard(addresses: List<String>, keysUnprotected: Boolean, dashboardLink: () -> String) {
     Row(
         Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outline, CardShape).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -246,6 +255,9 @@ private fun ServerCard(addresses: List<String>, dashboardLink: () -> String) {
                 stringResource(Res.string.client_desktop_addresses, addresses.joinToString(", ")),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (keysUnprotected) {
+                Text(stringResource(Res.string.client_desktop_keys_unprotected), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
         }
         // The browser pages open signed in as the owner, with a single-use token.
         OutlinedButton(onClick = { runCatching { Desktop.getDesktop().browse(URI(dashboardLink())) } }, modifier = Modifier.focusRing()) {

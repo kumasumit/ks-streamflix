@@ -51,6 +51,8 @@ import java.net.URLEncoder
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import com.ks.streamflix.secrets.PlainCopy
+import com.ks.streamflix.secrets.SecretUnavailableException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
@@ -87,11 +89,32 @@ class TmdbPlugin(
         val dir = context.dataDir
         Files.createDirectories(dir.resolve("cache"))
         val settingsFile = dir.resolve("settings.json")
-        fun load() = runCatching { ApiV1.json.decodeFromString<Settings>(settingsFile.readText()) }.getOrNull() ?: Settings()
-        fun save(s: Settings) {
+        fun file() = runCatching { ApiV1.json.decodeFromString<Settings>(settingsFile.readText()) }.getOrNull() ?: Settings()
+        fun write(s: Settings) {
             settingsFile.writeText(ApiV1.json.encodeToString(s))
             runCatching { Files.setPosixFilePermissions(settingsFile, java.nio.file.attribute.PosixFilePermissions.fromString("rw-------")) }
         }
+        // The API key is also kept in the system's secure store (specs/secure-storage.md).
+        val key = context.core.secrets?.secret("the TMDB key", dir.resolve("api-key.sealed"), object : PlainCopy {
+            override fun read() = file().apiKey?.toByteArray()
+            override fun write(value: ByteArray?) = write(file().copy(apiKey = value?.decodeToString()))
+        })
+        fun load(): Settings {
+            if (key == null) return file()
+            // Unavailable: no key for this run, and the stored one is left alone.
+            val found = try {
+                key.read()?.decodeToString()
+            } catch (_: SecretUnavailableException) {
+                null
+            }
+            return file().copy(apiKey = found)
+        }
+        fun save(s: Settings) {
+            write(s)
+            load()
+        }
+        // Moved into the store at the start, not at the first look-up.
+        load()
 
         context.addMetadataProvider(object : MetadataProvider {
             override val id = "tmdb"

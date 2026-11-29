@@ -1,7 +1,10 @@
 package com.ks.streamflix.client.desktop
 
+import com.ks.streamflix.client.ProtectedSettings
 import com.ks.streamflix.client.settings.SettingKeys
 import com.ks.streamflix.client.settings.SettingsStore
+import com.ks.streamflix.secrets.ProtectedSecrets
+import com.ks.streamflix.secrets.SecureStore
 import java.nio.file.FileSystems
 import java.nio.file.Files
 import java.nio.file.Path
@@ -15,7 +18,7 @@ import java.nio.file.attribute.PosixFilePermissions
 /**
  * The client's settings: [plain] for everything but the device credentials, which go into files
  * only this user can read: [credential] for the server in use, and one beside it for each saved
- * server. Keychain and DPAPI are phase 2's train B.
+ * server. [clientSettings] adds the system's secure store.
  */
 class ClientSettings(private val plain: SettingsStore, private val credential: PrivateFile) : SettingsStore {
     override fun getString(key: String): String? = if (SettingKeys.isCredential(key)) file(key).read() else plain.getString(key)
@@ -25,6 +28,12 @@ class ClientSettings(private val plain: SettingsStore, private val credential: P
     }
 
     private fun file(key: String) = if (key == SettingKeys.TOKEN) credential else credential.beside(key.substringAfter('.'))
+}
+
+/** The client's settings in [dataDir]; with [store], the credentials are also kept there (specs/secure-storage.md). */
+fun clientSettings(plain: SettingsStore, dataDir: Path, store: SecureStore?): SettingsStore {
+    val files = ClientSettings(plain, PrivateFile(dataDir.resolve("credential")))
+    return if (store == null) files else ProtectedSettings(files, ProtectedSecrets(store, dataDir), dataDir.resolve("sealed"))
 }
 
 /** A small file only its owner can read: mode 0600 in a 0700 folder, on Windows an owner-only access list. */

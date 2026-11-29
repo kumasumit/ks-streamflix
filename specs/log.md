@@ -1,4 +1,5 @@
 # 2026-11-30
+* **Added**: [Keys and credentials in the secure store](secure-storage.md), the fifth item of train 2B (Keychain, DPAPI, Android Keystore), built behind flag B with no new dependency; [Desktop client](desktop-client.md), [Several servers](several-servers.md) and [Progress](progress.md) follow.
 * **Added**: [Several servers per client](several-servers.md), the fourth item of train 2B, built behind flag B with no new dependency; [Progress](progress.md) follows.
 * **Added**: [Device names and permissions](device-permissions.md), the third item of train 2B, built behind flag B; [Viewing profiles](viewing-profiles.md) and [Progress](progress.md) follow.
 * **Added**: [Pairing by QR code](qr-pairing.md), the second item of train 2B, built behind flag B with no new dependency; [Progress](progress.md) follows.

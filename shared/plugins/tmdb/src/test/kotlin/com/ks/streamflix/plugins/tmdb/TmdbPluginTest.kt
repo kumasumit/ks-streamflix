@@ -9,6 +9,8 @@ import com.ks.streamflix.api.LibraryKind
 import com.ks.streamflix.api.TmdbApi
 import com.ks.streamflix.api.TmdbSettings
 import com.ks.streamflix.api.TmdbSettingsUpdate
+import com.ks.streamflix.secrets.FakeStore
+import com.ks.streamflix.secrets.ProtectedSecrets
 import com.ks.streamflix.server.TestServer
 import com.ks.streamflix.server.mediaFolder
 import com.sun.net.httpserver.HttpServer
@@ -17,15 +19,45 @@ import kotlinx.serialization.encodeToString
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.net.InetSocketAddress
+import java.nio.file.Files
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.io.path.readText
 
 class TmdbPluginTest {
     private inline fun <reified T> String.decode(): T = ApiV1.json.decodeFromString(this)
+
+    @Test fun theApiKeyIsAlsoKeptInTheSecureStore() {
+        val data = Files.createTempDirectory("sf-tmdb")
+        val file = data.resolve("plugins/tmdb/settings.json")
+        val store = FakeStore()
+        fun <T> server(secure: Boolean, block: (TestServer) -> T) =
+            TestServer(data, listOf(TmdbPlugin()), secureStore = store.takeIf { secure }).use(block)
+        fun TestServer.settings(update: TmdbSettingsUpdate? = null) = if (update == null) send(TmdbApi.SETTINGS).body().decode<TmdbSettings>()
+        else send(TmdbApi.SETTINGS, "PUT", ApiV1.json.encodeToString(update)).body().decode<TmdbSettings>()
+        val session = server(false) { it.setupOwner(); it.settings(TmdbSettingsUpdate(true, "test-key-123")); it.token }
+        fun <T> signedIn(secure: Boolean, block: TestServer.() -> T) = server(secure) { it.token = session; it.block() }
+
+        assertTrue(signedIn(true) { settings().hasKey })
+        assertTrue("test-key-123" in file.readText(), "kept until the explicit step")
+        assertTrue(store.entries.values.any { it.decodeToString() == "test-key-123" })
+
+        val marker = Files.createFile(data.resolve(ProtectedSecrets.REMOVE_PLAIN))
+        assertTrue(signedIn(true) { settings().hasKey })
+        assertFalse("test-key-123" in file.readText())
+        // A change without a new key keeps the stored one.
+        assertTrue(signedIn(true) { settings(TmdbSettingsUpdate(false)).hasKey })
+        assertTrue(signedIn(true) { settings().hasKey })
+        assertFalse("test-key-123" in file.readText())
+
+        Files.delete(marker)
+        assertTrue(signedIn(true) { settings().hasKey })
+        assertTrue(signedIn(false) { settings().hasKey }, "a build without the store has the key again")
+    }
 
     @Test fun offUntilTurnedOnThenFillsDetailsAndPosters() {
         val asked = CopyOnWriteArrayList<String>()

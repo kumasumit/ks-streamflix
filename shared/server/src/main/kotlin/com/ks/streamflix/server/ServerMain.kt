@@ -2,6 +2,8 @@ package com.ks.streamflix.server
 
 import com.ks.streamflix.api.DiscoveryApi
 import com.ks.streamflix.api.LibraryKind
+import com.ks.streamflix.api.Trains
+import com.ks.streamflix.secrets.SecureStore
 import com.ks.streamflix.server.plugin.ServerPlugin
 import kotlinx.coroutines.runBlocking
 import java.nio.file.Path
@@ -48,6 +50,7 @@ object ServerMain {
                 else -> if (!arg.startsWith("-psn_")) usage("Unknown option $arg")
             }
         }
+        if (Trains.B) config = config.copy(secureStore = SecureStore.system(if (config.dev) "com.ks.streamflix.dev.keys" else "com.ks.streamflix.keys"))
         return Options(config, libraries, headless)
     }
 

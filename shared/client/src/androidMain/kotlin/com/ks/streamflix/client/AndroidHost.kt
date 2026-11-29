@@ -43,7 +43,16 @@ class AndroidSettings(context: Context) : SettingsStore {
     private val prefs = context.getSharedPreferences("streamflix", Context.MODE_PRIVATE)
     override fun getString(key: String): String? {
         val stored = prefs.getString(key, null) ?: return null
-        return if (SettingKeys.isCredential(key)) CredentialBox.open(stored) else stored
+        if (!SettingKeys.isCredential(key)) return stored
+        if (Trains.B) sealPlain(key, stored)
+        return CredentialBox.open(stored)
+    }
+
+    /** A credential saved plain (before the Keystore, or when it failed) is sealed, once the sealed copy reads back. */
+    private fun sealPlain(key: String, stored: String) {
+        if (CredentialBox.isSealed(stored)) return
+        val sealed = CredentialBox.seal(stored)
+        if (CredentialBox.isSealed(sealed) && CredentialBox.open(sealed) == stored) prefs.edit().putString(key, sealed).apply()
     }
     override fun putString(key: String, value: String?) {
         val stored = if (SettingKeys.isCredential(key) && value != null) CredentialBox.seal(value) else value
@@ -73,10 +82,16 @@ private object CredentialBox {
         return generator.generateKey()
     }
 
+    fun isSealed(stored: String) = stored.startsWith(PREFIX)
+
     fun seal(value: String): String = runCatching {
         val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding").apply { init(javax.crypto.Cipher.ENCRYPT_MODE, key()) }
         PREFIX + android.util.Base64.encodeToString(cipher.iv + cipher.doFinal(value.toByteArray()), android.util.Base64.NO_WRAP)
-    }.getOrElse { value }
+    }.getOrElse {
+        // Never the value: only that the Keystore failed.
+        android.util.Log.w("StreamFlix", "The Android Keystore refused; the credential stays in the app's private settings")
+        value
+    }
 
     fun open(stored: String): String? {
         if (!stored.startsWith(PREFIX)) return stored

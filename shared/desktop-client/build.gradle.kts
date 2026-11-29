@@ -37,6 +37,7 @@ dependencies {
     // Drawing the screens off screen needs Compose's native graphics for this OS.
     testImplementation(compose.desktop.currentOs)
     testImplementation(testFixtures(project(":shared:server")))
+    testImplementation(testFixtures(project(":shared:secrets")))
     testImplementation(project(":shared:plugins:watch-state"))
     testImplementation(project(":shared:plugins:media-info"))
     testImplementation(project(":shared:plugins:subtitles"))

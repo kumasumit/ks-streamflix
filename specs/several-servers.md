@@ -21,7 +21,7 @@ Fourth item of [train 2B](plan-phase2.md), behind `Trains.B`, in the apps that p
 
 ## Storage and migration
 
-Settings keys `servers`, `server.<n>.*` and one credential per server, `token.<n>`, protected as before: sealed with the Android Keystore key; on desktop a private file `credential-<n>`. `ServerCredentials` is the interface secure storage replaces.
+Settings keys `servers`, `server.<n>.*` and one credential per server, `token.<n>`, protected as before: sealed with the Android Keystore key; on desktop a private file `credential-<n>`. With this flag the desktop ones are also kept in the Keychain or DPAPI ([secure storage](secure-storage.md)), underneath the settings, so `ServerCredentials` is unchanged.
 
 The old keys (`server`, `serverId`, `token`, `user`, `profile`) always hold the server in use. At every start the list takes in what they hold, so the first start makes the single server the first entry, and what a build without the flag did there (paired, signed out, chose a profile) is taken over. A switch cut short is finished from the list, so a credential is never read beside another server's key. Existing Watch Next entries are given to the server in use.
 

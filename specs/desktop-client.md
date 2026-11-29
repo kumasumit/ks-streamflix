@@ -36,7 +36,7 @@ Only the server's visible name changes (menu bar, tray, window, installer): its 
 - **API:** HTTPS only, and only to a server holding a paired key, checked in the TLS handshake (`PinnedServer`); system certificate authorities count for nothing. While pairing, the key read from that address is accepted there only.
 - **Playback:** `MediaRef.serverPins` and the sign-in header go to the engine, whose loopback proxy serves libVLC: direct play, HLS (remux, conversion) and subtitles. Without a pin nothing is played.
 - Update checks go to GitHub with the system's certificate checks.
-- **Credential storage (until train 2B):** the device credential is a plain file only the user can read (`credential` in the data folder; mode 0600 in a 0700 folder, on Windows an owner-only access list). Keychain and DPAPI are train 2B.
+- **Credential storage (until train 2B):** the device credential is a plain file only the user can read (`credential` in the data folder; mode 0600 in a 0700 folder, on Windows an owner-only access list). With flag B it is also kept in the Keychain or DPAPI ([secure storage](secure-storage.md)).
 
 ## Player
 

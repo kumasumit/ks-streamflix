@@ -48,11 +48,16 @@ kotlin {
         }
         val desktopMain = getByName("desktopMain") {
             dependsOn(jvmSharedMain)
-            dependencies { implementation(libs.kotlinx.coroutines.swing) }
+            dependencies {
+                implementation(libs.kotlinx.coroutines.swing)
+                // Credentials in the system's secure store (phase 2, train B).
+                api(project(":shared:secrets"))
+            }
         }
         val desktopTest = getByName("desktopTest") {
             dependencies {
                 implementation(libs.kotlinx.coroutines.test)
+                implementation(project.dependencies.testFixtures(project(":shared:secrets")))
                 implementation(project(":shared:plugins:watch-state"))
                 implementation(project(":shared:plugins:local-metadata"))
                 implementation(project(":shared:plugins:subtitles"))

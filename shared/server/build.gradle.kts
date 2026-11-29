@@ -21,6 +21,8 @@ configurations.matching { it.name in setOf("compileClasspath", "runtimeClasspath
 
 dependencies {
     api(project(":shared:api"))
+    // Keys in the system's secure store (phase 2, train B).
+    api(project(":shared:secrets"))
     // Device pairing (J-PAKE), the same code as on the devices.
     implementation(project(":shared:pairing"))
     api(libs.kotlinx.coroutines.core)
@@ -40,6 +42,7 @@ dependencies {
     // The language-file look-up (Translator) from the suite's shared helpers.
     implementation(libs.ks.utility)
     testImplementation(kotlin("test"))
+    testImplementation(testFixtures(project(":shared:secrets")))
     testFixturesImplementation(kotlin("test"))
 }
 

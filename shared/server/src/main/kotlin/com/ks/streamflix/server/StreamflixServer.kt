@@ -2,6 +2,8 @@ package com.ks.streamflix.server
 
 import com.ks.streamflix.api.LibraryKind
 import com.ks.streamflix.api.ServerInfo
+import com.ks.streamflix.secrets.ProtectedSecrets
+import com.ks.streamflix.secrets.SecureStore
 import com.ks.streamflix.server.data.Store
 import com.ks.streamflix.server.domain.AuthService
 import com.ks.streamflix.server.domain.LibraryService
@@ -37,6 +39,8 @@ data class ServerConfig(
     val passwordIterations: Int = Passwords.DEFAULT_ITERATIONS,
     /** A DEV build's server (specs/dev-variant.md). */
     val dev: Boolean = false,
+    /** Where keys are also kept (phase 2, train B; specs/secure-storage.md); null: files only. */
+    val secureStore: SecureStore? = null,
 ) {
     companion object {
         const val DEFAULT_PORT = 8742
@@ -59,8 +63,11 @@ class StreamflixServer(private val config: ServerConfig, plugins: List<ServerPlu
     val streaming: com.ks.streamflix.server.domain.StreamActivity
     /** The server's name, shown by clients. */
     val name: String get() = core.serverName.current
+    private val secrets = config.secureStore?.let { ProtectedSecrets(it, config.dataDir) }
+    /** True when the system's secure store failed in this run: the keys are where they were. */
+    val secureStoreUnavailable: Boolean get() = secrets?.unavailable == true
     /** The persistent key and certificate; [ServerIdentity.id] is what clients pin. */
-    val identity: ServerIdentity = ServerIdentity.loadOrCreate(config.dataDir.resolve("identity"))
+    val identity: ServerIdentity = ServerIdentity.loadOrCreate(config.dataDir.resolve("identity"), secrets)
 
     init {
         val ids = plugins.map { it.id }
@@ -72,7 +79,7 @@ class StreamflixServer(private val config: ServerConfig, plugins: List<ServerPlu
         strings = Strings(listOf("common", "core") + ids)
         val serverName = com.ks.streamflix.server.domain.ServerName(config.dataDir.resolve("server-name"), config.name)
         val pairing = com.ks.streamflix.server.domain.PairingService(auth, identity.id, { serverName.current })
-        core = Core(auth, libraries, StreamKeys(config.dataDir.resolve("stream-key")), DetailsService(config.dataDir.resolve("cache/images")), pairing, serverName) { ServerInfo(serverName.current, config.version, setupNeeded = auth.setupNeeded(), dev = config.dev, serverId = identity.id, port = networkPort) }
+        core = Core(auth, libraries, StreamKeys(config.dataDir.resolve("stream-key"), secrets = secrets), DetailsService(config.dataDir.resolve("cache/images")), pairing, serverName, secrets) { ServerInfo(serverName.current, config.version, setupNeeded = auth.setupNeeded(), dev = config.dev, serverId = identity.id, port = networkPort) }
         streaming = core.streaming
         contexts = plugins.map { plugin ->
             PluginContext(core, strings, config.dataDir.resolve("plugins").resolve(plugin.id)).also(plugin::install)

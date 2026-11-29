@@ -16,6 +16,7 @@ dependencies {
     implementation(project(":shared:server"))
     testImplementation(kotlin("test"))
     testImplementation(testFixtures(project(":shared:server")))
+    testImplementation(testFixtures(project(":shared:secrets")))
 }
 
 tasks.test {

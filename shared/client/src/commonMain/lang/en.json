@@ -60,6 +60,7 @@
   "client.player.network": "The server can’t be reached. Check that it is on and on the same network.",
   "client.desktop.server": "This computer’s server",
   "client.desktop.addresses": "Other devices connect to: {addresses}",
+  "client.desktop.keys.unprotected": "The system’s secure store did not work. Keys stay where they are.",
   "client.desktop.openBrowser": "Open in browser",
   "client.desktop.serverFailed": "The server could not start: {reason}",
   "client.desktop.section": "On this computer",

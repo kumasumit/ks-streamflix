@@ -30,6 +30,7 @@ import com.ks.streamflix.client.DesktopUpdateInstaller
 import com.ks.streamflix.client.DesktopVariant
 import com.ks.streamflix.client.GitHubUpdater
 import com.ks.streamflix.client.PrefsSettings
+import com.ks.streamflix.secrets.SecureStore
 import com.ks.streamflix.client.desktopReleaseFile
 import com.ks.streamflix.client.plugin.AppUpdatePlugin
 import com.ks.streamflix.client.plugin.MediaInfoPlugin
@@ -87,7 +88,7 @@ fun runDesktopClient(config: ClientConfig) {
     val app = ClientApp.current
     val version = System.getProperty("streamflix.version") ?: "0.0.0"
     val engine = VlcPlayerEngine.create(config.vlcLocations, config.vlcArgs, config.hardwareDecoding, config.videoOutput)
-    val settings = ClientSettings(PrefsSettings(app.settingsNode), PrivateFile(config.dataDir.resolve("credential")))
+    val settings = clientSettings(PrefsSettings(app.settingsNode), config.dataDir, if (Trains.B) SecureStore.system("${app.id}.keys") else null)
     val screen = ClientScreen(config.keepAwake)
     val updates = UpdatePlatform.current()?.takeIf { it != UpdatePlatform.ANDROID }?.let { platform ->
         val installer = DesktopUpdateInstaller({ engine.release() }, app.name, app.updateFolder)

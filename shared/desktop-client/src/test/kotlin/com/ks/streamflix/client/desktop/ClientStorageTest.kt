@@ -3,6 +3,8 @@ package com.ks.streamflix.client.desktop
 import com.ks.streamflix.client.desktopReleaseFile
 import com.ks.streamflix.client.settings.MemorySettings
 import com.ks.streamflix.client.settings.SettingKeys
+import com.ks.streamflix.secrets.FakeStore
+import com.ks.streamflix.secrets.ProtectedSecrets
 import com.ks.streamflix.client.DesktopVariant
 import com.ks.utility.appupdate.UpdatePlatform
 import java.nio.file.FileSystems
@@ -34,6 +36,19 @@ class ClientStorageTest {
         settings.putString(SettingKeys.TOKEN, null)
         assertNull(settings.getString(SettingKeys.TOKEN))
         assertFalse(Files.exists(file))
+    }
+
+    @Test fun withASecureStoreTheCredentialFileCanGo() {
+        val folder = Files.createTempDirectory("sf-client")
+        val store = FakeStore()
+        val file = folder.resolve("credential-1")
+        ClientSettings(MemorySettings(), PrivateFile(folder.resolve("credential"))).putString(SettingKeys.credential("1"), "secret")
+        assertEquals("secret", clientSettings(MemorySettings(), folder, store).getString(SettingKeys.credential("1")))
+        assertTrue(Files.exists(file), "kept for a build without the store")
+        Files.createFile(folder.resolve(ProtectedSecrets.REMOVE_PLAIN))
+        assertEquals("secret", clientSettings(MemorySettings(), folder, store).getString(SettingKeys.credential("1")))
+        assertFalse(Files.exists(file))
+        assertEquals("secret", clientSettings(MemorySettings(), folder, store).getString(SettingKeys.credential("1")))
     }
 
     @Test fun theClientSharesNoIdentityWithTheServer() {

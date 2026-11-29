@@ -23,7 +23,7 @@ includeBuild("ks-utility/kotlin")
 includeBuild("ks-utility/kotlin/playback-engine")
 
 include(":shared:api", ":shared:server", ":shared:pairing")
-include(":shared:ffmpeg")
+include(":shared:ffmpeg", ":shared:secrets")
 include(":shared:plugins:web", ":shared:plugins:watch-state", ":shared:plugins:discovery")
 include(":shared:plugins:media-info", ":shared:plugins:subtitles", ":shared:plugins:local-metadata", ":shared:plugins:tmdb", ":shared:plugins:transcode", ":shared:plugins:users", ":shared:plugins:folder-watch", ":shared:plugins:frame-posters", ":shared:plugins:photos", ":shared:plugins:playback-marks", ":shared:plugins:qr-pairing")
 include(":shared:client", ":shared:desktop")
