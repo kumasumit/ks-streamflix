@@ -1,4 +1,6 @@
 [versions]
+# The NDK and CMake that KS JaiPlayer's playback module builds its FFmpeg decoder with (its own catalogue).
+androidNdk = "27.3.13750724"
 # Kotlin is kept in step with ks-utility/kotlin/gradle/libs.versions.toml.
 kotlin = "2.4.21"
 coroutines = "1.11.0"
@@ -57,6 +59,7 @@ androidx-activity-compose = { module = "androidx.activity:activity-compose", ver
 
 # First-party: the ks-utility submodule, included with includeBuild in settings.gradle.kts (no version).
 ks-utility = { module = "com.ks:utility" }
+jaiplayer-playback = { module = "com.ks.jaiplayer:playback" }
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }

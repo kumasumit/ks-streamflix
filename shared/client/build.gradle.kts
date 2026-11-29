@@ -62,6 +62,8 @@ kotlin {
         }
         androidMain.get().dependsOn(jvmSharedMain)
         androidMain.dependencies {
+            // The player engine: KS JaiPlayer's playback module (Media3, its audio fallback and FFmpeg decoder).
+            implementation(libs.jaiplayer.playback)
             implementation(libs.media3.exoplayer)
             // The server's remux and transcode streams (plugin `transcode`).
             implementation(libs.media3.exoplayer.hls)

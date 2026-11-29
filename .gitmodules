@@ -1,3 +1,6 @@
 [submodule "ks-utility"]
 	path = ks-utility
 	url = https://github.com/kumasumit/ks-utility.git
+[submodule "ks-jaiplayer"]
+	path = ks-jaiplayer
+	url = https://github.com/kumasumit/ks-jaiplayer.git

@@ -87,6 +87,8 @@ subprojects {
         val catalog = rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs")
         extensions.configure<com.android.build.api.dsl.ApplicationExtension> {
             compileSdk = catalog.findVersion("androidCompileSdk").get().requiredVersion.toInt()
+            // JaiPlayer's playback module carries FFmpeg's native decoder; this NDK strips it.
+            ndkVersion = catalog.findVersion("androidNdk").get().requiredVersion
             defaultConfig {
                 applicationId = "com.ks.streamflix"
                 minSdk = catalog.findVersion("androidMinSdk").get().requiredVersion.toInt()
