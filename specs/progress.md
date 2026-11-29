@@ -118,10 +118,11 @@ Owner's rule (relayed 2026-11-29): delete none while JaiPlayer or StreamFlix dev
 
 - The player engine moved to ks-utility's `playback-engine` (owner: "Yes, switch first"), pinned at `0a3adb7` (untagged, DEV only); `ks-jaiplayer` removed; no behaviour change. The release workflow is called at `@dev` with the FFmpeg caches: **before a production release** ks-utility is tagged, the pin moves to the tag and the caller back to `@main` without the cache inputs.
 - The macOS app is Apple silicon only: about 30 MB (uncompressed) of Intel libraries removed (`skiko` 22.2 MB, netty QUIC 6.8 MB, `sqlite-jdbc` 1.3 MB); the build fails on any Intel code before the `.dmg` is made.
-- Playback tests on a build with the old player (audio switch, subtitles, resume) are repeated on the new one. **Windows:** the owner has no Windows PC; how phase 1 is accepted without the two Windows checks is the owner's decision.
+- Playback tests on a build with the old player (audio switch, subtitles, resume) are repeated on the new one. **Windows (owner, 2026-11-29):** releases as a **beta**, accepted on CI evidence, not passed: the two Windows checks (install the `.msi` with the firewall step; set up, pair and play) rest on [CI run 46286012169](https://github.com/kumasumit/ks-streamflix/actions/runs/46286012169) (Windows job: installs, starts, uninstalls the `.msi`; tests pass). Release notes must say **Windows: Beta** and name the limits ([Constraints](constraints.md)); the shared release workflow cannot add that yet, so add it to the draft's notes by hand until it can. The owner still approves the exact commit and platforms (Mac, Android, Google TV, Windows beta).
 
 ## Pending
 
+- Windows: the owner's hands-on test on a real Windows machine. Windows stays beta until it passes.
 - [KS JaiPlayer as the default player](plan-jaiplayer-default.md): on hold; replaced by the [playback engine](playback-engine.md) on JaiPlayer's module.
 - Before a production release: JaiPlayer tags the module (`playback-v1.0.0`) and StreamFlix moves its pin to that tag; JaiPlayer's `be62c80` adds HLS to the module itself.
 - [Per-platform optimization plan](plan-per-platform.md): steps 1–4 built (step 4 unreleased), step 5 onwards open.

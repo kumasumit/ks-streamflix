@@ -1,4 +1,5 @@
 # 2026-11-29
+* **Update**: [Constraints](constraints.md) and [Progress](progress.md): Windows releases as a beta on CI evidence (owner), with its known limits.
 * **Update**: [Progress](progress.md) and [Dependencies](dependencies.md): macOS is Apple silicon only; the playback engine move and what a production release still needs.
 * **Update**: [Playback engine](playback-engine.md) and [Dependencies](dependencies.md): the player engine comes from ks-utility (`com.ks:playback-engine`); the `ks-jaiplayer` submodule is removed (owner: "switch first").
 * **Update**: [Progress](progress.md): test round on `0568abf`, its fixes and the phase 2 list.
