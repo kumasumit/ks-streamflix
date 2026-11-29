@@ -185,6 +185,8 @@ class AppFlowTest {
 
     @Test fun pairingUsesTheNameTypedForTheDevice() = TestServer().use { s ->
         s.setupOwner()
+        // Each pairing gets its own credential: signing out ends the one before.
+        val credentials = java.util.ArrayDeque(listOf(s.token!!, runBlocking { s.server.auth.signIn("owner", "secret-pass", "test").first }))
         val settings = MemorySettings()
         val names = java.util.concurrent.CopyOnWriteArrayList<String>()
         val pairing = object : DevicePairing {
@@ -193,7 +195,7 @@ class AppFlowTest {
             override suspend fun begin(server: String) = Unit
             override suspend fun pair(client: com.ks.streamflix.client.net.StreamflixClient, pin: String, name: String): PairedServer {
                 names += name
-                return PairedServer("id", "test", s.token!!)
+                return PairedServer("id", "test", credentials.removeFirst())
             }
         }
         val host = object : PlatformHost by TestHost(settings) { override val pairing: DevicePairing = pairing }
@@ -206,6 +208,7 @@ class AppFlowTest {
         waitFor("paired") { vm.state.value.screen == Screen.Home }
         assertEquals("My phone", vm.deviceName, "remembered for the next pairing")
         vm.signOut()
+        waitFor("signed out of the server") { vm.client!!.token == null }
         vm.pair("1234", "   ")
         waitFor("paired again") { names.size == 2 && vm.state.value.screen == Screen.Home }
         assertEquals(listOf("My phone", "Pixel 11"), names.toList())
