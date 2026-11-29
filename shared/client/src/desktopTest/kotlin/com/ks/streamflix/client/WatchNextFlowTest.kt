@@ -44,6 +44,8 @@ class WatchNextFlowTest {
         override fun put(entry: WatchNextEntry) { entries[entry.key] = entry }
         override fun remove(key: String) { entries.remove(key) }
         override fun clear() = entries.clear()
+        override fun clearServer(server: String) = error("one server only")
+        override fun adopt(server: String) = error("one server only")
     }
 
     private class Host(override val settings: SettingsStore) : PlatformHost {

@@ -15,14 +15,20 @@ import com.ks.streamflix.api.Item
 class TranscodePlugin : ClientPlugin {
     override val id = "transcode"
 
-    @Volatile private var session: String? = null
+    /** The server conversion running, and the client that asked for it. */
+    @Volatile private var session: Pair<StreamflixClient, String>? = null
+
+    /** Ends it on its own server: through [client] when that is the same one. */
+    private suspend fun stop(client: StreamflixClient) {
+        session?.let { (asker, id) -> (if (asker.serverKey == client.serverKey) client else asker).stopSession(id) }
+        session = null
+    }
 
     override fun install(context: ClientPluginContext) {
         context.addPlayDecorator { client, item, request ->
             // Read at the first play: asking the player what it can do takes a moment.
             val profile = context.host.deviceProfile ?: return@addPlayDecorator request
-            session?.let { client.stopSession(it) }
-            session = null
+            stop(client)
             val decision = try {
                 client.playback(item.id, PlaybackRequest(profile, request.startMs, request.burnSubtitleIndex, request.convert))
             } catch (e: ApiException) {
@@ -30,13 +36,12 @@ class TranscodePlugin : ClientPlugin {
                 if (e.status == 404) return@addPlayDecorator request else throw e
             }
             if (decision.method == PlayMethod.DIRECT) return@addPlayDecorator request
-            session = decision.sessionId
+            session = decision.sessionId?.let { client to it }
             request.copy(url = client.url(decision.path), hls = true)
         }
         context.addPlaybackListener(object : PlaybackListener {
             override suspend fun stopped(client: StreamflixClient, item: Item, positionMs: Long, durationMs: Long) {
-                session?.let { client.stopSession(it) }
-                session = null
+                stop(client)
             }
         })
     }

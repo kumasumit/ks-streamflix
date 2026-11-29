@@ -3,6 +3,8 @@ package com.ks.streamflix.android
 import com.ks.streamflix.client.plugin.WatchNextPlugin
 import com.ks.streamflix.client.TvWatchNextRow
 import com.ks.streamflix.client.EXTRA_ITEM_ID
+import com.ks.streamflix.client.EXTRA_SERVER
+import com.ks.streamflix.client.EXTRA_SERVER_ITEM_ID
 import com.ks.streamflix.api.Trains
 import com.ks.streamflix.api.PairingLink
 import androidx.compose.runtime.LaunchedEffect
@@ -70,8 +72,10 @@ class MainActivity : ComponentActivity() {
 
     /** An entry of the TV's Watch Next row (phase 2, train A): it opens the item's page. */
     private fun openAskedItem(intent: Intent) {
-        val id = intent.getLongExtra(EXTRA_ITEM_ID, -1)
-        if (Trains.A && id >= 0) model?.openFromOutside(id)
+        // With several servers (train B) the entry also names its saved server.
+        val server = if (Trains.B) intent.getStringExtra(EXTRA_SERVER) else null
+        val id = intent.getLongExtra(if (server != null) EXTRA_SERVER_ITEM_ID else EXTRA_ITEM_ID, -1)
+        if (Trains.A && id >= 0) model?.openFromOutside(id, server)
     }
 
     override fun onDestroy() {

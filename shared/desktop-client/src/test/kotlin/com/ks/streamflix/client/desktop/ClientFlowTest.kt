@@ -51,7 +51,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /** Passes connections on to [target]; changing it puts another server at the same address. */
-private class Forwarder(@Volatile var target: Int) : AutoCloseable {
+internal class Forwarder(@Volatile var target: Int) : AutoCloseable {
     private val listener = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
     private val open = CopyOnWriteArrayList<Socket>()
     val base = "https://127.0.0.1:${listener.localPort}"

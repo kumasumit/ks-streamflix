@@ -48,6 +48,8 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    // A failure on a CI runner says what it waited for.
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
     // The playback test plays through the bundled libVLC of this computer's app, and is skipped
     // without it. -Pstreamflix.vlc=<folder> tests another copy (a packaged app's resources/vlc).
     val os = if (System.getProperty("os.name").startsWith("Windows")) "windows" else "mac"

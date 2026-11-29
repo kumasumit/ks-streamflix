@@ -163,5 +163,11 @@
   "client.qr.otherServer": "The server at that address isn’t the one in the code, so nothing was sent to it. Show a new code on the server computer.",
   "client.qr.unreachable": "The server in the code can’t be reached. Check that this device is on the same network.",
   "client.qr.failed": "Pairing failed. Show a new code on the server computer and try again.",
-  "client.qr.unsupported": "This server doesn’t pair by QR code. Use the PIN instead."
+  "client.qr.unsupported": "This server doesn’t pair by QR code. Use the PIN instead.",
+  "client.servers.heading": "Servers",
+  "client.servers.add": "Add a server",
+  "client.servers.inUse": "In use",
+  "client.servers.signedOut": "Pair again to use it",
+  "client.servers.removeQuestion": "Remove {name}?",
+  "client.servers.removeHelp": "This device forgets the server. To end its access there too, revoke it on the server computer."
 }

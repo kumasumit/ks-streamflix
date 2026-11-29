@@ -19,6 +19,12 @@ interface DevicePairing {
     /** Trusts the server whose key hashes to [serverId], for the app's requests and its player. */
     fun trust(serverId: String)
 
+    /** Trusts [serverId]'s key and no other server's; null trusts none (several servers, phase 2 train B). */
+    fun trustOnly(serverId: String?)
+
+    /** The app's requests to the server whose key hashes to [serverId], which reach no other (several servers). */
+    fun transport(serverId: String): HttpTransport
+
     /** The device's own name, suggested when pairing. */
     val deviceName: String
 

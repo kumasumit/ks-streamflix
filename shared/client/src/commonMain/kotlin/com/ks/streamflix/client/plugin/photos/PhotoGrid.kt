@@ -221,7 +221,7 @@ fun Thumbnail(vm: AppViewModel, itemId: Long?, widthPx: Int, title: String, modi
             val client = vm.client ?: return null
             if (itemId == null) return null
             return runCatching {
-                ImageCache.get("${client.server}|$itemId|poster|$widthPx") {
+                ImageCache.get("${client.cacheKey}|$itemId|poster|$widthPx") {
                     client.image(itemId, ImageKind.POSTER, widthPx)?.let { withContext(Dispatchers.Default) { runCatching { it.decodeToImageBitmap() }.getOrNull() } }
                 }
             }.getOrNull()

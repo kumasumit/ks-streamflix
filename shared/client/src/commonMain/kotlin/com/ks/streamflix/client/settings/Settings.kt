@@ -46,4 +46,12 @@ object SettingKeys {
     const val LANGUAGE = "language"
     const val AUTO_SKIP_INTRO = "skipIntroAutomatically"
     const val AUTO_PLAY_NEXT = "playNextAutomatically"
+
+    private const val CREDENTIAL = "$TOKEN."
+
+    /** The device credential of the saved server [server] ([SavedServers]); [TOKEN] holds the one in use. */
+    fun credential(server: String) = CREDENTIAL + server
+
+    /** Whether [key] holds a credential, which each platform keeps apart from the other settings. */
+    fun isCredential(key: String) = key == TOKEN || key.startsWith(CREDENTIAL)
 }

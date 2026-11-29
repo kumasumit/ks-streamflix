@@ -12,10 +12,18 @@ import android.media.tv.TvContract.WatchNextPrograms
 import android.net.Uri
 import com.ks.streamflix.client.plugin.WatchNextEntry
 import com.ks.streamflix.client.plugin.WatchNextRow
+import com.ks.streamflix.client.plugin.watchNextServerPrefix
 import java.util.concurrent.Executors
 
 /** The intent extra naming the item a Watch Next entry opens. */
 const val EXTRA_ITEM_ID = "com.ks.streamflix.ITEM_ID"
+
+/**
+ * With several servers (phase 2, train B): the saved server of the entry, and the item on it. Their
+ * own names, so a build without several servers does not open the item on whichever server it uses.
+ */
+const val EXTRA_SERVER = "com.ks.streamflix.SERVER"
+const val EXTRA_SERVER_ITEM_ID = "com.ks.streamflix.SERVER_ITEM_ID"
 
 /**
  * Google TV's Watch Next row through Android's TV provider (needs the TV app's
@@ -29,7 +37,7 @@ class TvWatchNextRow(context: Context) : WatchNextRow {
     // One thread: changes happen in the order asked, away from the screen's.
     private val worker = Executors.newSingleThreadExecutor()
 
-    private class Row(val id: Long, val key: String?, val browsable: Boolean)
+    private class Row(val id: Long, val key: String?, val browsable: Boolean, val intent: String?)
 
     override fun put(entry: WatchNextEntry) = later {
         val rows = rows().filter { it.key == entry.key }
@@ -44,6 +52,24 @@ class TvWatchNextRow(context: Context) : WatchNextRow {
 
     override fun clear() = later { rows().forEach { delete(it.id) } }
 
+    override fun clearServer(server: String) = later {
+        rows().filter { it.key?.startsWith(watchNextServerPrefix(server)) == true }.forEach { delete(it.id) }
+    }
+
+    override fun adopt(server: String) = later {
+        val activity = launcher() ?: return@later
+        rows().forEach { row ->
+            val key = row.key?.takeUnless { it.startsWith("server:") } ?: return@forEach
+            val item = row.intent?.let { Intent.parseUri(it, Intent.URI_INTENT_SCHEME).getLongExtra(EXTRA_ITEM_ID, -1) } ?: -1
+            // One that cannot be rewritten would open an item on whichever server is shown.
+            if (item < 0) return@forEach delete(row.id)
+            resolver.update(uri(row.id), ContentValues().apply {
+                put(WatchNextPrograms.COLUMN_INTERNAL_PROVIDER_ID, watchNextServerPrefix(server) + key)
+                put(WatchNextPrograms.COLUMN_INTENT_URI, open(activity, item, server))
+            }, null, null)
+        }
+    }
+
     private fun later(change: () -> Unit) {
         worker.execute { runCatching(change) }
     }
@@ -55,9 +81,12 @@ class TvWatchNextRow(context: Context) : WatchNextRow {
     }
 
     private fun rows(): List<Row> {
-        val columns = arrayOf(WatchNextPrograms._ID, WatchNextPrograms.COLUMN_INTERNAL_PROVIDER_ID, WatchNextPrograms.COLUMN_BROWSABLE)
+        val columns = arrayOf(
+            WatchNextPrograms._ID, WatchNextPrograms.COLUMN_INTERNAL_PROVIDER_ID, WatchNextPrograms.COLUMN_BROWSABLE,
+            WatchNextPrograms.COLUMN_INTENT_URI,
+        )
         return resolver.query(WatchNextPrograms.CONTENT_URI, columns, null, null, null)?.use { cursor ->
-            buildList { while (cursor.moveToNext()) add(Row(cursor.getLong(0), cursor.getString(1), cursor.getInt(2) == 1)) }
+            buildList { while (cursor.moveToNext()) add(Row(cursor.getLong(0), cursor.getString(1), cursor.getInt(2) == 1, cursor.getString(3))) }
         }.orEmpty()
     }
 
@@ -82,13 +111,19 @@ class TvWatchNextRow(context: Context) : WatchNextRow {
             put(WatchNextPrograms.COLUMN_POSTER_ART_URI, it.toString())
             put(WatchNextPrograms.COLUMN_POSTER_ART_ASPECT_RATIO, WatchNextPrograms.ASPECT_RATIO_16_9)
         }
-        context.packageManager.getLeanbackLaunchIntentForPackage(context.packageName)?.component?.let { activity ->
-            put(WatchNextPrograms.COLUMN_INTENT_URI, open(activity, entry.itemId))
+        launcher()?.let { activity ->
+            put(WatchNextPrograms.COLUMN_INTENT_URI, open(activity, entry.itemId, entry.server))
         }
     }
 
-    private fun open(activity: ComponentName, itemId: Long): String =
-        Intent(Intent.ACTION_VIEW).setComponent(activity).putExtra(EXTRA_ITEM_ID, itemId).toUri(Intent.URI_INTENT_SCHEME)
+    private fun launcher(): ComponentName? = context.packageManager.getLeanbackLaunchIntentForPackage(context.packageName)?.component
+
+    private fun open(activity: ComponentName, itemId: Long, server: String?): String {
+        val intent = Intent(Intent.ACTION_VIEW).setComponent(activity)
+        if (server == null) intent.putExtra(EXTRA_ITEM_ID, itemId)
+        else intent.putExtra(EXTRA_SERVER, server).putExtra(EXTRA_SERVER_ITEM_ID, itemId)
+        return intent.toUri(Intent.URI_INTENT_SCHEME)
+    }
 
     private fun banner(): Uri? {
         // The TV app names a bitmap of its banner: Google TV leaves a vector blank in this row.

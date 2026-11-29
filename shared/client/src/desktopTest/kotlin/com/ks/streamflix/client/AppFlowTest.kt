@@ -234,6 +234,8 @@ class AppFlowTest {
         val pairing = object : DevicePairing {
             override val deviceName = "Pixel 11"
             override fun trust(serverId: String) = Unit
+            override fun trustOnly(serverId: String?) = Unit
+            override fun transport(serverId: String): HttpTransport = UrlConnectionTransport()
             override suspend fun begin(server: String) = Unit
             override suspend fun pair(client: com.ks.streamflix.client.net.StreamflixClient, pin: String, name: String): PairedServer {
                 names += name

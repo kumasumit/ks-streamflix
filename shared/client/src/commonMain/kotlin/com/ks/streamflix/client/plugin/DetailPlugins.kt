@@ -64,7 +64,7 @@ class MetadataPlugin : ClientPlugin {
 
     override fun install(context: ClientPluginContext) {
         context.addCardImage { client, item, width ->
-            ImageCache.get("${client.server}|${item.id}|poster|$width") {
+            ImageCache.get("${client.cacheKey}|${item.id}|poster|$width") {
                 client.image(item.id, ImageKind.POSTER, width)?.let { runCatching { it.decodeToImageBitmap() }.getOrNull() }
             }
         }
@@ -129,14 +129,19 @@ class SubtitlesPlugin : ClientPlugin {
 
     override fun install(context: ClientPluginContext) {
         var forItem by mutableStateOf<Long?>(null)
+        // The saved server the tracks are from: two servers use the same item IDs.
+        var forServer: String? = null
         var tracks by mutableStateOf<List<SubtitleTrack>>(emptyList())
         var chosen by mutableStateOf<String?>(null)
 
         context.addDetailSection(object : DetailSection {
             override suspend fun load(client: StreamflixClient, item: Item) {
                 forItem = item.id
+                forServer = client.serverKey
                 tracks = emptyList()
-                tracks = runCatching { client.subtitles(item.id) }.getOrDefault(emptyList())
+                val found = runCatching { client.subtitles(item.id) }.getOrDefault(emptyList())
+                if (forServer != client.serverKey) return
+                tracks = found
                 chosen = (tracks.firstOrNull { it.default } ?: tracks.firstOrNull { it.forced })?.id
             }
 
@@ -154,7 +159,7 @@ class SubtitlesPlugin : ClientPlugin {
             }
         })
         context.addPlayDecorator { client, item, request ->
-            val available = tracks.takeIf { forItem == item.id }.orEmpty()
+            val available = tracks.takeIf { forItem == item.id && forServer == client.serverKey }.orEmpty()
             fun asPlay(track: SubtitleTrack) = PlaySubtitle(client.url(track.path), track.language, track.label)
             // The player can switch between the text tracks while watching.
             val all = request.copy(subtitles = available.filterNot { it.burnIn }.map(::asPlay))

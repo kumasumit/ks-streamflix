@@ -134,6 +134,13 @@ import com.ks.streamflix.client.resources.client_qr_paste_help
 import com.ks.streamflix.client.resources.client_qr_server_id
 import com.ks.streamflix.client.resources.client_qr_warning
 import com.ks.streamflix.client.resources.common_cancel
+import com.ks.streamflix.client.resources.common_remove
+import com.ks.streamflix.client.resources.client_servers_add
+import com.ks.streamflix.client.resources.client_servers_heading
+import com.ks.streamflix.client.resources.client_servers_in_use
+import com.ks.streamflix.client.resources.client_servers_remove_help
+import com.ks.streamflix.client.resources.client_servers_remove_question
+import com.ks.streamflix.client.resources.client_servers_signed_out
 import com.ks.streamflix.client.resources.client_sign_in_submit
 import com.ks.streamflix.client.resources.common_back
 import com.ks.streamflix.client.resources.common_language
@@ -200,6 +207,7 @@ fun StreamflixApp(vm: AppViewModel, header: @Composable () -> Unit = {}) {
                         is Screen.Series -> SeriesScreen(vm, state, screen)
                         is Screen.Detail -> DetailScreen(vm, state, screen.item)
                         Screen.Settings -> SettingsScreen(vm, state)
+                        Screen.Servers -> ServersScreen(vm, state)
                         is Screen.Page -> key(screen.page) { screen.page.Content(vm, state) }
                         is Screen.Playing, is Screen.Photo -> Unit
                     }
@@ -220,7 +228,7 @@ private fun ConnectScreen(vm: AppViewModel, state: UiState) {
     val first = remember { FocusRequester() }
     // With a field for a pairing link below, a low screen scrolls to reach it.
     val scroll = rememberScrollState()
-    val room = if (vm.pairsByLink) Modifier.verticalScroll(scroll) else Modifier
+    val room = if (vm.pairsByLink || vm.keepsSeveralServers) Modifier.verticalScroll(scroll) else Modifier
     Column(Modifier.widthIn(max = 520.dp).then(room), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Heading(stringResource(Res.string.client_connect_heading))
         Muted(stringResource(Res.string.client_connect_found))
@@ -247,6 +255,10 @@ private fun ConnectScreen(vm: AppViewModel, state: UiState) {
         ErrorText(state.error)
         PrimaryButton(stringResource(Res.string.client_connect_submit), busy = state.busy) { vm.connect(address) }
         if (vm.pairsByLink) PasteLink(vm)
+        // A window has no Back key: from the saved servers, a way back to them.
+        if (vm.keepsSeveralServers && !vm.host.isTv && vm.client != null) {
+            TextButton(onClick = { vm.back() }, modifier = Modifier.focusRing(PillShape)) { Text(stringResource(Res.string.common_back)) }
+        }
     }
     LaunchedEffect(state.found.isEmpty()) { if (vm.host.isTv) runCatching { first.requestFocus() } }
 }
@@ -641,7 +653,9 @@ private fun SettingsScreen(vm: AppViewModel, state: UiState) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = vm::signOut, modifier = Modifier.focusRing(PillShape)) { Text(stringResource(Res.string.client_settings_sign_out)) }
-            OutlinedButton(onClick = vm::changeServer, modifier = Modifier.focusRing(PillShape)) { Text(stringResource(Res.string.client_settings_change_server)) }
+            OutlinedButton(onClick = vm::changeServer, modifier = Modifier.focusRing(PillShape)) {
+                Text(stringResource(if (vm.keepsSeveralServers) Res.string.client_servers_heading else Res.string.client_settings_change_server))
+            }
         }
         Muted(stringResource(Res.string.client_settings_version, vm.host.appVersion))
         vm.plugins.settingsSections.forEach { it() }
@@ -650,6 +664,65 @@ private fun SettingsScreen(vm: AppViewModel, state: UiState) {
         vm.refreshDeviceName()
         if (vm.host.isTv) runCatching { chosen.requestFocus() }
     }
+}
+
+// ---- Several servers (phase 2, train B) ----------------------------------------------------------
+
+/** The saved servers: choose one to switch to it, remove one, or add another. */
+@Composable
+private fun ServersScreen(vm: AppViewModel, state: UiState) {
+    val removing = state.removing
+    if (removing != null) return RemoveServer(vm, removing)
+    // The focus returns to where it was, else starts on the server in use.
+    val focused = state.serverFocus?.takeIf { key -> key == ADD_SERVER || state.servers.any { it.key == key } }
+        ?: (state.servers.firstOrNull { it.current } ?: state.servers.firstOrNull())?.key ?: ADD_SERVER
+    Column(Modifier.widthIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        BackRow(vm, stringResource(Res.string.client_servers_heading))
+        state.servers.forEach { server ->
+            key(server.key) {
+                val row = remember { FocusRequester() }
+                val remove = remember { FocusRequester() }
+                val status = when {
+                    !server.signedIn -> stringResource(Res.string.client_servers_signed_out)
+                    server.current -> stringResource(Res.string.client_servers_in_use)
+                    else -> null
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ListRow(server.name, listOfNotNull(server.address, status).joinToString(" · "), Modifier.weight(1f).focusRequester(row)) {
+                        vm.switchServer(server.key)
+                    }
+                    OutlinedButton(onClick = { vm.askRemoveServer(server.key) }, modifier = Modifier.focusRequester(remove).focusRing(PillShape)) {
+                        Text(stringResource(Res.string.common_remove))
+                    }
+                }
+                if (vm.host.isTv && server.key == focused) {
+                    LaunchedEffect(Unit) { runCatching { (if (state.focusRemove) remove else row).requestFocus() } }
+                }
+            }
+        }
+        val add = remember { FocusRequester() }
+        OutlinedButton(onClick = vm::addServer, modifier = Modifier.focusRequester(add).focusRing(PillShape)) {
+            Text(stringResource(Res.string.client_servers_add))
+        }
+        if (vm.host.isTv && focused == ADD_SERVER) LaunchedEffect(Unit) { runCatching { add.requestFocus() } }
+        ErrorText(state.error)
+    }
+}
+
+@Composable
+private fun RemoveServer(vm: AppViewModel, server: ServerRow) {
+    val cancel = remember { FocusRequester() }
+    Column(Modifier.widthIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Heading(stringResource(Res.string.client_servers_remove_question, server.name))
+        Muted(server.address)
+        Text(stringResource(Res.string.client_servers_remove_help))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // The focus starts on the harmless one.
+            OutlinedButton(onClick = vm::keepServer, modifier = Modifier.focusRequester(cancel).focusRing(PillShape)) { Text(stringResource(Res.string.common_cancel)) }
+            OutlinedButton(onClick = vm::removeServer, modifier = Modifier.focusRing(PillShape)) { Text(stringResource(Res.string.common_remove)) }
+        }
+    }
+    LaunchedEffect(server.key) { if (vm.host.isTv) runCatching { cancel.requestFocus() } }
 }
 
 // ---- Parts --------------------------------------------------------------------------------------

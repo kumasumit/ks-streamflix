@@ -57,7 +57,7 @@ class PhotoList(
             } catch (e: ApiException) {
                 if (!refused(e)) {
                     error = e.code
-                    vm.pageFailed(e)
+                    vm.pageFailed(e, client)
                 }
             }
         }.also { job = it }

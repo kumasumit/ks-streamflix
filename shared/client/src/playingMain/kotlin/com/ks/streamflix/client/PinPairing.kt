@@ -27,6 +27,9 @@ interface PairingKeys {
     /** Trusts the server whose key hashes to [serverId] from now on. */
     fun pin(serverId: String)
 
+    /** Trusts the server whose key hashes to [serverId] and forgets every other one; null forgets all. */
+    fun trustOnly(serverId: String?)
+
     /** Reads the key [host]:[port] shows and accepts exactly that key, from that address, until [endPairing]. Blocking. */
     fun beginPairing(host: String, port: Int)
 
@@ -68,6 +71,8 @@ fun readServerKey(host: String, port: Int): String? = runCatching {
  */
 class PinPairing(override val deviceName: String, private val keys: PairingKeys) : DevicePairing {
     override fun trust(serverId: String) = keys.pin(serverId)
+    override fun trustOnly(serverId: String?) = keys.trustOnly(serverId)
+    override fun transport(serverId: String) = pinnedTransport(serverId)
 
     // By QR code or link: its own connection, which accepts only the key the link names (shared/pairing).
     override suspend fun pairLink(link: PairingLink, name: String, accept: (QrChallenge) -> Unit): LinkedServer = try {

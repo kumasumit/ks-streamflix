@@ -49,6 +49,13 @@ object PinnedTls : PairingKeys {
         install()
     }
 
+    @Synchronized
+    override fun trustOnly(serverId: String?) {
+        pairing = null
+        pins.retainAll(setOfNotNull(serverId))
+        if (serverId != null) pin(serverId) else install()
+    }
+
     /**
      * Reads the key [host]:[port] shows, with a handshake of its own (a reused connection would show
      * none), and accepts exactly that key until [endPairing]. The key is not trusted yet: pairing

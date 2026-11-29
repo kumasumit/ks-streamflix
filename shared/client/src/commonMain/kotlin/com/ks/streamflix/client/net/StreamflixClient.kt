@@ -85,7 +85,16 @@ internal fun percentEncode(text: String): String = buildString {
 }
 
 /** The StreamFlix API, for the apps. */
-class StreamflixClient(private val transport: HttpTransport, val server: String, var token: String? = null) {
+class StreamflixClient(
+    val transport: HttpTransport,
+    val server: String,
+    var token: String? = null,
+    /** The saved server this speaks to, with several servers (phase 2, train B); else null. */
+    val serverKey: String? = null,
+) {
+    /** What tells this server's pictures from another's in a cache. */
+    val cacheKey: String get() = serverKey?.let { "$it|$server" } ?: server
+
 
     /** The chosen viewing profile's session on [server] (phase 2, train B), sent with every request. */
     var profileSession: String? = null
@@ -107,6 +116,13 @@ class StreamflixClient(private val transport: HttpTransport, val server: String,
     /** Watches as profile [id] from now on. */
     suspend fun selectProfile(id: Long, pin: String?): Profile =
         send<ProfileSession>("POST", ProfilesApi.session(id), ApiV1.json.encodeToString(ProfileSelect(pin))).also { profileSession = it.token }.profile
+
+    /** Leaves the profile on the server, ending its streams there; the device stays paired. */
+    suspend fun endProfileSession() {
+        if (profileSession == null) return
+        runCatching { raw("DELETE", ProfilesApi.SESSION, null) }
+        profileSession = null
+    }
 
     suspend fun info(): ServerInfo = get(ApiV1.INFO)
     suspend fun signIn(name: String, password: String): Session =

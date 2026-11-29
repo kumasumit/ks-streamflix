@@ -141,7 +141,7 @@ class PhotoLibraryPage(val library: Library, private val pageSize: Int) : Plugin
                 error = null
             } catch (e: ApiException) {
                 // A missing API is handled by the timeline.
-                if (e.status != 404) { error = e.code; vm.pageFailed(e) }
+                if (e.status != 404) { error = e.code; vm.pageFailed(e, client) }
             }
         }
     }

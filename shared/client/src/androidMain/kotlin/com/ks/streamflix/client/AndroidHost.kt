@@ -43,10 +43,10 @@ class AndroidSettings(context: Context) : SettingsStore {
     private val prefs = context.getSharedPreferences("streamflix", Context.MODE_PRIVATE)
     override fun getString(key: String): String? {
         val stored = prefs.getString(key, null) ?: return null
-        return if (key == SettingKeys.TOKEN) CredentialBox.open(stored) else stored
+        return if (SettingKeys.isCredential(key)) CredentialBox.open(stored) else stored
     }
     override fun putString(key: String, value: String?) {
-        val stored = if (key == SettingKeys.TOKEN && value != null) CredentialBox.seal(value) else value
+        val stored = if (SettingKeys.isCredential(key) && value != null) CredentialBox.seal(value) else value
         prefs.edit().apply { if (stored == null) remove(key) else putString(key, stored) }.apply()
     }
 }

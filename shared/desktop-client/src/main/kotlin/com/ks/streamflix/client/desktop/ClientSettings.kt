@@ -13,19 +13,28 @@ import java.nio.file.attribute.AclFileAttributeView
 import java.nio.file.attribute.PosixFilePermissions
 
 /**
- * The client's settings: [plain] for everything but the device credential, which goes into a file
- * only this user can read ([credential]). Keychain and DPAPI are phase 2's train B.
+ * The client's settings: [plain] for everything but the device credentials, which go into files
+ * only this user can read: [credential] for the server in use, and one beside it for each saved
+ * server. Keychain and DPAPI are phase 2's train B.
  */
 class ClientSettings(private val plain: SettingsStore, private val credential: PrivateFile) : SettingsStore {
-    override fun getString(key: String): String? = if (key == SettingKeys.TOKEN) credential.read() else plain.getString(key)
+    override fun getString(key: String): String? = if (SettingKeys.isCredential(key)) file(key).read() else plain.getString(key)
 
     override fun putString(key: String, value: String?) {
-        if (key == SettingKeys.TOKEN) credential.write(value) else plain.putString(key, value)
+        if (SettingKeys.isCredential(key)) file(key).write(value) else plain.putString(key, value)
     }
+
+    private fun file(key: String) = if (key == SettingKeys.TOKEN) credential else credential.beside(key.substringAfter('.'))
 }
 
 /** A small file only its owner can read: mode 0600 in a 0700 folder, on Windows an owner-only access list. */
 class PrivateFile(private val file: Path) {
+    /** The file of the same kind for [suffix], a number, in the same folder. */
+    fun beside(suffix: String): PrivateFile {
+        require(suffix.isNotEmpty() && suffix.all { it in '0'..'9' }) { "Not a server's number: $suffix" }
+        return PrivateFile(file.resolveSibling("${file.fileName}-$suffix"))
+    }
+
     fun read(): String? = runCatching { Files.readString(file).ifEmpty { null } }.getOrNull()
 
     /** Replaces the content at once ([value] null: removes the file). */

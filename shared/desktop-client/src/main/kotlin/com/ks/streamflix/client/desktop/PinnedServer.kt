@@ -38,6 +38,13 @@ class PinnedServer : PairingKeys {
         if (serverId.matches(Regex("[0-9a-f]{64}"))) paired = paired + serverId
     }
 
+    @Synchronized
+    override fun trustOnly(serverId: String?) {
+        pairing = null
+        paired = emptySet()
+        serverId?.let(::pin)
+    }
+
     override fun beginPairing(host: String, port: Int) {
         val bare = host.removePrefix("[").removeSuffix("]")
         pairing = readServerKey(bare, port)?.let { Target(bare, port, it) }

@@ -12,6 +12,7 @@ import com.ks.streamflix.api.Library
 import com.ks.streamflix.api.Profile
 import com.ks.streamflix.api.ProfilesApi
 import com.ks.streamflix.client.FoundServer
+import com.ks.streamflix.client.PairedServer
 import com.ks.streamflix.client.PlatformHost
 import com.ks.streamflix.client.PlayRequest
 import com.ks.streamflix.client.PlaybackProblem
@@ -24,6 +25,7 @@ import com.ks.streamflix.client.plugin.ClientPlugin
 import com.ks.streamflix.client.plugin.InstalledPlugins
 import com.ks.streamflix.client.plugin.PluginPage
 import com.ks.streamflix.client.settings.LanguageChoice
+import com.ks.streamflix.client.settings.SavedServers
 import com.ks.streamflix.client.settings.SettingKeys
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,7 +59,15 @@ sealed interface Screen {
     data class Page(val page: PluginPage) : Screen
     data class Playing(val item: Item, val request: PlayRequest) : Screen
     data object Settings : Screen
+    /** The saved servers: switch, add or remove (phase 2, train B). */
+    data object Servers : Screen
 }
+
+/** A saved server as the list shows it. */
+data class ServerRow(val key: String, val name: String, val address: String, val signedIn: Boolean, val current: Boolean)
+
+/** In place of a server's key: "Add a server" had the focus. */
+const val ADD_SERVER = ""
 
 /** A library on the home screen: what can be played now, and how many more are not available now. */
 data class LibraryRow(val library: Library, val items: List<Item>, val unavailable: Int = 0)
@@ -97,6 +107,13 @@ data class UiState(
     val profile: String? = null,
     /** This device's name on a server with profiles, where the administrator may change it. */
     val device: String? = null,
+    /** The saved servers, on [Screen.Servers]. */
+    val servers: List<ServerRow> = emptyList(),
+    /** The server whose removal is being confirmed there. */
+    val removing: ServerRow? = null,
+    /** Where the focus is on [Screen.Servers]: a server's key or [ADD_SERVER]; and whether on its Remove button. */
+    val serverFocus: String? = null,
+    val focusRemove: Boolean = false,
 )
 
 /** The apps' state and navigation: one-way data flow, the screens only read [state] and call these functions. */
@@ -127,7 +144,22 @@ class AppViewModel(
     /** The position and length last heard from the player. */
     private var heard = 0L to 0L
 
+    /** The saved servers (phase 2, train B, in the apps that pair); null: one server, as before. */
+    private val servers: SavedServers? = if (trainB && host.pairing != null) SavedServers(settings) else null
+    /** True when the app keeps several paired servers. */
+    val keepsSeveralServers: Boolean get() = servers != null
+    /** What had the focus on each saved server's screens, while another one is shown. */
+    private val focusOn = mutableMapOf<String, Map<String, Long>>()
+    /** Where playback just stopped, being saved. */
+    private var saving: Job? = null
+    /** The sections of an item's page still loading. */
+    private val sectionJobs = mutableListOf<Job>()
+
     init {
+        servers?.let { list ->
+            list.sync()
+            list.current?.let { key -> this.plugins.serverListeners.forEach { runCatching { it.adopted(key) } } }
+        }
         var server = settings.getString(SettingKeys.SERVER)
         val token = settings.getString(SettingKeys.TOKEN)
         val pairing = host.pairing
@@ -137,38 +169,76 @@ class AppViewModel(
             settings.putString(SettingKeys.TOKEN, null)
             server = null
         }
-        settings.getString(SettingKeys.SERVER_ID)?.let { pairing?.trust(it) }
-        if (server == null) {
+        val saved = servers?.let { list -> settings.getString(SettingKeys.SERVER_ID)?.let(list::byServerId) }
+        if (servers != null) pairing?.trustOnly(settings.getString(SettingKeys.SERVER_ID))
+        else settings.getString(SettingKeys.SERVER_ID)?.let { pairing?.trust(it) }
+        if (saved != null) {
+            enter(saved.key)?.let(::start)
+        } else if (server == null && !servers?.all().isNullOrEmpty()) {
+            showServers(root = true)
+        } else if (server == null) {
             show(Screen.Connect, root = true)
             discover()
         } else {
             val c = StreamflixClient(host.transport, server, token)
             client = c
             _state.update { it.copy(server = server, user = settings.getString(SettingKeys.USER)) }
-            val serverId = settings.getString(SettingKeys.SERVER_ID)
-            work {
-                requireLocalNetwork()
-                // Chosen but not paired yet: accept its key for the PIN step (pairing checks it).
-                if (pairing != null && serverId == null) pairing.begin(server)
+            start(c)
+        }
+    }
+
+    /** Opens the server [first] speaks to; where it cannot be, goes on from the screen that fits. */
+    private fun start(first: StreamflixClient) {
+        val started = work { open(first) }
+        // With several servers, a later switch cancels this one and decides the screen itself.
+        started.invokeOnCompletion { if (servers == null || job === started) leaveLoading() }
+    }
+
+    private suspend fun open(first: StreamflixClient) {
+        val pairing = host.pairing
+        val serverId = settings.getString(SettingKeys.SERVER_ID)
+        requireLocalNetwork()
+        // Chosen but not paired yet: accept its key for the PIN step (pairing checks it).
+        if (pairing != null && serverId == null) pairing.begin(first.server)
+        val (c, info) = reach(first)
+        _state.update { it.copy(serverName = info.name) }
+        c.serverKey?.let { servers?.rename(it, info.name) }
+        // The server may have been updated since this device paired with it.
+        if (trainA) requireSameApi(info.apiVersion)
+        // A failure is shown on the pairing screen; a refused token says this device was revoked.
+        if (c.token == null) show(signInScreen(), root = true)
+        else if (!askWho(c)) { c.libraries(); openHome() }
+    }
+
+    /** The server's answer to [first], or from another address kept for it (under the same pinned key). */
+    private suspend fun reach(first: StreamflixClient): Pair<StreamflixClient, ServerInfo> {
+        val key = first.serverKey
+        val others = key?.let { servers?.get(it) }?.addresses.orEmpty().filter { it != first.server }
+        var c = first
+        var next = 0
+        while (true) {
+            try {
                 val info = c.info()
-                _state.update { it.copy(serverName = info.name) }
-                // The server may have been updated since this device paired with it.
-                if (trainA) requireSameApi(info.apiVersion)
-                // A failure is shown on the pairing screen; a refused token says this device was revoked.
-                if (token == null) show(signInScreen(), root = true)
-                else if (!askWho(c)) { c.libraries(); openHome() }
-            }.also { j ->
-                j.invokeOnCompletion {
-                    if (_state.value.screen == Screen.Loading) {
-                        val error = _state.value.error
-                        // Still paired (a refused token is removed above): a server that cannot be
-                        // reached now is no reason to pair again, so the home screen offers another try.
-                        show(if (settings.getString(SettingKeys.TOKEN) != null) Screen.Home else signInScreen(), root = true)
-                        _state.update { it.copy(error = error) }
-                    }
+                if (c !== first && key != null) {
+                    client = c
+                    servers?.reached(key, c.server)
+                    _state.update { it.copy(server = c.server) }
                 }
+                return c to info
+            } catch (e: ApiException) {
+                if (e.status != 0 || next == others.size) throw e
+                c = StreamflixClient(first.transport, others[next++], first.token, key)
             }
         }
+    }
+
+    private fun leaveLoading() {
+        if (_state.value.screen != Screen.Loading) return
+        val error = _state.value.error
+        // Still paired (a refused token is removed above): a server that cannot be
+        // reached now is no reason to pair again, so the home screen offers another try.
+        show(if (settings.getString(SettingKeys.TOKEN) != null) Screen.Home else signInScreen(), root = true)
+        _state.update { it.copy(error = error) }
     }
 
     // ---- Navigation -------------------------------------------------------------------------------
@@ -186,6 +256,11 @@ class AppViewModel(
     /** Goes back one screen; false at the first screen (the app then closes or does nothing). */
     fun back(): Boolean {
         if ((_state.value.screen as? Screen.Page)?.page?.onBack() == true) return true
+        // Back from a removal's question returns to the servers.
+        if (_state.value.screen == Screen.Servers && _state.value.removing != null) {
+            keepServer()
+            return true
+        }
         // Back from a profile's PIN returns to the profiles.
         if (_state.value.screen == Screen.Profiles && _state.value.pinFor != null) {
             _state.update { it.copy(pinFor = null, error = null) }
@@ -193,11 +268,14 @@ class AppViewModel(
         }
         val previous = backStack.removeLastOrNull() ?: return false
         _state.update { it.copy(screen = previous, error = null) }
+        if (previous == Screen.Servers) _state.update { it.copy(servers = serverRows(), removing = null) }
         // Back out of choosing another server: the one in use is as it was.
         kept?.takeIf { backStack.size <= it.depth }?.let { old ->
             job?.cancel()
             client = old.client
             kept = null
+            // The server tried meanwhile is not trusted any more.
+            old.client.serverKey?.let { key -> servers?.get(key) }?.let { host.pairing?.trustOnly(it.serverId) }
             _state.update { it.copy(server = old.client.server, serverName = old.serverName, busy = false) }
         }
         if (previous == Screen.Home) refreshHome()
@@ -220,8 +298,10 @@ class AppViewModel(
         work { _state.update { it.copy(libraryItems = c.items(library.id)) } }
     }
 
-    /** A page's request was refused: a revoked device goes back to pairing, as everywhere else. */
-    fun pageFailed(failure: ApiException) {
+    /** A page's request through [from] was refused: a revoked device goes back to pairing, as everywhere else. */
+    fun pageFailed(failure: ApiException, from: StreamflixClient? = null) {
+        // An answer from a server no longer shown says nothing about the one that is.
+        if (from?.serverKey != null && from !== client) return
         if (failure.status == 401) unpaired()
         if (failure.code == ProfilesApi.SELECT_ERROR) client?.let(::profileEnded)
     }
@@ -250,6 +330,24 @@ class AppViewModel(
     /** Where to sign in: the PIN (paired devices) or the name and password (the desktop window). */
     private fun signInScreen(): Screen = if (host.pairing != null) Screen.Pair else Screen.SignIn
 
+    /**
+     * The server found at [address] is one already paired (it proves its pinned key there): it is
+     * opened without pairing again, and remembered at that address.
+     */
+    private suspend fun openSaved(serverId: String, address: String): Boolean {
+        val list = servers ?: return false
+        val pairing = host.pairing ?: return false
+        val saved = list.byServerId(serverId)?.takeIf { list.credential(it.key) != null } ?: return false
+        try {
+            StreamflixClient(pairing.transport(saved.serverId), address).info()
+        } catch (_: ApiException) {
+            return false
+        }
+        list.reached(saved.key, address)
+        open(opening(saved.key) ?: return false)
+        return true
+    }
+
     fun connect(address: String) {
         val port = if (host.isDev) com.ks.streamflix.api.DiscoveryApi.DEV_PORT else com.ks.streamflix.api.DiscoveryApi.PORT
         val pairing = host.pairing
@@ -265,9 +363,11 @@ class AppViewModel(
             // A DEV app never reads or changes a production server's data (specs/dev-variant.md).
             if (host.isDev && !info.dev) throw ApiException(0, "client.error.devOnly")
             if (info.setupNeeded) throw ApiException(0, "client.error.setupNeeded")
+            if (openSaved(info.serverId, server)) return@work
             client = c
             // While another server is in use, nothing is forgotten until this one is paired or signed in.
-            if (kept == null) {
+            // With several servers the saved settings stay with the one in use until another is paired.
+            if (kept == null && servers?.all().isNullOrEmpty()) {
                 settings.putString(SettingKeys.SERVER, server)
                 settings.putString(SettingKeys.SERVER_ID, null)
                 settings.putString(SettingKeys.TOKEN, null)
@@ -304,15 +404,21 @@ class AppViewModel(
             requireLocalNetwork()
             pairing.begin(c.server)
             val chosen = name.trim().take(64).ifEmpty { pairing.deviceName }
-            val paired = pairing.pair(c, pin, chosen)
-            c.token = paired.credential
+            // With several servers the exchange carries no earlier credential, and is not tied to an earlier key.
+            val paired = pairing.pair(if (servers != null) StreamflixClient(host.transport, c.server) else c, pin, chosen)
             settings.putString(SettingKeys.DEVICE_NAME, chosen.takeIf { it != pairing.deviceName })
-            leaveKept(c)
-            settings.putString(SettingKeys.SERVER, c.server)
-            settings.putString(SettingKeys.SERVER_ID, paired.serverId)
-            settings.putString(SettingKeys.TOKEN, paired.credential)
-            _state.update { it.copy(serverName = paired.serverName) }
-            if (!askWho(c)) openHome()
+            val now = if (servers != null) {
+                keep(paired, c.server) ?: return@work
+            } else {
+                c.token = paired.credential
+                leaveKept(c)
+                settings.putString(SettingKeys.SERVER, c.server)
+                settings.putString(SettingKeys.SERVER_ID, paired.serverId)
+                settings.putString(SettingKeys.TOKEN, paired.credential)
+                _state.update { it.copy(serverName = paired.serverName) }
+                c
+            }
+            if (!askWho(now)) openHome()
         }
     }
 
@@ -355,6 +461,12 @@ class AppViewModel(
                 requireSameApi(server.apiVersion)
                 // A DEV app never reads or changes a production server's data (specs/dev-variant.md).
                 if (host.isDev && !server.dev) throw ApiException(0, "client.error.devOnly")
+            }
+            if (servers != null) {
+                settings.putString(SettingKeys.DEVICE_NAME, chosen.takeIf { it != pairing.deviceName })
+                val now = keep(linked.paired, linked.address, link.addresses.map { "https://$it" }) ?: return@work
+                if (!askWho(now)) openHome()
+                return@work
             }
             val c = StreamflixClient(host.transport, linked.address, linked.paired.credential)
             // The server in use, if any, is left only now that the new one is paired.
@@ -401,8 +513,9 @@ class AppViewModel(
         kept = null
         forgetOutside()
         val c = client
+        // The request is made with the credential the client still holds.
         viewModelScope.launch { c?.signOut() }
-        settings.putString(SettingKeys.TOKEN, null)
+        dropCredential()
         forgetProfile()
         _state.update { it.copy(user = null, rows = emptyList()) }
         show(signInScreen(), root = true)
@@ -463,7 +576,8 @@ class AppViewModel(
                 forgetOutside()
                 _state.update { it.copy(lastFocused = it.lastFocused.filterKeys { key -> key == PROFILES_FOCUS }) }
             }
-            settings.putString(SettingKeys.PROFILE, chosen.id.toString())
+            if (servers == null) settings.putString(SettingKeys.PROFILE, chosen.id.toString())
+            else c.serverKey?.let { servers.chooseProfile(it, chosen.id) }
             _state.update { it.copy(profile = chosen.name, pinFor = null, rows = emptyList()) }
             openHome()
         }
@@ -503,17 +617,158 @@ class AppViewModel(
     }
 
     private fun forgetProfile() {
-        settings.putString(SettingKeys.PROFILE, null)
+        if (servers == null) settings.putString(SettingKeys.PROFILE, null)
+        else client?.serverKey?.let { servers.chooseProfile(it, null) }
         client?.profileSession = null
         _state.update { it.copy(profile = null, profiles = emptyList(), pinFor = null, device = null) }
     }
 
-    /** Chooses another server. The one in use stays until the other is paired or signed in; Back returns to it. */
+    /** Chooses another server: among the saved ones when there are any (several servers), else a new one. */
     fun changeServer() {
+        if (!servers?.all().isNullOrEmpty()) showServers() else addServer()
+    }
+
+    /** Finds or types a new server. The one in use stays until the other is paired or signed in; Back returns to it. */
+    fun addServer() {
+        if (_state.value.screen == Screen.Servers) _state.update { it.copy(serverFocus = ADD_SERVER, focusRemove = false) }
         val current = client
         if (current != null && kept == null) kept = Kept(current, _state.value.serverName, backStack.size)
         show(Screen.Connect)
         discover()
+    }
+
+    // ---- Several servers (phase 2, train B) ---------------------------------------------------------
+
+    private fun serverRows(): List<ServerRow> = servers?.let { list ->
+        list.all().map { ServerRow(it.key, it.name ?: it.address, it.address, list.credential(it.key) != null, it.key == list.current) }
+    }.orEmpty()
+
+    private fun showServers(root: Boolean = false) {
+        val focus = client?.serverKey ?: servers?.current
+        _state.update { it.copy(servers = serverRows(), removing = null, serverFocus = focus, focusRemove = false) }
+        if (_state.value.screen != Screen.Servers) show(Screen.Servers, root)
+    }
+
+    /**
+     * Makes the saved server [key] the one in use: a client pinned to its key alone, with its own
+     * credential, profile and remembered focus. Nothing of the server before comes along.
+     */
+    private fun enter(key: String): StreamflixClient? {
+        val list = servers ?: return null
+        val pairing = host.pairing ?: return null
+        val server = list.get(key) ?: return null
+        val old = kept?.client ?: client
+        val moving = old?.serverKey != key
+        if (moving) {
+            old?.serverKey?.let { focusOn[it] = _state.value.lastFocused }
+            // Its streams end there, once the place reached is saved; the pairing stays.
+            val last = saving
+            if (old?.profileSession != null) viewModelScope.launch { last?.join(); old.endProfileSession() }
+            leaveShown()
+        }
+        kept = null
+        asked = null
+        list.use(key)
+        pairing.trustOnly(server.serverId)
+        val c = StreamflixClient(pairing.transport(server.serverId), server.address, list.credential(key), key)
+        client = c
+        _state.update {
+            it.copy(
+                server = server.address, serverName = server.name, user = server.user, rows = emptyList(), libraryItems = emptyList(),
+                resumeMs = null, profile = null, profiles = emptyList(), pinFor = null, device = null, removing = null,
+                lastFocused = if (moving) focusOn[key].orEmpty() else it.lastFocused,
+            )
+        }
+        return c
+    }
+
+    /** Stops what was still loading for the server shown, and lets the plugins forget it. */
+    private fun leaveShown() {
+        sectionJobs.forEach { it.cancel() }
+        sectionJobs.clear()
+        plugins.serverListeners.forEach { runCatching { it.switched() } }
+    }
+
+    /** Keeps the server just paired with, at [address], and opens it: the others stay as they are. */
+    private fun keep(paired: PairedServer, address: String, others: List<String> = emptyList()): StreamflixClient? {
+        val list = servers ?: return null
+        // Paired again: what was handed outside for the earlier pairing goes.
+        list.byServerId(paired.serverId)?.let { forgetOutside(it.key) }
+        return opening(list.save(paired.serverId, address, paired.serverName, paired.credential, others).key)
+    }
+
+    /** [enter] from within the running job, which goes on to open the server. */
+    private fun opening(key: String): StreamflixClient? {
+        val next = enter(key) ?: return null
+        show(Screen.Loading, root = true)
+        val here = job
+        here?.invokeOnCompletion { if (job === here) leaveLoading() }
+        return next
+    }
+
+    /** Shows the saved server [key], with no pairing unless it was signed out or revoked there; then [item], if any. */
+    fun switchServer(key: String, item: Long? = null) {
+        val c = client
+        if (c?.serverKey == key && kept == null && c.token != null && _state.value.rows.isNotEmpty()) {
+            show(Screen.Home, root = true)
+            asked = item
+            work { loadRows(); _state.update { it.copy(homeVersion = it.homeVersion + 1) }; asked?.let { openFromOutside(it) } }
+            return
+        }
+        val next = enter(key) ?: return
+        asked = item
+        show(Screen.Loading, root = true)
+        start(next)
+    }
+
+    /** Asks before the saved server [key] is removed. */
+    fun askRemoveServer(key: String) {
+        val row = serverRows().firstOrNull { it.key == key } ?: return
+        _state.update { it.copy(removing = row, serverFocus = key, focusRemove = true) }
+    }
+
+    fun keepServer() = _state.update { it.copy(removing = null) }
+
+    /** Forgets the server in question, its credential and what it showed; no other server is touched. */
+    fun removeServer() {
+        val list = servers ?: return
+        val pairing = host.pairing ?: return
+        val row = _state.value.removing ?: return
+        val server = list.get(row.key) ?: return keepServer()
+        val inUse = row.key == (kept?.client ?: client)?.serverKey || row.key == list.current
+        // Signed out there where it can be reached, over its own pinned connection only.
+        list.credential(server.key)?.let { credential ->
+            val there = StreamflixClient(pairing.transport(server.serverId), server.address, credential, server.key)
+            there.profileSession = client?.takeIf { it.serverKey == server.key }?.profileSession
+            viewModelScope.launch { there.signOut() }
+        }
+        forgetOutside(server.key)
+        focusOn.remove(server.key)
+        val at = _state.value.servers.indexOfFirst { it.key == server.key }
+        if (inUse) {
+            job?.cancel()
+            leaveShown()
+            client = null
+            kept = null
+            asked = null
+        }
+        list.remove(server.key)
+        val left = serverRows()
+        if (inUse) {
+            pairing.trustOnly(null)
+            _state.update {
+                it.copy(
+                    server = null, serverName = null, user = null, rows = emptyList(), libraryItems = emptyList(), lastFocused = emptyMap(),
+                    profile = null, profiles = emptyList(), pinFor = null, device = null, busy = false,
+                )
+            }
+        }
+        val next = left.getOrNull(at.coerceIn(0, maxOf(0, left.lastIndex)))?.key
+        _state.update { it.copy(servers = left, removing = null, serverFocus = next, focusRemove = false) }
+        if (left.isEmpty()) {
+            show(Screen.Connect, root = true)
+            discover()
+        } else if (inUse) show(Screen.Servers, root = true)
     }
 
     fun chooseLanguage(choice: LanguageChoice) {
@@ -529,14 +784,21 @@ class AppViewModel(
         loadRows()
         show(Screen.Home, root = true)
         _state.update { it.copy(homeVersion = it.homeVersion + 1) }
-        asked?.let(::openFromOutside)
+        asked?.let { openFromOutside(it) }
     }
 
     /**
      * Opens the page of the item with [itemId], asked for from outside the app (the TV's Watch Next
      * row): at once on a screen of a signed-in app, else when the home screen is there.
      */
-    fun openFromOutside(itemId: Long) {
+    fun openFromOutside(itemId: Long, server: String? = null) {
+        // An entry of another saved server: that one first, if it can still be used.
+        if (servers != null && server != null && server != client?.serverKey) {
+            if (servers.get(server) == null || servers.credential(server) == null) return
+            (_state.value.screen as? Screen.Playing)?.let { playbackStopped(it.item, heard.first, heard.second) }
+            switchServer(server, itemId)
+            return
+        }
         val c = client
         val screen = _state.value.screen
         if (c?.token == null || screen == Screen.Loading || screen == Screen.Connect || screen == Screen.SignIn || screen == Screen.Pair || screen == Screen.Profiles || screen is Screen.PairLink) {
@@ -561,9 +823,18 @@ class AppViewModel(
         }
     }
 
-    private fun forgetOutside() {
-        asked = null
-        plugins.signOutListeners.forEach { runCatching { it() } }
+    /** Drops what the app handed outside: with several servers only what is [server]'s. */
+    private fun forgetOutside(server: String? = client?.serverKey) {
+        if (server == client?.serverKey) asked = null
+        // A server not paired yet has handed nothing out.
+        if (servers != null && server == null) return
+        plugins.signOutListeners.forEach { runCatching { it(server) } }
+    }
+
+    /** The credential of the server in use goes: signed out, or refused there. */
+    private fun dropCredential() {
+        if (servers == null) settings.putString(SettingKeys.TOKEN, null)
+        else client?.serverKey?.let(servers::forgetCredential)
     }
 
     fun refreshHome() {
@@ -624,7 +895,8 @@ class AppViewModel(
         _state.update { it.copy(resumeMs = null) }
         show(Screen.Detail(item))
         viewModelScope.launch { loadResume(c, item) }
-        plugins.detailSections.forEach { section -> viewModelScope.launch { runCatching { section.load(c, item) } } }
+        sectionJobs.removeAll { it.isCompleted }
+        plugins.detailSections.forEach { section -> sectionJobs += viewModelScope.launch { runCatching { section.load(c, item) } } }
     }
 
     /** The items on screen with [item]: its library's page, else its library's row on the home screen. */
@@ -648,7 +920,7 @@ class AppViewModel(
 
     private suspend fun loadResume(c: StreamflixClient, item: Item) {
         val resume = plugins.resumeProviders.firstNotNullOfOrNull { runCatching { it(c, item) }.getOrNull() }
-        if ((_state.value.screen as? Screen.Detail)?.item?.id == item.id) _state.update { it.copy(resumeMs = resume?.takeIf { ms -> ms > 0 }) }
+        if (client?.serverKey == c.serverKey && (_state.value.screen as? Screen.Detail)?.item?.id == item.id) _state.update { it.copy(resumeMs = resume?.takeIf { ms -> ms > 0 }) }
     }
 
     /** Plays [item] from [startMs]: in the app's own player, or in another player through a stream link. */
@@ -666,7 +938,9 @@ class AppViewModel(
     private suspend fun playRequest(c: StreamflixClient, item: Item, startMs: Long, convert: Boolean = false): PlayRequest {
         // A pinned player is never given a server it has no key for.
         val pins = if (host.pinnedPlayback) {
-            setOf(settings.getString(SettingKeys.SERVER_ID) ?: throw ApiException(0, "client.error.unpaired"))
+            // With several servers, the key of the very server being played from.
+            val key = if (servers != null) c.serverKey?.let { servers.get(it) }?.serverId else settings.getString(SettingKeys.SERVER_ID)
+            setOf(key ?: throw ApiException(0, "client.error.unpaired"))
         } else emptySet()
         val url = if (host.playerSendsHeaders) c.streamUrl(item.id) else c.streamLink(item.id)
         var request = PlayRequest(url, c.authHeaders, item.title, startMs, serverPins = pins, convert = convert)
@@ -767,7 +1041,7 @@ class AppViewModel(
         client?.token = null
         forgetOutside()
         forgetProfile()
-        settings.putString(SettingKeys.TOKEN, null)
+        dropCredential()
         _state.update { it.copy(rows = emptyList(), busy = false) }
         show(signInScreen(), root = true)
         if (host.pairing != null) _state.update { it.copy(error = "client.error.unpaired") }
@@ -784,7 +1058,7 @@ class AppViewModel(
             return
         }
         // Saved first, then the item's page asks again, so Resume shows where playback stopped.
-        viewModelScope.launch {
+        saving = viewModelScope.launch {
             plugins.playbackListeners.forEach { runCatching { it.stopped(c, item, positionMs, durationMs) } }
             loadResume(c, item)
         }
@@ -803,9 +1077,10 @@ class AppViewModel(
                 var code = e.code
                 if (e.status == 401 && _state.value.screen != signInScreen() && client?.token != null) {
                     // Revoked on the server, or its user removed: pair again (or sign in, on the desktop).
-                    settings.putString(SettingKeys.TOKEN, null)
+                    dropCredential()
                     forgetOutside()
                     forgetProfile()
+                    if (servers != null) client?.token = null
                     show(signInScreen(), root = true)
                     if (host.pairing != null) code = "client.error.unpaired"
                 }

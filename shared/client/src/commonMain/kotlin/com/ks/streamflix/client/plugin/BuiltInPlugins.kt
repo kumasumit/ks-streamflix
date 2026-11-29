@@ -26,7 +26,7 @@ class WatchStatePlugin : ClientPlugin {
     override val id = "watch-state"
 
     override fun install(context: ClientPluginContext) {
-        context.addHomeSection(object : HomeSection {
+        val continuing = object : HomeSection {
             override var items by mutableStateOf<List<Item>>(emptyList())
 
             override suspend fun refresh(client: StreamflixClient) {
@@ -41,6 +41,10 @@ class WatchStatePlugin : ClientPlugin {
                     ItemRow(items, focusId, onFocused, open)
                 }
             }
+        }
+        context.addHomeSection(continuing)
+        context.addServerListener(object : ServerListener {
+            override fun switched() { continuing.items = emptyList() }
         })
         context.addResumePosition { client, item ->
             client.continueWatching().firstOrNull { it.item.id == item.id }?.progress?.positionMs

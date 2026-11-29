@@ -79,6 +79,15 @@ interface PluginPage {
     fun Content(vm: AppViewModel, state: UiState)
 }
 
+/** Hears what happens to the saved servers (several servers, phase 2 train B). */
+interface ServerListener {
+    /** Another server is shown from now on: forget what is held in memory about the one before. */
+    fun switched() {}
+
+    /** What was handed outside the app without naming a server (before there were several) is [server]'s. */
+    fun adopted(server: String) {}
+}
+
 class ClientPluginContext internal constructor(val host: PlatformHost) {
     internal val homeSections = mutableListOf<HomeSection>()
     internal val itemActions = mutableListOf<ItemAction>()
@@ -91,14 +100,21 @@ class ClientPluginContext internal constructor(val host: PlatformHost) {
     internal val libraryPages = mutableListOf<(Library) -> PluginPage?>()
     internal val itemPages = mutableListOf<(Item, List<Item>) -> PluginPage?>()
 
-    internal val signOutListeners = mutableListOf<() -> Unit>()
+    internal val signOutListeners = mutableListOf<(String?) -> Unit>()
+    internal val serverListeners = mutableListOf<ServerListener>()
 
     fun addHomeSection(section: HomeSection) { homeSections += section }
     fun addItemAction(action: ItemAction) { itemActions += action }
     fun addPlaybackListener(listener: PlaybackListener) { playbackListeners += listener }
 
-    /** The app no longer uses the server it did (signed out, revoked, or another one chosen): forget what was handed outside the app. */
-    fun addSignOutListener(listener: () -> Unit) { signOutListeners += listener }
+    /**
+     * The app no longer uses what it did on a server (signed out, revoked, removed, another viewer,
+     * or without several servers another one chosen): forget what was handed outside the app. The
+     * argument is the saved server it is about, or null for everything (without several servers).
+     */
+    fun addSignOutListener(listener: (server: String?) -> Unit) { signOutListeners += listener }
+
+    fun addServerListener(listener: ServerListener) { serverListeners += listener }
 
     /** Where to start an item (ms), for "Resume"; the first non-null answer wins. */
     fun addResumePosition(provider: suspend (StreamflixClient, Item) -> Long?) { resumeProviders += provider }
@@ -133,7 +149,8 @@ class InstalledPlugins(
     val settingsSections: List<@Composable () -> Unit> = emptyList(),
     val libraryPages: List<(Library) -> PluginPage?> = emptyList(),
     val itemPages: List<(Item, List<Item>) -> PluginPage?> = emptyList(),
-    val signOutListeners: List<() -> Unit> = emptyList(),
+    val signOutListeners: List<(String?) -> Unit> = emptyList(),
+    val serverListeners: List<ServerListener> = emptyList(),
 ) {
     companion object {
         fun install(plugins: List<ClientPlugin>, host: PlatformHost): InstalledPlugins {
@@ -144,7 +161,7 @@ class InstalledPlugins(
             return InstalledPlugins(
                 context.homeSections, context.itemActions, context.playbackListeners, context.resumeProviders,
                 context.cardImages, context.detailSections, context.playDecorators, context.settingsSections,
-                context.libraryPages, context.itemPages, context.signOutListeners,
+                context.libraryPages, context.itemPages, context.signOutListeners, context.serverListeners,
             )
         }
     }

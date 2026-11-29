@@ -50,6 +50,8 @@ class QrPairFlowTest {
         var asked = 0
         override val deviceName = "Test phone"
         override fun trust(serverId: String) { trusted += serverId }
+        override fun trustOnly(serverId: String?) { trusted.retainAll(setOfNotNull(serverId)); serverId?.let(::trust) }
+        override fun transport(serverId: String): HttpTransport = pinnedTo { serverId }
         override suspend fun begin(server: String) = Unit
         override suspend fun pair(client: StreamflixClient, pin: String, name: String): PairedServer = error("PIN pairing is not part of this test")
         override suspend fun pairLink(link: PairingLink, name: String, accept: (QrChallenge) -> Unit): LinkedServer = try {
@@ -64,10 +66,15 @@ class QrPairFlowTest {
         private val plain = UrlConnectionTransport()
         override suspend fun request(method: String, url: String, headers: Map<String, String>, body: String?): HttpResponse {
             if (!url.startsWith("https://")) return plain.request(method, url, headers, body)
-            return UrlConnectionTransport(prepare = {
-                (it as HttpsURLConnection).sslSocketFactory = pinnedContext(trusted.single()).socketFactory
-                it.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }
-            }).request(method, url, headers, body)
+            return pinnedTo { trusted.single() }.request(method, url, headers, body)
+        }
+
+        private fun pinnedTo(id: () -> String): HttpTransport = object : HttpTransport {
+            override suspend fun request(method: String, url: String, headers: Map<String, String>, body: String?) =
+                UrlConnectionTransport(prepare = {
+                    (it as HttpsURLConnection).sslSocketFactory = pinnedContext(id()).socketFactory
+                    it.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }
+                }).request(method, url, headers, body)
         }
     }
 
