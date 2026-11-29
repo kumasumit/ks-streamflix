@@ -207,7 +207,9 @@ abstract class VerifyReleaseVersions : DefaultTask() {
     @TaskAction
     fun verify() {
         val want = expected.get()
-        val rows = built.files.filter { it.isFile }.sortedBy { it.name }.map { file -> file to reportedVersion(file) }
+        // The file each packaging task just wrote: the newest of each kind in each folder (older builds stay behind).
+        val fresh = built.files.filter { it.isFile }.groupBy { it.parentFile to it.extension }.values.map { group -> group.maxBy { it.lastModified() } }
+        val rows = fresh.sortedBy { it.name }.map { file -> file to reportedVersion(file) }
         if (rows.isEmpty()) throw GradleException("No release files to check.")
         rows.forEach { (file, version) -> logger.lifecycle("  ${version ?: "?"}  ${file.name}") }
         val wrong = rows.filter { (_, v) -> v == null || v.contains("-dev") || v != want }
@@ -235,21 +237,24 @@ if (!devVariant) {
     val sdkDir = providers.environmentVariable("ANDROID_HOME").orNull
         ?: rootProject.file("local.properties").takeIf { it.exists() }?.readLines()?.firstOrNull { it.startsWith("sdk.dir=") }?.substringAfter('=')
     val aapt2Path = sdkDir?.let { File(it, "build-tools").listFiles()?.filter { d -> File(d, "aapt2").exists() }?.maxByOrNull { d -> d.name }?.let { d -> File(d, "aapt2").path } }
-    fun Project.verifyAfter(platform: String, packaging: List<String>, files: (Project) -> Any) {
-        val verify = tasks.register<VerifyReleaseVersions>("verifyReleaseVersions") {
+    /** After [packaging] (a task name), checks the files [pattern] selects under [dir] in the build folder. */
+    fun Project.verifyAfter(platform: String, packaging: String, dir: String, vararg pattern: String) {
+        val verify = tasks.register<VerifyReleaseVersions>("verifyVersions${packaging.replaceFirstChar(Char::uppercase)}") {
             group = "verification"
-            description = "Fails when a release file reports another version than this build's."
-            built.from(files(this@verifyAfter))
+            description = "Fails when a file $packaging built reports another version than this build's."
+            built.from(fileTree(layout.buildDirectory.dir(dir)) { include(*pattern) })
             expected.set(rootProject.extra["appVersionName.$platform"] as String)
             aapt2Path?.let(aapt2::set)
             mustRunAfter(packaging)
         }
-        tasks.matching { it.name in packaging }.configureEach { finalizedBy(verify) }
+        tasks.matching { it.name == packaging }.configureEach { finalizedBy(verify) }
     }
-    project(":mobile:android") { verifyAfter("android", listOf("assembleRelease", "bundleRelease")) { p -> p.fileTree(p.layout.buildDirectory.dir("outputs")) { include("apk/release/*.apk", "bundle/release/*.aab") } } }
-    project(":tv:google-tv") { verifyAfter("google-tv", listOf("assembleRelease", "bundleRelease")) { p -> p.fileTree(p.layout.buildDirectory.dir("outputs")) { include("apk/release/*.apk", "bundle/release/*.aab") } } }
-    project(":desktop:mac") { verifyAfter("mac", listOf("packageReleaseDmg")) { p -> p.fileTree(p.layout.buildDirectory.dir("compose/binaries/main-release")) { include("dmg/*.dmg", "app/*.app/Contents/Info.plist", "app/*.app/Contents/app/*.cfg") } } }
-    project(":desktop:windows") { verifyAfter("windows", listOf("packageReleaseMsi")) { p -> p.fileTree(p.layout.buildDirectory.dir("compose/binaries/main-release")) { include("msi/*.msi", "app/*/app/*.cfg") } } }
+    for ((path, platform) in listOf(":mobile:android" to "android", ":tv:google-tv" to "google-tv")) project(path) {
+        verifyAfter(platform, "assembleRelease", "outputs/apk/release", "*.apk")
+        verifyAfter(platform, "bundleRelease", "outputs/bundle/release", "*.aab")
+    }
+    project(":desktop:mac") { verifyAfter("mac", "packageReleaseDmg", "compose/binaries/main-release", "dmg/*.dmg", "app/*.app/Contents/Info.plist", "app/*.app/Contents/app/*.cfg") }
+    project(":desktop:windows") { verifyAfter("windows", "packageReleaseMsi", "compose/binaries/main-release", "msi/*.msi", "app/*/app/*.cfg") }
 }
 
 // ---- Measurements (specs/quality-budgets.md): reported, never failing the build ------------------
