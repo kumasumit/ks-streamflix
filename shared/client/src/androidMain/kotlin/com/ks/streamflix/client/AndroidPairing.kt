@@ -14,7 +14,7 @@ import java.net.URI
  * PIN pairing on the phone and TV (specs/plan-phase1-security.md): J-PAKE with the server over TLS,
  * the key bound to the certificate this device saw, then the server pinned for good.
  */
-class AndroidPairing(private val deviceName: String) : DevicePairing {
+class AndroidPairing(override val deviceName: String) : DevicePairing {
     override fun trust(serverId: String) = PinnedTls.pin(serverId)
 
     override suspend fun begin(server: String) = withContext(Dispatchers.IO) {
@@ -22,9 +22,9 @@ class AndroidPairing(private val deviceName: String) : DevicePairing {
         PinnedTls.beginPairing(uri.host, uri.port)
     }
 
-    override suspend fun pair(client: StreamflixClient, pin: String): PairedServer = try {
+    override suspend fun pair(client: StreamflixClient, pin: String, name: String): PairedServer = try {
         val device = withContext(Dispatchers.Default) { Pairing.Participant(Pairing.CLIENT, pin) }
-        val started = client.pairStart(PairStart(deviceName, device.round1))
+        val started = client.pairStart(PairStart(name, device.round1))
         // The key of the server that answered; a machine in the middle shows its own, and the key below then differs.
         val seen = PinnedTls.seenDuringPairing() ?: throw ApiException(0, "pair.error.wrongPin")
         val (round2, key) = withContext(Dispatchers.Default) {

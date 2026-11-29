@@ -26,6 +26,10 @@ Found and fixed on `dev`: (1) **a library scan found nothing** (blocker): macOS 
 
 **Known:** the DEV and production Mac apps are not signed with a stable identity, so macOS may ask for folder access again after each new install; an already refused folder is allowed in System Settings › Privacy & Security › Files and Folders. **Next action:** a new DEV build, the owner's retest and approval of an exact commit.
 
+## Owner's test of `d2678a6` (2026-11-29)
+
+Two requests, fixed on `dev`: the pairing screen has a **Device name** box, filled with the device's own name and remembered once changed (Up and Down on a remote leave the boxes); **Change server** keeps the server in use until another is paired or signed in, so Back returns instead of leaving the app. **Songs and Photos libraries** come after phase 1, Photos first (owner); benchmarking waits until StreamFlix is complete as the approved review describes (owner). **Next action:** the owner's retest on a new DEV build and approval of an exact commit.
+
 ## Module tag (2026-11-29)
 
 `ks-jaiplayer` is pinned to `playback-v1.0.0` (`1f2fb25`, owner: "Yes, move and rebuild"), 19 commits after `be62c80`; no app code changes beyond comments. `./gradlew check` and `ks-suite-check` pass. Phone emulator (debug build): PIN pairing, a transcoded AVI, a remuxed MKV, a direct-play MP4 with seeking, revocation back to pairing (video already buffered kept playing). The emulator has no Dolby decoder, so Dolby audio arrives converted, and it cannot decode the HEVC HDR sample; both behave the same on `be62c80`. Not checked: Dolby sound on a real device with this pin. **Next action:** the new DEV build, the owner's test and approval of an exact commit.

@@ -1,6 +1,13 @@
 package com.ks.streamflix.client.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -95,6 +102,7 @@ import com.ks.streamflix.client.resources.client_item_unavailable
 import com.ks.streamflix.client.resources.client_item_drive_missing
 import com.ks.streamflix.client.resources.client_pair_heading
 import com.ks.streamflix.client.resources.client_pair_intro
+import com.ks.streamflix.client.resources.client_pair_name
 import com.ks.streamflix.client.resources.client_pair_pin
 import com.ks.streamflix.client.resources.client_pair_submit
 import com.ks.streamflix.client.resources.client_sign_in_submit
@@ -195,21 +203,41 @@ private fun ConnectScreen(vm: AppViewModel, state: UiState) {
 @Composable
 private fun PairScreen(vm: AppViewModel, state: UiState) {
     var pin by remember { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf(vm.deviceName) }
     val first = remember { FocusRequester() }
     Column(Modifier.widthIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Heading(stringResource(Res.string.client_pair_heading, state.serverName ?: state.server.orEmpty()))
         Text(stringResource(Res.string.client_pair_intro))
         OutlinedTextField(
+            name, { name = it.take(64) }, label = { Text(stringResource(Res.string.client_pair_name)) }, singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+            modifier = Modifier.fillMaxWidth().leaveWithUpDown(),
+        )
+        OutlinedTextField(
             pin, { v -> pin = v.filter(Char::isDigit).take(4) }, label = { Text(stringResource(Res.string.client_pair_pin)) }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Go),
-            keyboardActions = KeyboardActions(onGo = { vm.pair(pin) }),
-            modifier = Modifier.fillMaxWidth().focusRequester(first),
+            keyboardActions = KeyboardActions(onGo = { vm.pair(pin, name) }),
+            modifier = Modifier.fillMaxWidth().focusRequester(first).leaveWithUpDown(),
         )
         ErrorText(state.error)
-        PrimaryButton(stringResource(Res.string.client_pair_submit), busy = state.busy) { vm.pair(pin) }
+        PrimaryButton(stringResource(Res.string.client_pair_submit), busy = state.busy) { vm.pair(pin, name) }
         TextButton(onClick = vm::changeServer, modifier = Modifier.focusRing()) { Text(stringResource(Res.string.client_settings_change_server)) }
     }
     LaunchedEffect(Unit) { if (vm.host.isTv) runCatching { first.requestFocus() } }
+}
+
+/** Up and Down on a remote leave a one-line text field, which would otherwise keep them. */
+@Composable
+private fun Modifier.leaveWithUpDown(): Modifier {
+    val focus = LocalFocusManager.current
+    return onPreviewKeyEvent { e ->
+        val to = when (e.key) {
+            Key.DirectionUp -> FocusDirection.Up
+            Key.DirectionDown -> FocusDirection.Down
+            else -> null
+        }
+        to != null && e.type == KeyEventType.KeyDown && focus.moveFocus(to)
+    }
 }
 
 @Composable

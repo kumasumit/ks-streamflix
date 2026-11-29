@@ -114,10 +114,21 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
         _state.update { it.copy(screen = screen, error = null) }
     }
 
+    /** The server in use while another is being chosen: kept until the new one is paired or signed in. */
+    private class Kept(val client: StreamflixClient, val serverName: String?, val depth: Int)
+    private var kept: Kept? = null
+
     /** Goes back one screen; false at the first screen (the app then closes or does nothing). */
     fun back(): Boolean {
         val previous = backStack.removeLastOrNull() ?: return false
         _state.update { it.copy(screen = previous, error = null) }
+        // Back out of choosing another server: the one in use is as it was.
+        kept?.takeIf { backStack.size <= it.depth }?.let { old ->
+            job?.cancel()
+            client = old.client
+            kept = null
+            _state.update { it.copy(server = old.client.server, serverName = old.serverName, busy = false) }
+        }
         if (previous == Screen.Home) refreshHome()
         return true
     }
@@ -162,23 +173,37 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
             if (host.isDev && !info.dev) throw ApiException(0, "client.error.devOnly")
             if (info.setupNeeded) throw ApiException(0, "client.error.setupNeeded")
             client = c
-            settings.putString(SettingKeys.SERVER, server)
-            settings.putString(SettingKeys.TOKEN, null)
+            // While another server is in use, nothing is forgotten until this one is paired or signed in.
+            if (kept == null) {
+                settings.putString(SettingKeys.SERVER, server)
+                settings.putString(SettingKeys.SERVER_ID, null)
+                settings.putString(SettingKeys.TOKEN, null)
+            }
             _state.update { it.copy(server = server, serverName = info.name) }
             show(signInScreen())
         }
     }
 
-    /** Pairs with the chosen server using the [pin] shown on the server computer (phone and TV). */
-    fun pair(pin: String) {
+    /** The name this device pairs under: the one typed last, else its own. */
+    val deviceName: String get() = settings.getString(SettingKeys.DEVICE_NAME) ?: host.pairing?.deviceName.orEmpty()
+
+    /**
+     * Pairs with the chosen server using the [pin] shown on the server computer (phone and TV), under
+     * [name] (the device's own name when left empty).
+     */
+    fun pair(pin: String, name: String = deviceName) {
         val c = client ?: return
         val pairing = host.pairing ?: return
         if (!pin.matches(Regex("\\d{4}"))) return _state.update { it.copy(error = "client.error.pin") }
         work {
             requireLocalNetwork()
             pairing.begin(c.server)
-            val paired = pairing.pair(c, pin)
+            val chosen = name.trim().take(64).ifEmpty { pairing.deviceName }
+            val paired = pairing.pair(c, pin, chosen)
             c.token = paired.credential
+            settings.putString(SettingKeys.DEVICE_NAME, chosen.takeIf { it != pairing.deviceName })
+            leaveKept(c)
+            settings.putString(SettingKeys.SERVER, c.server)
             settings.putString(SettingKeys.SERVER_ID, paired.serverId)
             settings.putString(SettingKeys.TOKEN, paired.credential)
             _state.update { it.copy(serverName = paired.serverName) }
@@ -190,6 +215,8 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
         val c = client ?: return
         work {
             val session = c.signIn(name, password)
+            leaveKept(c)
+            settings.putString(SettingKeys.SERVER, c.server)
             settings.putString(SettingKeys.TOKEN, session.token)
             settings.putString(SettingKeys.USER, session.user.name)
             _state.update { it.copy(user = session.user.name) }
@@ -197,7 +224,18 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
         }
     }
 
+    /** The new server [current] is in use: signs out of the one kept until now and drops what it showed. */
+    private fun leaveKept(current: StreamflixClient) {
+        val old = kept ?: return
+        kept = null
+        if (old.client !== current) viewModelScope.launch { old.client.signOut() }
+        settings.putString(SettingKeys.SERVER_ID, null)
+        settings.putString(SettingKeys.USER, null)
+        _state.update { it.copy(user = null, rows = emptyList(), lastFocused = emptyMap()) }
+    }
+
     fun signOut() {
+        kept = null
         val c = client
         viewModelScope.launch { c?.signOut() }
         settings.putString(SettingKeys.TOKEN, null)
@@ -205,13 +243,11 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
         show(signInScreen(), root = true)
     }
 
+    /** Chooses another server. The one in use stays until the other is paired or signed in; Back returns to it. */
     fun changeServer() {
-        signOut()
-        settings.putString(SettingKeys.SERVER, null)
-        settings.putString(SettingKeys.SERVER_ID, null)
-        client = null
-        _state.update { it.copy(server = null, serverName = null) }
-        show(Screen.Connect, root = true)
+        val current = client
+        if (current != null && kept == null) kept = Kept(current, _state.value.serverName, backStack.size)
+        show(Screen.Connect)
         discover()
     }
 

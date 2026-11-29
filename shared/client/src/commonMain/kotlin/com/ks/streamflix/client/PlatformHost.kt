@@ -17,11 +17,14 @@ interface DevicePairing {
     /** Trusts the server whose key hashes to [serverId], for the app's requests and its player. */
     fun trust(serverId: String)
 
+    /** The device's own name, suggested when pairing. */
+    val deviceName: String
+
     /** Accepts [server]'s key (`https://host:port`) for the coming [pair]; it is checked by the pairing itself. */
     suspend fun begin(server: String)
 
-    /** Runs J-PAKE with [pin] against [client]'s server; on success the server is trusted from then on. */
-    suspend fun pair(client: com.ks.streamflix.client.net.StreamflixClient, pin: String): PairedServer
+    /** Runs J-PAKE with [pin] against [client]'s server, which lists this device as [name]; on success the server is trusted from then on. */
+    suspend fun pair(client: com.ks.streamflix.client.net.StreamflixClient, pin: String, name: String): PairedServer
 }
 
 data class PairedServer(val serverId: String, val serverName: String, val credential: String)

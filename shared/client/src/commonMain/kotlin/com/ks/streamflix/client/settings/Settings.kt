@@ -39,5 +39,7 @@ object SettingKeys {
     /** The paired server's ID (its pinned key). */
     const val SERVER_ID = "serverId"
     const val USER = "user"
+    /** The name typed for this device when pairing, if not its own. */
+    const val DEVICE_NAME = "deviceName"
     const val LANGUAGE = "language"
 }

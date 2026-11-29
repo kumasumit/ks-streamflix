@@ -152,4 +152,63 @@ class AppFlowTest {
         val status = (java.net.URI(host.url!!).toURL().openConnection() as java.net.HttpURLConnection).responseCode
         assertEquals(200, status, "the link works without the sign-in header")
     }
+
+    @Test fun changingServerKeepsTheOneInUseUntilTheNewOneIsUsed() = TestServer().use { first -> TestServer().use { second ->
+        first.setupOwner(); second.setupOwner()
+        val settings = MemorySettings().apply { putString(SettingKeys.SERVER, first.base); putString(SettingKeys.TOKEN, first.token) }
+        val vm = AppViewModel(TestHost(settings), emptyList())
+        waitFor("home") { vm.state.value.screen == Screen.Home }
+
+        vm.changeServer()
+        assertEquals(Screen.Connect, vm.state.value.screen)
+        assertTrue(vm.back(), "Back returns instead of leaving the app")
+        assertEquals(Screen.Home, vm.state.value.screen)
+
+        // Another server is chosen but not signed in to: the first one stays, also after Back twice.
+        vm.changeServer()
+        vm.connect(second.base)
+        waitFor("sign-in to the second") { vm.state.value.screen == Screen.SignIn }
+        assertEquals(first.base, settings.getString(SettingKeys.SERVER))
+        vm.back(); vm.back()
+        assertEquals(Screen.Home, vm.state.value.screen)
+        assertEquals(first.base, vm.client!!.server)
+        assertEquals(first.token, settings.getString(SettingKeys.TOKEN))
+
+        // Signed in to the second: it is now the one in use, with nothing to go back to.
+        vm.changeServer()
+        vm.connect(second.base)
+        waitFor("sign-in again") { vm.state.value.screen == Screen.SignIn }
+        vm.signIn("owner", "secret-pass")
+        waitFor("home on the second") { vm.state.value.screen == Screen.Home && settings.getString(SettingKeys.SERVER) == second.base }
+        assertEquals(false, vm.back())
+    } }
+
+    @Test fun pairingUsesTheNameTypedForTheDevice() = TestServer().use { s ->
+        s.setupOwner()
+        val settings = MemorySettings()
+        val names = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val pairing = object : DevicePairing {
+            override val deviceName = "Pixel 11"
+            override fun trust(serverId: String) = Unit
+            override suspend fun begin(server: String) = Unit
+            override suspend fun pair(client: com.ks.streamflix.client.net.StreamflixClient, pin: String, name: String): PairedServer {
+                names += name
+                return PairedServer("id", "test", s.token!!)
+            }
+        }
+        val host = object : PlatformHost by TestHost(settings) { override val pairing: DevicePairing = pairing }
+        val vm = AppViewModel(host, emptyList())
+        waitFor("connect") { vm.state.value.screen == Screen.Connect }
+        vm.connect(s.base)
+        waitFor("pairing screen") { vm.state.value.screen == Screen.Pair }
+        assertEquals("Pixel 11", vm.deviceName)
+        vm.pair("1234", "  My phone ")
+        waitFor("paired") { vm.state.value.screen == Screen.Home }
+        assertEquals("My phone", vm.deviceName, "remembered for the next pairing")
+        vm.signOut()
+        vm.pair("1234", "   ")
+        waitFor("paired again") { names.size == 2 && vm.state.value.screen == Screen.Home }
+        assertEquals(listOf("My phone", "Pixel 11"), names.toList())
+        assertEquals("Pixel 11", vm.deviceName)
+    }
 }
