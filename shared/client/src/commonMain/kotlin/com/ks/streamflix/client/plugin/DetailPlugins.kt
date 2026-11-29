@@ -20,6 +20,7 @@ import com.ks.streamflix.api.ItemDetails
 import com.ks.streamflix.api.MediaInfo
 import com.ks.streamflix.api.SubtitleTrack
 import com.ks.streamflix.client.PlaySubtitle
+import com.ks.streamflix.client.trackNames
 import com.ks.streamflix.client.net.StreamflixClient
 import com.ks.streamflix.client.resources.Res
 import com.ks.streamflix.client.resources.client_media_audio
@@ -145,7 +146,7 @@ class SubtitlesPlugin : ClientPlugin {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(stringResource(Res.string.client_subtitles_heading), style = MaterialTheme.typography.titleSmall)
                     // One row however many tracks a file has (some have 50): it scrolls sideways and follows the remote's focus.
-                    val choices = listOf<Pair<String?, String>>(null to stringResource(Res.string.client_subtitles_off)) + tracks.map { it.id to listOfNotNull(it.language, it.label).distinct().joinToString(" · ") }
+                    val choices = listOf<Pair<String?, String>>(null to stringResource(Res.string.client_subtitles_off)) + tracks.map { it.id }.zip(trackNames(tracks.map { it.language to it.label }))
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(choices) { (id, label) -> ChoiceButton(label, chosen == id) { chosen = id } }
                     }

@@ -1,5 +1,8 @@
 package com.ks.streamflix.client.ui
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,6 +55,9 @@ private val Light: ColorScheme = lightColorScheme(
 
 val CardShape = RoundedCornerShape(10.dp)
 
+/** The shape of a button, for its focus ring. */
+val PillShape = RoundedCornerShape(percent = 50)
+
 @Composable
 fun StreamflixTheme(isTv: Boolean, content: @Composable () -> Unit) {
     // A TV is always dark (a bright screen in a dark room); other devices follow the system.
@@ -59,8 +65,10 @@ fun StreamflixTheme(isTv: Boolean, content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = if (dark) Dark else Light,
         shapes = Shapes(small = RoundedCornerShape(8.dp), medium = CardShape, large = RoundedCornerShape(12.dp)),
-        content = content,
-    )
+    ) {
+        // A remote needs no larger touch area, which would leave a gap inside the focus ring.
+        if (isTv) CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified, content) else content()
+    }
 }
 
 /** A 2 dp ring around the focused element, so the D-pad focus is always visible. */

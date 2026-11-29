@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -47,10 +48,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
@@ -336,20 +339,20 @@ fun PlayerScreen(
                 },
             )
             val choices = when (open) {
-                Menu.Audio -> state.audioTracks.map { t ->
-                    Choice(trackName(t.language, t.label).ifEmpty { t.id }, t.selected) { engine.selectAudioTrack(t.id) }
+                Menu.Audio -> state.audioTracks.zip(trackNames(state.audioTracks.map { it.language to it.label })).map { (t, name) ->
+                    Choice(name.ifEmpty { t.id }, t.selected) { engine.selectAudioTrack(t.id) }
                 }
                 Menu.Subtitles -> buildList {
                     // The server's subtitles when it lists them; else the file's own tracks.
                     val server = request.subtitles
                     add(Choice(off, if (server.isNotEmpty()) subtitle == null else state.subtitleTracks.none { it.selected }) { subtitle = null; engine.selectSubtitleTrack(null) })
                     if (server.isNotEmpty()) {
-                        server.forEach { s ->
-                            add(Choice(trackName(s.language, s.label), subtitle == s.url) { subtitle = s.url; engine.showSubtitle(ExternalSubtitle(s.url, s.language, s.label)) })
+                        server.zip(trackNames(server.map { it.language to it.label })).forEach { (s, name) ->
+                            add(Choice(name, subtitle == s.url) { subtitle = s.url; engine.showSubtitle(ExternalSubtitle(s.url, s.language, s.label)) })
                         }
                     } else {
-                        state.subtitleTracks.forEach { t ->
-                            add(Choice(trackName(t.language, t.label).ifEmpty { t.id }, t.selected) { engine.selectSubtitleTrack(t.id) })
+                        state.subtitleTracks.zip(trackNames(state.subtitleTracks.map { it.language to it.label })).forEach { (t, name) ->
+                            add(Choice(name.ifEmpty { t.id }, t.selected) { engine.selectSubtitleTrack(t.id) })
                         }
                     }
                 }
@@ -367,9 +370,6 @@ fun PlayerScreen(
         }
     }
 }
-
-/** A track as the lists show it: its language first, since files often give every track the same title. */
-private fun trackName(language: String?, label: String?) = listOfNotNull(language, label).distinct().joinToString(" · ")
 
 private fun speedLabel(speed: Float): String = (if (speed == speed.toInt().toFloat()) speed.toInt().toString() else speed.toString()) + "×"
 
@@ -403,6 +403,8 @@ private fun PlayerButton(text: String, description: String, modifier: Modifier =
     }
 }
 
+// `exit` of the focus properties is marked experimental in this Compose version.
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun ChoiceList(title: String, choices: List<Choice>, isTv: Boolean, modifier: Modifier, close: () -> Unit) {
     val chosen = choices.indexOfFirst { it.selected }.coerceAtLeast(0)
@@ -414,7 +416,9 @@ private fun ChoiceList(title: String, choices: List<Choice>, isTv: Boolean, modi
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(title, color = Color.White, style = MaterialTheme.typography.titleMedium)
-        LazyColumn(Modifier.weight(1f, fill = false), state = list, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // The remote stays in the list: Down on its last line must not reach the buttons behind it.
+        val inside = Modifier.focusProperties { exit = { FocusRequester.Cancel } }.focusGroup()
+        LazyColumn(Modifier.weight(1f, fill = false).then(inside), state = list, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             itemsIndexed(choices) { i, choice ->
                 PlayerButton((if (choice.selected) "✓ " else "") + choice.label, choice.label, (if (i == chosen) Modifier.focusRequester(focus) else Modifier).fillMaxWidth()) {
                     choice.choose()

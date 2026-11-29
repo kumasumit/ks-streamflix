@@ -190,7 +190,7 @@ private fun ConnectScreen(vm: AppViewModel, state: UiState) {
         state.found.forEachIndexed { i, server ->
             ListRow(server.name, server.address, Modifier.then(if (i == 0) Modifier.focusRequester(first) else Modifier)) { vm.connect(server.address) }
         }
-        OutlinedButton(onClick = vm::discover, modifier = Modifier.focusRing(), enabled = !state.searching) {
+        OutlinedButton(onClick = vm::discover, modifier = Modifier.focusRing(PillShape), enabled = !state.searching) {
             Text(stringResource(Res.string.client_connect_search_again))
         }
         Spacer(Modifier.height(8.dp))
@@ -232,7 +232,7 @@ private fun PairScreen(vm: AppViewModel, state: UiState) {
             modifier = Modifier.fillMaxWidth().focusRequester(first).leaveWithUpDown(),
         )
         PrimaryButton(stringResource(Res.string.client_pair_submit), busy = state.busy) { vm.pair(pin, name) }
-        TextButton(onClick = vm::changeServer, modifier = Modifier.focusRing()) { Text(stringResource(Res.string.client_settings_change_server)) }
+        TextButton(onClick = vm::changeServer, modifier = Modifier.focusRing(PillShape)) { Text(stringResource(Res.string.client_settings_change_server)) }
     }
     LaunchedEffect(Unit) { if (vm.host.isTv) runCatching { first.requestFocus() } }
 }
@@ -272,7 +272,7 @@ private fun SignInScreen(vm: AppViewModel, state: UiState) {
         )
         ErrorText(state.error)
         PrimaryButton(stringResource(Res.string.client_sign_in_submit), busy = state.busy) { vm.signIn(name, password) }
-        TextButton(onClick = vm::changeServer, modifier = Modifier.focusRing()) { Text(stringResource(Res.string.client_settings_change_server)) }
+        TextButton(onClick = vm::changeServer, modifier = Modifier.focusRing(PillShape)) { Text(stringResource(Res.string.client_settings_change_server)) }
     }
     LaunchedEffect(Unit) { if (vm.host.isTv) runCatching { first.requestFocus() } }
 }
@@ -311,7 +311,7 @@ private fun HomeScreen(vm: AppViewModel, state: UiState) {
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Heading(state.serverName ?: "KS StreamFlix", Modifier.weight(1f))
-                OutlinedButton(onClick = vm::openSettings, modifier = Modifier.focusRing()) { Text(stringResource(Res.string.common_settings)) }
+                OutlinedButton(onClick = vm::openSettings, modifier = Modifier.focusRing(PillShape)) { Text(stringResource(Res.string.common_settings)) }
             }
         }
         items(vm.plugins.homeSections.size) { i ->
@@ -327,7 +327,7 @@ private fun HomeScreen(vm: AppViewModel, state: UiState) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(row.library.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { vm.openLibrary(row.library) }, modifier = Modifier.focusRing()) {
+                    TextButton(onClick = { vm.openLibrary(row.library) }, modifier = Modifier.focusRing(PillShape)) {
                         Text(stringResource(Res.string.client_home_see_all))
                     }
                 }
@@ -429,12 +429,12 @@ private fun DetailScreen(vm: AppViewModel, state: UiState, item: Item) {
             val resume = state.resumeMs
             if (resume != null) {
                 PrimaryButton(stringResource(Res.string.client_item_resume, formatTime(resume)), Modifier.focusRequester(play)) { vm.play(item, resume) }
-                OutlinedButton(onClick = { vm.play(item, 0) }, modifier = Modifier.focusRing()) { Text(stringResource(Res.string.client_item_start_over)) }
+                OutlinedButton(onClick = { vm.play(item, 0) }, modifier = Modifier.focusRing(PillShape)) { Text(stringResource(Res.string.client_item_start_over)) }
             } else {
                 PrimaryButton(stringResource(Res.string.client_item_play), Modifier.focusRequester(play)) { vm.play(item, 0) }
             }
             vm.plugins.itemActions.forEachIndexed { i, action ->
-                if (action.isAvailable()) OutlinedButton(onClick = { vm.runAction(i, item) }, modifier = Modifier.focusRing()) { Text(action.label()) }
+                if (action.isAvailable()) OutlinedButton(onClick = { vm.runAction(i, item) }, modifier = Modifier.focusRing(PillShape)) { Text(action.label()) }
             }
         }
         vm.plugins.detailSections.forEach { it.Content(item) }
@@ -466,8 +466,8 @@ private fun SettingsScreen(vm: AppViewModel, state: UiState) {
         Muted(stringResource(Res.string.client_settings_server, state.serverName?.let { "$it (${state.server})" } ?: state.server.orEmpty()))
         state.user?.let { Muted(stringResource(Res.string.client_settings_user, it)) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = vm::signOut, modifier = Modifier.focusRing()) { Text(stringResource(Res.string.client_settings_sign_out)) }
-            OutlinedButton(onClick = vm::changeServer, modifier = Modifier.focusRing()) { Text(stringResource(Res.string.client_settings_change_server)) }
+            OutlinedButton(onClick = vm::signOut, modifier = Modifier.focusRing(PillShape)) { Text(stringResource(Res.string.client_settings_sign_out)) }
+            OutlinedButton(onClick = vm::changeServer, modifier = Modifier.focusRing(PillShape)) { Text(stringResource(Res.string.client_settings_change_server)) }
         }
         Muted(stringResource(Res.string.client_settings_version, vm.host.appVersion))
         vm.plugins.settingsSections.forEach { it() }
@@ -487,7 +487,7 @@ fun ChoiceButton(label: String, selected: Boolean, modifier: Modifier = Modifier
         containerColor = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground,
     )
     Button(
-        onClick = onClick, colors = colors, modifier = modifier.focusRing(),
+        onClick = onClick, colors = colors, modifier = modifier.focusRing(PillShape),
         border = if (selected) null else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     ) { Text(label) }
 }
@@ -573,7 +573,7 @@ private fun ListRow(title: String, detail: String, modifier: Modifier = Modifier
 @Composable
 private fun BackRow(vm: AppViewModel, title: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TextButton(onClick = { vm.back() }, modifier = Modifier.focusRing()) { Text("← " + stringResource(Res.string.common_back)) }
+        TextButton(onClick = { vm.back() }, modifier = Modifier.focusRing(PillShape)) { Text("← " + stringResource(Res.string.common_back)) }
         Heading(title)
     }
 }
@@ -587,7 +587,7 @@ private fun Muted(text: String) = Text(text, style = MaterialTheme.typography.bo
 
 @Composable
 private fun PrimaryButton(text: String, modifier: Modifier = Modifier, busy: Boolean = false, onClick: () -> Unit) {
-    Button(onClick = onClick, enabled = !busy, modifier = modifier.focusRing(), colors = ButtonDefaults.buttonColors()) {
+    Button(onClick = onClick, enabled = !busy, modifier = modifier.focusRing(PillShape), colors = ButtonDefaults.buttonColors()) {
         if (busy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Text(text)
     }
 }

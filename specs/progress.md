@@ -114,6 +114,10 @@ Owner's rule (relayed 2026-11-29): delete none while JaiPlayer or StreamFlix dev
 | Pixel 11 | `/sdcard/ui.xml` (screen dump of the test script) | 2026-11-29 |
 | Lumio TV | `/sdcard/ui.xml` (screen dump of the test script) | 2026-11-29 |
 
+## Playback on the new engine (`9718d35`, 2026-11-29)
+
+Passed on the Lumio TV and Pixel 11: resume across devices (TV 11:22 resumed on the Pixel), pause, ±10 s, audio switch, subtitles, 2.5× speed; no crash in the logs. Not tested: a file the server converts, Dolby and HDR (none in the owner's libraries). Fixed from the owner's remarks: the focus ring hugs the buttons on TV; tracks are named by language, equal ones numbered; Down no longer leaves a player list. TV layouts checked on the emulator at 720p and 1080p (two densities); physical sizes (43–75 in) share these layouts; a 4K interface could not be emulated.
+
 ## Playback engine and Apple silicon (2026-11-29)
 
 - The player engine moved to ks-utility's `playback-engine` (owner: "Yes, switch first"), pinned at `0a3adb7` (untagged, DEV only); `ks-jaiplayer` removed; no behaviour change. The release workflow is called at `@dev` with the FFmpeg caches: **before a production release** ks-utility is tagged, the pin moves to the tag and the caller back to `@main` without the cache inputs.
