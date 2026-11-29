@@ -1,4 +1,5 @@
 # 2026-11-30
+* **Update**: [Progress](progress.md): Skip intro, Skip recap and Next episode are built behind flag A; what is open and the decisions to confirm.
 * **Update**: [Progress](progress.md): the TV home screen’s focus return is fixed.
 * **Update**: [Progress](progress.md) and [Playback engine](playback-engine.md): phase 2 starts (owner); build flags, pinned playback, capabilities and the conversion retry; what phase 1 skipped and where it is built.
 * **Added**: [Skip intro and Next episode](plan-skip-intro-next.md), approved for phase 2 train 2A; [Phase 2](plan-phase2.md) includes it.

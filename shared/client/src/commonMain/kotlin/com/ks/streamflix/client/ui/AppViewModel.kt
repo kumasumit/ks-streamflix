@@ -9,6 +9,8 @@ import com.ks.streamflix.client.FoundServer
 import com.ks.streamflix.client.PlatformHost
 import com.ks.streamflix.client.PlayRequest
 import com.ks.streamflix.client.PlaybackProblem
+import com.ks.streamflix.client.playback.STILL_WATCHING_AFTER
+import com.ks.streamflix.client.playback.Viewer
 import com.ks.streamflix.client.net.ApiException
 import com.ks.streamflix.client.net.StreamflixClient
 import com.ks.streamflix.client.net.normaliseServer
@@ -87,6 +89,10 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
     var client: StreamflixClient? = null
         private set
     private var job: Job? = null
+    /** Episodes in a row that ran into the next one without any input, for "Are you still watching?". */
+    private var unattended = 0
+    /** The player that asked for its next episode, while that is being prepared. */
+    private var leaving: Screen.Playing? = null
 
     init {
         var server = settings.getString(SettingKeys.SERVER)
@@ -395,6 +401,7 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
     /** Plays [item] from [startMs]: in the app's own player, or in another player through a stream link. */
     fun play(item: Item, startMs: Long = 0) {
         val c = client ?: return
+        unattended = 0
         if (host.hasPlayer) {
             work { show(Screen.Playing(item, playRequest(c, item, startMs))) }
         } else {
@@ -425,10 +432,54 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
         // Without the transcode plugin's answer the same file would come back, and fail again.
         if (host.deviceProfile == null) return false
         work {
-            val request = playRequest(c, item, positionMs.coerceAtLeast(playing.request.startMs), convert = true)
+            var request = playRequest(c, item, positionMs.coerceAtLeast(playing.request.startMs), convert = true)
+            // What was carried over from the episode before stays with the new try.
+            playing.request.guide?.let { old ->
+                request = request.copy(guide = request.guide?.copy(skipIntroOnce = old.skipIntroOnce, askStillWatching = old.askStillWatching))
+            }
             if (_state.value.screen === playing) _state.update { it.copy(screen = Screen.Playing(item, request), error = null) }
         }
         return true
+    }
+
+    /**
+     * The player of [item] moves on to its next episode ([com.ks.streamflix.client.playback.PlayGuide.next]):
+     * [item] counts as watched to its end, and the next one takes the player's place, so Back leads
+     * to where it led before (the next episode's page, when it came from [item]'s page).
+     */
+    fun playNext(item: Item, durationMs: Long, viewer: Viewer) {
+        val c = client ?: return
+        val playing = _state.value.screen as? Screen.Playing ?: return
+        if (playing.item.id != item.id || leaving === playing) return
+        val next = playing.request.guide?.next ?: return
+        leaving = playing
+        unattended = if (viewer.interacted) 0 else unattended + 1
+        val ask = unattended >= STILL_WATCHING_AFTER
+        if (ask) unattended = 0
+        work {
+            // Before the next request: stopping also ends this episode's conversion on the server.
+            plugins.playbackListeners.forEach { runCatching { it.stopped(c, item, durationMs, durationMs) } }
+            try {
+                val request = playRequest(c, next, 0)
+                if (_state.value.screen !== playing) return@work
+                val guided = request.copy(guide = request.guide?.copy(skipIntroOnce = viewer.skippedIntro, askStillWatching = ask))
+                _state.update { it.copy(screen = Screen.Playing(next, guided), error = null) }
+                movedOn(c, item, next)
+            } catch (e: ApiException) {
+                // The next episode cannot be played: leave the player, saying why.
+                if (_state.value.screen === playing) back()
+                throw e
+            }
+        }
+    }
+
+    /** The screens behind the player follow it from [from] to [to]: its page, and the D-pad's focus. */
+    private fun movedOn(c: StreamflixClient, from: Item, to: Item) {
+        _state.update { s -> s.copy(lastFocused = s.lastFocused.mapValues { if (it.value == from.id) to.id else it.value }) }
+        if ((backStack.lastOrNull() as? Screen.Detail)?.item?.id != from.id) return
+        backStack[backStack.lastIndex] = Screen.Detail(to)
+        _state.update { it.copy(resumeMs = null) }
+        plugins.detailSections.forEach { section -> viewModelScope.launch { runCatching { section.load(c, to) } } }
     }
 
     fun runAction(index: Int, item: Item) {
@@ -462,7 +513,14 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
 
     fun playbackStopped(item: Item, positionMs: Long, durationMs: Long) {
         val c = client ?: return
+        // Left while the next episode was being prepared: this one is already saved.
+        val moving = leaving?.let { it === _state.value.screen } == true
+        if (moving) job?.cancel()
         back()
+        if (moving) {
+            viewModelScope.launch { loadResume(c, item) }
+            return
+        }
         // Saved first, then the item's page asks again, so Resume shows where playback stopped.
         viewModelScope.launch {
             plugins.playbackListeners.forEach { runCatching { it.stopped(c, item, positionMs, durationMs) } }

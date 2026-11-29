@@ -17,6 +17,7 @@ import com.ks.streamflix.plugins.users.UsersPlugin
 import com.ks.streamflix.plugins.folderwatch.FolderWatchPlugin
 import com.ks.streamflix.plugins.frameposters.FramePostersPlugin
 import com.ks.streamflix.plugins.photos.PhotosPlugin
+import com.ks.streamflix.plugins.playbackmarks.PlaybackMarksPlugin
 import com.ks.streamflix.plugins.watchstate.WatchStatePlugin
 import com.ks.streamflix.plugins.web.WebPlugin
 import java.nio.file.Paths
@@ -29,6 +30,8 @@ fun main(args: Array<String>) = runDesktopApp(
         WebPlugin(), WatchStatePlugin(), DiscoveryPlugin(DesktopVariant.current.port),
         LocalMetadataPlugin(), TmdbPlugin(), FramePostersPlugin(), PhotosPlugin(), MediaInfoPlugin(), SubtitlesPlugin(), TranscodePlugin(),
         UsersPlugin(), FolderWatchPlugin(),
+        // Skip intro marks: does nothing unless phase 2 train A is on.
+        PlaybackMarksPlugin(),
     ),
     clientPlugins = listOf(
         WatchStateClient(), MetadataClient(), MediaInfoClient(),

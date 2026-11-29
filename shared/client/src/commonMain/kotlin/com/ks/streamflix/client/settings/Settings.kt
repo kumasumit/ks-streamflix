@@ -42,4 +42,6 @@ object SettingKeys {
     /** The name typed for this device when pairing, if not its own. */
     const val DEVICE_NAME = "deviceName"
     const val LANGUAGE = "language"
+    const val AUTO_SKIP_INTRO = "skipIntroAutomatically"
+    const val AUTO_PLAY_NEXT = "playNextAutomatically"
 }

@@ -17,6 +17,7 @@ import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.view.WindowManager
 import com.ks.streamflix.api.DeviceProfile
+import com.ks.streamflix.client.playback.Viewer
 import com.ks.streamflix.api.Trains
 import com.ks.utility.playbackengine.android.ExoPlayerEngine
 import com.ks.streamflix.api.DiscoveryApi
@@ -136,13 +137,14 @@ class AndroidHost(private val context: Context, override val isTv: Boolean, over
     override suspend fun discover() = discoverServers(port = if (isDev) DiscoveryApi.DEV_PORT else DiscoveryApi.PORT)
 
     @Composable
-    override fun Player(request: PlayRequest, onProgress: (Long, Long) -> Unit, onExit: (Long, Long) -> Unit, onFailure: (PlaybackProblem, Long) -> Boolean) =
+    override fun Player(request: PlayRequest, onProgress: (Long, Long) -> Unit, onExit: (Long, Long) -> Unit, onFailure: (PlaybackProblem, Long) -> Boolean, onNext: (Long, Viewer) -> Unit) =
         PlayerScreen(
             request, isTv, { JaiPlayerEngine(context) }, onProgress, onExit,
             // The chosen sound is remembered for the next video.
             sound = Sound.entries.firstOrNull { it.name == settings.getString(SOUND_SETTING) } ?: Sound.Original,
             onSound = { settings.putString(SOUND_SETTING, it.name) },
             onFailure = onFailure,
+            onNext = onNext,
         )
 
     @Composable

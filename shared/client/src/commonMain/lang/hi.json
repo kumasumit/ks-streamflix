@@ -119,5 +119,18 @@
   "client.photos.month.september": "सितंबर",
   "client.photos.month.october": "अक्तूबर",
   "client.photos.month.november": "नवंबर",
-  "client.photos.month.december": "दिसंबर"
+  "client.photos.month.december": "दिसंबर",
+  "client.player.skipIntro": "इंट्रो छोड़ें",
+  "client.player.skipRecap": "पिछली कहानी छोड़ें",
+  "client.player.nextEpisode": "अगला एपिसोड",
+  "client.player.nextIn": "अगला एपिसोड {seconds} सेकंड में",
+  "client.player.playNow": "अभी चलाएँ",
+  "client.player.watchCredits": "क्रेडिट देखें",
+  "client.player.stillWatching": "क्या आप अब भी देख रहे हैं?",
+  "client.player.keepWatching": "देखते रहें",
+  "client.player.stop": "रोकें",
+  "client.settings.autoSkip": "इंट्रो अपने-आप छोड़ें",
+  "client.settings.autoNext": "अगला एपिसोड अपने-आप चलाएँ",
+  "client.settings.on": "चालू",
+  "client.settings.off": "बंद"
 }

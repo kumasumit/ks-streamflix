@@ -119,5 +119,18 @@
   "client.photos.month.september": "September",
   "client.photos.month.october": "October",
   "client.photos.month.november": "November",
-  "client.photos.month.december": "December"
+  "client.photos.month.december": "December",
+  "client.player.skipIntro": "Skip intro",
+  "client.player.skipRecap": "Skip recap",
+  "client.player.nextEpisode": "Next episode",
+  "client.player.nextIn": "Next episode in {seconds} s",
+  "client.player.playNow": "Play now",
+  "client.player.watchCredits": "Watch credits",
+  "client.player.stillWatching": "Are you still watching?",
+  "client.player.keepWatching": "Keep watching",
+  "client.player.stop": "Stop",
+  "client.settings.autoSkip": "Skip intros automatically",
+  "client.settings.autoNext": "Play next episode automatically",
+  "client.settings.on": "On",
+  "client.settings.off": "Off"
 }

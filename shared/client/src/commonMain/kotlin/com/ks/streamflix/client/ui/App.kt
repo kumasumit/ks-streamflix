@@ -151,6 +151,7 @@ fun StreamflixApp(vm: AppViewModel, header: @Composable () -> Unit = {}) {
                             onProgress = { p, d -> vm.playbackProgress(screen.item, p, d) },
                             onExit = { p, d -> vm.playbackStopped(screen.item, p, d) },
                             onFailure = { problem, p -> vm.playbackFailed(screen.item, p, problem) },
+                            onNext = { d, viewer -> vm.playNext(screen.item, d, viewer) },
                         )
                     }
                     return@Surface

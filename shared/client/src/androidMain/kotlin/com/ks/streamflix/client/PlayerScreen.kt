@@ -62,6 +62,9 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -74,7 +77,22 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.ks.streamflix.api.MarkKind
+import com.ks.streamflix.client.playback.GuideRun
+import com.ks.streamflix.client.playback.GuideStep
+import com.ks.streamflix.client.playback.Prompt
+import com.ks.streamflix.client.playback.Viewer
 import com.ks.streamflix.client.resources.Res
+import com.ks.streamflix.client.resources.client_item_episode
+import com.ks.streamflix.client.resources.client_player_keep_watching
+import com.ks.streamflix.client.resources.client_player_next_episode
+import com.ks.streamflix.client.resources.client_player_next_in
+import com.ks.streamflix.client.resources.client_player_play_now
+import com.ks.streamflix.client.resources.client_player_skip_intro
+import com.ks.streamflix.client.resources.client_player_skip_recap
+import com.ks.streamflix.client.resources.client_player_still_watching
+import com.ks.streamflix.client.resources.client_player_stop
+import com.ks.streamflix.client.resources.client_player_watch_credits
 import com.ks.streamflix.client.resources.client_player_audio
 import com.ks.streamflix.client.resources.client_player_error
 import com.ks.streamflix.client.resources.client_player_converting
@@ -107,6 +125,7 @@ private const val SEEK_MS = 10_000L
 private const val PROGRESS_EVERY_MS = 10_000L
 private const val CONTROLS_HIDE_MS = 5_000L
 private const val ONE_PRESS_MS = 250L
+private const val GUIDE_EVERY_MS = 250L
 
 /** The speeds offered while watching. */
 private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f, 2.5f, 3f)
@@ -123,6 +142,10 @@ private class Choice(val label: String, val selected: Boolean, val choose: () ->
  * and the audio, subtitles, speed, sound and fit or fill choices. Remote and keyboard: OK or Space
  * plays and pauses, left and right seek 10 s, down picks the next audio track, up opens the
  * choices, Back closes them and then stops.
+ *
+ * With [PlayRequest.guide] (specs/plan-skip-intro-next.md) a Skip button or the Next episode card
+ * appears at the bottom right and takes the focus: OK uses it, Back hides it. [onNext] is then
+ * called instead of [onExit] when the next episode should follow.
  */
 @Composable
 fun PlayerScreen(
@@ -134,6 +157,7 @@ fun PlayerScreen(
     sound: Sound = Sound.Original,
     onSound: (Sound) -> Unit = {},
     onFailure: (PlaybackProblem, Long) -> Boolean = { _, _ -> false },
+    onNext: (durationMs: Long, viewer: Viewer) -> Unit = { _, _ -> },
 ) {
     var chosenSound by remember { mutableStateOf(sound) }
     val engine = remember {
@@ -162,6 +186,21 @@ fun PlayerScreen(
     var scrub by remember { mutableFloatStateOf(-1f) }
     var panelHeight by remember { mutableIntStateOf(0) }
 
+    val guide = remember { request.guide?.let(::GuideRun) }
+    var step by remember { mutableStateOf(GuideStep()) }
+    var asking by remember { mutableStateOf(request.guide?.askStillWatching == true) }
+    // The next episode was asked for: this player only waits to be replaced.
+    var left by remember { mutableStateOf(false) }
+    LaunchedEffect(engine) { if (asking) engine.pause() }
+
+    fun next() {
+        if (left || exited || guide == null) return
+        left = true
+        step = GuideStep()
+        engine.pause()
+        onNext(engine.state.value.durationMs, guide.viewer)
+    }
+
     fun exit() {
         if (exited) return
         exited = true
@@ -171,12 +210,13 @@ fun PlayerScreen(
         onExit(p, d)
     }
 
-    LaunchedEffect(state.ended) { if (state.ended) exit() }
+    LaunchedEffect(state.ended) { if (state.ended && !left) { if (guide?.nextAtEnd() == true) next() else exit() } }
     // The app is trying another way after a failure (a conversion).
     var retrying by remember { mutableStateOf(false) }
     // A failure may be the server refusing this device: saving the position finds that out at once.
     LaunchedEffect(state.error) {
-        if (state.error == null) return@LaunchedEffect
+        // After asking for the next episode, this one's conversion ends on the server: not a failure.
+        if (state.error == null || left) return@LaunchedEffect
         val at = engine.state.value.positionMs
         onProgress(at, engine.state.value.durationMs)
         state.problem?.let { retrying = onFailure(it, at) }
@@ -199,7 +239,10 @@ fun PlayerScreen(
 
     val root = remember { FocusRequester() }
     val firstOption = remember { FocusRequester() }
-    fun showControls() { hidden = false; controlsShownAt = System.currentTimeMillis() }
+    val promptFocus = remember { FocusRequester() }
+    // Not while a list, the row of choices or the question is on screen.
+    val prompt = step.prompt.takeIf { menu == null && !inOptions && !asking && !left && state.error == null }
+    fun showControls() { hidden = false; controlsShownAt = System.currentTimeMillis(); guide?.controlsShown() }
     fun togglePlay() { if (engine.state.value.playing) engine.pause() else engine.play(); showControls() }
     fun seek(by: Long) { engine.seekTo(engine.positionMs + by); showControls() }
     fun closeOptions() { inOptions = false; showControls(); runCatching { root.requestFocus() } }
@@ -215,9 +258,12 @@ fun PlayerScreen(
         val now = System.currentTimeMillis()
         if (now - backAt < ONE_PRESS_MS) return
         backAt = now
+        val shown = prompt
         when {
             menu != null -> { menu = null; showControls() }
             inOptions -> closeOptions()
+            // Back hides the Skip button, and on the card means "Watch credits".
+            shown != null && guide != null -> { guide.dismiss(shown); step = GuideStep() }
             else -> exit()
         }
     }
@@ -225,20 +271,55 @@ fun PlayerScreen(
 
     // `tick` is read so the controls hide by themselves.
     val recent = tick >= 0 && System.currentTimeMillis() - controlsShownAt < CONTROLS_HIDE_MS
-    val visible = menu != null || inOptions || (!hidden && (!playing || recent))
+    val visible = !asking && (menu != null || inOptions || (!hidden && (!playing || recent)))
+    if (guide != null) {
+        val controls by rememberUpdatedState(visible)
+        LaunchedEffect(engine) {
+            var last = System.currentTimeMillis()
+            while (true) {
+                val now = System.currentTimeMillis()
+                val s = engine.state.value
+                // Only once the video is open: before that the position is not yet where it starts.
+                if (!asking && !left && !exited && s.error == null && s.durationMs > 0) {
+                    val running = s.playing && menu == null && !inOptions
+                    val new = guide.update(s.positionMs, s.durationMs, running, now - last, controls)
+                    new.seekTo?.let(engine::seekTo)
+                    step = new
+                    if (new.playNext) next()
+                }
+                last = now
+                delay(GUIDE_EVERY_MS)
+            }
+        }
+    }
+    fun keepWatching() { guide?.interacted = true; asking = false; engine.play(); showControls() }
 
     Box(
         Modifier.fillMaxSize().background(Color.Black)
             .focusRequester(root)
+            // Any touch or key counts as someone watching.
+            .then(
+                if (guide == null) Modifier else Modifier.pointerInput(guide) {
+                    awaitPointerEventScope { while (true) { awaitPointerEvent(PointerEventPass.Initial); guide.interacted = true } }
+                },
+            )
             // On a focused button Compose takes Back to leave the focus group, so a list or the row
             // of choices is closed here, before the button sees the key.
             .onPreviewKeyEvent { e ->
-                if (e.key != Key.Back || (menu == null && !inOptions)) return@onPreviewKeyEvent false
+                if (e.type == KeyEventType.KeyDown) guide?.interacted = true
+                if (e.key != Key.Back || (menu == null && !inOptions && prompt == null && !asking)) return@onPreviewKeyEvent false
                 if (e.type == KeyEventType.KeyUp) back()
                 true
             }
             .onKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
+                // The question and the card have buttons side by side: left and right move between them.
+                if (asking) return@onKeyEvent when (e.key) {
+                    Key.MediaPlay, Key.MediaPlayPause -> { keepWatching(); true }
+                    Key.DirectionUp, Key.DirectionDown -> true
+                    else -> false
+                }
+                if (prompt is Prompt.Next && (e.key == Key.DirectionLeft || e.key == Key.DirectionRight)) return@onKeyEvent false
                 // In a list or the row of choices the arrows and OK belong to the focused button.
                 if (menu != null || inOptions) {
                     controlsShownAt = System.currentTimeMillis()
@@ -258,6 +339,7 @@ fun PlayerScreen(
             .focusable()
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                 when {
+                    asking -> Unit
                     menu != null -> menu = null
                     isTv -> togglePlay()
                     visible -> hidden = true
@@ -350,6 +432,29 @@ fun PlayerScreen(
             }
         }
 
+        if (prompt != null && guide != null) {
+            // Above the controls while they show.
+            val above = with(LocalDensity.current) { if (visible) panelHeight.toDp() else 0.dp }
+            val place = Modifier.align(Alignment.BottomEnd)
+                .then(if (visible) Modifier.padding(bottom = above) else Modifier.safeDrawingPadding())
+                .padding(horizontal = if (isTv) 48.dp else 16.dp, vertical = if (visible) 8.dp else if (isTv) 27.dp else 16.dp)
+            when (prompt) {
+                is Prompt.Skip -> {
+                    val label = stringResource(if (prompt.kind == MarkKind.RECAP) Res.string.client_player_skip_recap else Res.string.client_player_skip_intro)
+                    PlayerButton(label, label, place.focusRequester(promptFocus)) {
+                        engine.seekTo(guide.skip(prompt))
+                        step = GuideStep()
+                    }
+                }
+                is Prompt.Next -> NextCard(prompt, promptFocus, place, playNow = { guide.interacted = true; next() }) {
+                    guide.dismiss(prompt)
+                    step = GuideStep()
+                }
+            }
+        }
+
+        if (asking && !left) StillWatching(request.title, ::keepWatching) { exit() }
+
         menu?.let { open ->
             val off = stringResource(Res.string.client_subtitles_off)
             val sounds = Sound.entries.map { it to soundLabel(it) }
@@ -386,10 +491,13 @@ fun PlayerScreen(
         }
     }
     // The remote's focus: the player itself, or the row of choices while it is open.
-    LaunchedEffect(menu, inOptions) {
-        if (menu == null) {
+    // A prompt takes the focus when it appears, so OK uses it.
+    val promptShown = when (val p = prompt) { is Prompt.Skip -> p.kind.name; is Prompt.Next -> "next"; null -> null }
+    LaunchedEffect(menu, inOptions, promptShown, asking) {
+        // The question focuses its own button.
+        if (menu == null && !asking) {
             delay(50)
-            runCatching { if (inOptions) firstOption.requestFocus() else root.requestFocus() }
+            runCatching { if (inOptions) firstOption.requestFocus() else if (promptShown != null) promptFocus.requestFocus() else root.requestFocus() }
         }
     }
 }
@@ -424,6 +532,52 @@ private fun PlayerButton(text: String, description: String, modifier: Modifier =
     ) {
         Text(text, color = if (focused) Color.Black else Color.White, style = if (large) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleSmall, maxLines = 1)
     }
+}
+
+/** The next episode, bottom right: play it now, or watch the credits. */
+@Composable
+private fun NextCard(prompt: Prompt.Next, focus: FocusRequester, modifier: Modifier, playNow: () -> Unit, watchCredits: () -> Unit) {
+    val credits = remember { FocusRequester() }
+    Column(
+        modifier.widthIn(max = 420.dp).clip(RoundedCornerShape(16.dp)).background(Color.Black.copy(alpha = 0.85f)).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        val heading = prompt.secondsLeft?.let { stringResource(Res.string.client_player_next_in, it) } ?: stringResource(Res.string.client_player_next_episode)
+        Text(heading, color = Color.White, style = MaterialTheme.typography.titleMedium)
+        val item = prompt.item
+        val number = if (item.season != null && item.episode != null) stringResource(Res.string.client_item_episode, item.season!!, item.episode!!) + " · " else ""
+        Text(number + item.title, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val play = stringResource(Res.string.client_player_play_now)
+            val watch = stringResource(Res.string.client_player_watch_credits)
+            @OptIn(ExperimentalComposeUiApi::class)
+            PlayerButton(play, play, Modifier.focusRequester(focus).focusProperties { left = FocusRequester.Cancel; right = credits }, onClick = playNow)
+            @OptIn(ExperimentalComposeUiApi::class)
+            PlayerButton(watch, watch, Modifier.focusRequester(credits).focusProperties { left = focus; right = FocusRequester.Cancel }, onClick = watchCredits)
+        }
+    }
+}
+
+/** After several episodes without any input: the next one waits for an answer. */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun StillWatching(title: String, keep: () -> Unit, stop: () -> Unit) {
+    val first = remember { FocusRequester() }
+    val second = remember { FocusRequester() }
+    Column(
+        Modifier.padding(24.dp).clip(RoundedCornerShape(16.dp)).background(Color.Black.copy(alpha = 0.9f)).padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(stringResource(Res.string.client_player_still_watching), color = Color.White, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        Text(title, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val yes = stringResource(Res.string.client_player_keep_watching)
+            val no = stringResource(Res.string.client_player_stop)
+            PlayerButton(yes, yes, Modifier.focusRequester(first).focusProperties { left = FocusRequester.Cancel; right = second }, onClick = keep)
+            PlayerButton(no, no, Modifier.focusRequester(second).focusProperties { left = first; right = FocusRequester.Cancel }, onClick = stop)
+        }
+    }
+    LaunchedEffect(Unit) { delay(50); runCatching { first.requestFocus() } }
 }
 
 // `exit` of the focus properties is marked experimental in this Compose version.

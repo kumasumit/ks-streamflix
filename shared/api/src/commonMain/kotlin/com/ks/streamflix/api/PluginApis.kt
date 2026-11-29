@@ -305,3 +305,27 @@ data class AlbumName(val name: String)
 
 @Serializable
 data class AlbumPhotos(val itemIds: List<Long>)
+
+// ---- Plugin `playback-marks` (specs/plan-skip-intro-next.md) -------------------------------------
+
+/** What a marked part of an episode is. */
+@Serializable
+enum class MarkKind { INTRO, RECAP, CREDITS }
+
+/** Where a mark came from: the file's chapters, a comparison of the season's audio, or the owner. */
+@Serializable
+enum class MarkSource { CHAPTERS, SEASON, OWNER }
+
+/** A part of an item, in milliseconds from its start; [confidence] is 0 to 1. */
+@Serializable
+data class PlaybackMark(val kind: MarkKind, val startMs: Long, val endMs: Long, val source: MarkSource, val confidence: Double = 1.0)
+
+/** An item's marks, at most one of each kind. */
+@Serializable
+data class PlaybackMarks(val itemId: Long, val marks: List<PlaybackMark> = emptyList())
+
+object PlaybackMarksApi {
+    const val BASE = "${ApiV1.BASE}/plugins/playback-marks"
+    /** GET [PlaybackMarks]. */
+    fun item(id: Long) = "$BASE/items/$id"
+}

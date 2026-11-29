@@ -56,7 +56,7 @@ class DesktopHost(override val appVersion: String, override val settings: Settin
     override suspend fun discover() = discoverServers(port = DesktopVariant.current.port)
 
     @Composable
-    override fun Player(request: PlayRequest, onProgress: (Long, Long) -> Unit, onExit: (Long, Long) -> Unit, onFailure: (PlaybackProblem, Long) -> Boolean) = Unit
+    override fun Player(request: PlayRequest, onProgress: (Long, Long) -> Unit, onExit: (Long, Long) -> Unit, onFailure: (PlaybackProblem, Long) -> Boolean, onNext: (Long, com.ks.streamflix.client.playback.Viewer) -> Unit) = Unit
 
     override fun openExternally(url: String): Boolean =
         DesktopJaiPlayer.isInstalled() && DesktopJaiPlayer.open(url) ||

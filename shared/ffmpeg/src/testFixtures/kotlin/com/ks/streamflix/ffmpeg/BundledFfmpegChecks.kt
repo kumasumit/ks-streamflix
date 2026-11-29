@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 /**
  * Checks an FFmpeg build bundled in a desktop app (gradle/bundled-ffmpeg.gradle.kts) does what the
  * server needs, with nothing but itself: no GPL parts, a working H.264 encoder that is not libx264,
- * probing, keyframes, HLS in fragmented MP4 with AAC (as the transcode plugin makes it), a poster
+ * probing, keyframes, chapters, audio samples, HLS in fragmented MP4 with AAC (as the transcode plugin makes it), a poster
  * frame as JPEG, and text subtitles to WebVTT. The desktop modules' tests run it on the copy they bundle.
  */
 object BundledFfmpegChecks {
@@ -64,6 +64,18 @@ object BundledFfmpegChecks {
         assertNotNull(made, "HLS failed")
         assertTrue(File(hls, "init.mp4").length() > 0 && (hls.listFiles()?.count { it.name.endsWith(".m4s") } ?: 0) >= 1,
             "init segment and media segments; found: ${hls.listFiles()?.joinToString { "${it.name} (${it.length()})" }}")
+
+        // Chapters, and the sound as plain samples, as the playback-marks plugin reads them.
+        val titles = File(work, "chapters.txt").apply { writeText(";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1000\ntitle=Intro\n") }
+        val chaptered = File(work, "chaptered.mp4")
+        assertNotNull(runBlocking {
+            ff.ffmpegOutput(listOf("-i", clip.path, "-i", titles.path, "-map_metadata", "1", "-map_chapters", "1", "-c", "copy", "-y", Ffmpeg.path(chaptered.path)))
+        }, "chapters are written")
+        assertEquals(listOf("Intro"), runBlocking { ff.chapters(chaptered.toPath()) }?.map { it.title })
+        val samples = runBlocking {
+            ff.ffmpegOutput(listOf("-i", clip.path, "-map", "0:a:0", "-ac", "1", "-ar", "8000", "-c:a", "pcm_s16le", "-f", "s16le", "-"))
+        }
+        assertTrue((samples?.size ?: 0) > 8_000, "audio as 16-bit samples: ${samples?.size}")
 
         // One frame as a poster-shaped JPEG, as the frame-posters plugin takes it.
         val still = File(work, "poster.jpg")

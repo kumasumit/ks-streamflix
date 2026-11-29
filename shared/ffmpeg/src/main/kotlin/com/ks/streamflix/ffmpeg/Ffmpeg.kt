@@ -54,8 +54,23 @@ class Ffmpeg(val ffprobe: File?, val ffmpeg: File?) {
         }.sorted().toList()
     }
 
-    /** Runs ffmpeg with [args] and returns its standard output, or null on failure. */
-    suspend fun ffmpegOutput(args: List<String>, timeoutSeconds: Long = 120, lowPriority: Boolean = false): ByteArray? {
+    /** A chapter of a file, as its container names it. */
+    data class Chapter(val startMs: Long, val endMs: Long, val title: String)
+
+    /** [file]'s chapters (none for a file without them), or null when ffprobe is missing or fails. */
+    suspend fun chapters(file: Path): List<Chapter>? {
+        val probe = ffprobe ?: return null
+        val json = slots.withPermit {
+            withContext(Dispatchers.IO) { run(listOf(probe.path, "-v", "error", "-print_format", "json", "-show_chapters", file.toString()), 60) }
+        } ?: return null
+        return runCatching { parseChapters(json) }.getOrNull()
+    }
+
+    /**
+     * Runs ffmpeg with [args] and returns its standard output, or null on failure. The run is ended,
+     * and null returned, as soon as [abort] says so (asked a few times a second).
+     */
+    suspend fun ffmpegOutput(args: List<String>, timeoutSeconds: Long = 120, lowPriority: Boolean = false, abort: (() -> Boolean)? = null): ByteArray? {
         val exe = ffmpeg ?: return null
         return slots.withPermit {
             withContext(Dispatchers.IO) {
@@ -63,7 +78,13 @@ class Ffmpeg(val ffprobe: File?, val ffmpeg: File?) {
                     // `nice` is there on macOS and Linux; Windows has no such program.
                     val nice = if (lowPriority && File("/usr/bin/nice").canExecute()) listOf("/usr/bin/nice", "-n", "10") else emptyList()
                     val p = ProcessBuilder(nice + listOf(exe.path, "-nostdin", "-v", "error") + args).redirectError(ProcessBuilder.Redirect.DISCARD).start()
+                    val watcher = abort?.let { stop ->
+                        kotlin.concurrent.thread(isDaemon = true, name = "streamflix-ffmpeg-abort") {
+                            runCatching { while (p.isAlive) { if (stop()) p.destroyForcibly(); Thread.sleep(200) } }
+                        }
+                    }
                     val out = p.inputStream.readBytes()
+                    watcher?.interrupt()
                     if (!p.waitFor(timeoutSeconds, TimeUnit.SECONDS)) { p.destroyForcibly(); null }
                     else if (p.exitValue() == 0) out else null
                 }.getOrNull()
@@ -160,6 +181,17 @@ class Ffmpeg(val ffprobe: File?, val ffmpeg: File?) {
             val out = p.inputStream.bufferedReader().readText()
             if (!p.waitFor(timeoutSeconds, TimeUnit.SECONDS)) { p.destroyForcibly(); null } else if (p.exitValue() == 0) out else null
         }.getOrNull()
+
+        /** Turns ffprobe's JSON (`-show_chapters`) into [Chapter]s. */
+        fun parseChapters(json: String): List<Chapter> {
+            val chapters = ApiV1.json.parseToJsonElement(json).jsonObject["chapters"] as? JsonArray ?: return emptyList()
+            return chapters.mapNotNull { element ->
+                val c = element.jsonObject
+                fun seconds(key: String) = c[key]?.jsonPrimitive?.contentOrNull?.toDoubleOrNull()?.let { (it * 1000).toLong() }
+                val title = (c["tags"] as? JsonObject)?.get("title")?.jsonPrimitive?.contentOrNull.orEmpty()
+                Chapter(seconds("start_time") ?: return@mapNotNull null, seconds("end_time") ?: return@mapNotNull null, title)
+            }
+        }
 
         /** Turns ffprobe's JSON (`-show_format -show_streams`) into [MediaInfo]. */
         fun parseProbe(itemId: Long, json: String): MediaInfo {

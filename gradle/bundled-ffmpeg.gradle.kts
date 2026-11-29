@@ -32,10 +32,10 @@ val commonFlags = listOf(
     "--enable-shared", "--disable-static", "--disable-autodetect",
     "--disable-doc", "--disable-ffplay", "--disable-network", "--disable-avdevice", "--disable-indevs", "--disable-outdevs",
     "--disable-protocols", "--enable-protocol=file,pipe,fd",
-    "--disable-muxers", "--enable-muxer=hls,mp4,webvtt,null,image2",
+    "--disable-muxers", "--enable-muxer=hls,mp4,webvtt,null,image2,pcm_s16le", // pcm_s16le: audio compared for intros
     "--enable-zlib",
 )
-val commonEncoders = "aac,webvtt,mjpeg" // mjpeg: posters made from a frame
+val commonEncoders = "aac,webvtt,mjpeg,pcm_s16le" // mjpeg: posters made from a frame
 val commonFilters = "scale,crop,format,overlay,aresample,aformat,anull,null,setpts,fps,xstack" // xstack: HEIC photos are stored in tiles
 val configureFlags: List<String> = when {
     isMac -> commonFlags + listOf(

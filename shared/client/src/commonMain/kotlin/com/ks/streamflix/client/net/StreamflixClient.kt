@@ -13,6 +13,8 @@ import com.ks.streamflix.api.PhotoMonths
 import com.ks.streamflix.api.PhotoPage
 import com.ks.streamflix.api.PhotosApi
 import com.ks.streamflix.api.PlaybackDecision
+import com.ks.streamflix.api.PlaybackMarks
+import com.ks.streamflix.api.PlaybackMarksApi
 import com.ks.streamflix.api.PlaybackRequest
 import com.ks.streamflix.api.TranscodeApi
 import com.ks.streamflix.api.DetailsApi
@@ -126,6 +128,9 @@ class StreamflixClient(private val transport: HttpTransport, val server: String,
     suspend fun playback(id: Long, request: PlaybackRequest): PlaybackDecision =
         send("POST", TranscodeApi.playback(id), ApiV1.json.encodeToString(request))
     suspend fun stopSession(sessionId: String) { runCatching { raw("DELETE", TranscodeApi.session(sessionId), null) } }
+
+    // Plugin `playback-marks` on the server (phase 2, train A).
+    suspend fun playbackMarks(id: Long): PlaybackMarks = get(PlaybackMarksApi.item(id))
 
     // Plugin `photos` on the server. A server without this API answers 404: the apps then show a plain grid.
     suspend fun photoTimeline(libraryId: Long, cursor: String? = null, limit: Int = PhotosApi.DEFAULT_LIMIT): PhotoPage =

@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import com.ks.streamflix.api.DeviceProfile
 import com.ks.streamflix.api.DiscoveryApi
 import com.ks.streamflix.client.net.HttpTransport
+import com.ks.streamflix.client.playback.PlayGuide
+import com.ks.streamflix.client.playback.Viewer
 import com.ks.streamflix.client.settings.SettingsStore
 
 /** A server found on the home network. */
@@ -51,6 +53,8 @@ data class PlayRequest(
     val serverPins: Set<String> = emptySet(),
     /** The player failed on what it was given: the server is asked to convert it. */
     val convert: Boolean = false,
+    /** Skip buttons and Next episode (phase 2, train A: plugin `playback-marks`); null: none. */
+    val guide: PlayGuide? = null,
 )
 
 /** Why the built-in player could not play. */
@@ -103,6 +107,7 @@ interface PlatformHost {
     /**
      * The full-screen player. Calls [onProgress] about every 10 s and [onExit] with the last position.
      * [onFailure] is told when it cannot play; true means the app is trying another way.
+     * [onNext] asks for the request's next episode instead of leaving (only with [PlayRequest.guide]).
      */
     @Composable
     fun Player(
@@ -110,6 +115,7 @@ interface PlatformHost {
         onProgress: (positionMs: Long, durationMs: Long) -> Unit,
         onExit: (positionMs: Long, durationMs: Long) -> Unit,
         onFailure: (problem: PlaybackProblem, positionMs: Long) -> Boolean,
+        onNext: (durationMs: Long, viewer: Viewer) -> Unit,
     )
 
     /** Keeps the screen on while this is composed (a slideshow). */

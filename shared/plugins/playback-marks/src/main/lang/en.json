@@ -1,0 +1,22 @@
+{
+  "marks.page.title": "Skip intro and credits",
+  "marks.page.help": "StreamFlix finds intros, recaps and end credits from each file’s chapters and by comparing the sound of a season’s episodes, while nobody is watching. Your own marks come first.",
+  "marks.page.noFfmpeg": "FFmpeg wasn’t found, so nothing can be detected. Your own marks still work.",
+  "marks.page.noSeries": "No series yet. Add a TV shows library.",
+  "marks.page.season": "Season {season}",
+  "marks.page.wholeSeason": "Every episode of this season",
+  "marks.page.episodes": "Episodes",
+  "marks.page.timeHelp": "Times as minutes and seconds, for example 0:58.",
+  "marks.page.kind": "Part",
+  "marks.page.start": "From",
+  "marks.page.end": "To",
+  "marks.page.remove": "Remove",
+  "marks.page.none": "Nothing marked.",
+  "marks.kind.intro": "Intro",
+  "marks.kind.recap": "Recap",
+  "marks.kind.credits": "End credits",
+  "marks.source.chapters": "from chapters",
+  "marks.source.season": "found by comparing episodes",
+  "marks.source.owner": "your mark",
+  "marks.error.times": "Enter both times, with the end after the start."
+}

@@ -1,0 +1,22 @@
+{
+  "marks.page.title": "इंट्रो और क्रेडिट",
+  "marks.page.help": "StreamFlix हर फ़ाइल के चैप्टर से और सीज़न के एपिसोड की आवाज़ मिलाकर इंट्रो, पिछली कहानी और अंत के क्रेडिट खोजता है, जब कोई देख न रहा हो। आपके अपने निशान सबसे पहले माने जाते हैं।",
+  "marks.page.noFfmpeg": "FFmpeg नहीं मिला, इसलिए कुछ अपने-आप नहीं खोजा जा सकता। आपके अपने निशान फिर भी काम करते हैं।",
+  "marks.page.noSeries": "अभी कोई सीरीज़ नहीं है। टीवी शो की लाइब्रेरी जोड़ें।",
+  "marks.page.season": "सीज़न {season}",
+  "marks.page.wholeSeason": "इस सीज़न का हर एपिसोड",
+  "marks.page.episodes": "एपिसोड",
+  "marks.page.timeHelp": "समय मिनट और सेकंड में, जैसे 0:58।",
+  "marks.page.kind": "हिस्सा",
+  "marks.page.start": "कहाँ से",
+  "marks.page.end": "कहाँ तक",
+  "marks.page.remove": "हटाएं",
+  "marks.page.none": "कोई निशान नहीं।",
+  "marks.kind.intro": "इंट्रो",
+  "marks.kind.recap": "पिछली कहानी",
+  "marks.kind.credits": "अंत के क्रेडिट",
+  "marks.source.chapters": "चैप्टर से",
+  "marks.source.season": "एपिसोड मिलाकर मिला",
+  "marks.source.owner": "आपका निशान",
+  "marks.error.times": "दोनों समय लिखें, अंत शुरू के बाद हो।"
+}

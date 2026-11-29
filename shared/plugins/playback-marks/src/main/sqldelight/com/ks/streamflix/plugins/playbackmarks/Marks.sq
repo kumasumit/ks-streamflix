@@ -1,0 +1,109 @@
+-- The plugin's own database, playback-marks.db (specs/plan-skip-intro-next.md). Items belong to the
+-- core's database, so rows carry the file's size: an id given to another file never gets its marks.
+
+-- Marks found by the server: from chapters or from the season comparison.
+CREATE TABLE detected (
+    item_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    source TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    start_ms INTEGER NOT NULL,
+    end_ms INTEGER NOT NULL,
+    confidence REAL NOT NULL,
+    PRIMARY KEY (item_id, kind, source)
+);
+
+-- Files whose chapters have been read.
+CREATE TABLE chapters_read (
+    item_id INTEGER NOT NULL PRIMARY KEY,
+    size INTEGER NOT NULL,
+    modified INTEGER NOT NULL
+);
+
+-- The fingerprint of the first ('head') or last ('tail') minutes of an episode's audio.
+CREATE TABLE fingerprint (
+    item_id INTEGER NOT NULL,
+    part TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    modified INTEGER NOT NULL,
+    offset_ms INTEGER NOT NULL,
+    data BLOB NOT NULL,
+    PRIMARY KEY (item_id, part)
+);
+
+-- Seasons already compared; the signature names the files, so a new episode starts a new comparison.
+CREATE TABLE season_compared (
+    library_id INTEGER NOT NULL,
+    series TEXT NOT NULL,
+    season INTEGER NOT NULL,
+    signature TEXT NOT NULL,
+    PRIMARY KEY (library_id, series, season)
+);
+
+-- The owner's marks: for one episode, or for every episode of a season.
+CREATE TABLE owner_item (
+    item_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    start_ms INTEGER NOT NULL,
+    end_ms INTEGER NOT NULL,
+    PRIMARY KEY (item_id, kind)
+);
+
+CREATE TABLE owner_season (
+    library_id INTEGER NOT NULL,
+    series TEXT NOT NULL,
+    season INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    start_ms INTEGER NOT NULL,
+    end_ms INTEGER NOT NULL,
+    PRIMARY KEY (library_id, series, season, kind)
+);
+
+detectedFor:
+SELECT * FROM detected WHERE item_id = ? AND size = ?;
+
+putDetected:
+INSERT OR REPLACE INTO detected(item_id, kind, source, size, start_ms, end_ms, confidence) VALUES (?, ?, ?, ?, ?, ?, ?);
+
+clearDetected:
+DELETE FROM detected WHERE item_id = ? AND source = ?;
+
+clearDetectedKind:
+DELETE FROM detected WHERE item_id = ? AND source = ? AND kind = ?;
+
+chaptersRead:
+SELECT * FROM chapters_read WHERE item_id = ?;
+
+putChaptersRead:
+INSERT OR REPLACE INTO chapters_read(item_id, size, modified) VALUES (?, ?, ?);
+
+fingerprintFor:
+SELECT * FROM fingerprint WHERE item_id = ? AND part = ?;
+
+putFingerprint:
+INSERT OR REPLACE INTO fingerprint(item_id, part, size, modified, offset_ms, data) VALUES (?, ?, ?, ?, ?, ?);
+
+seasonSignature:
+SELECT signature FROM season_compared WHERE library_id = ? AND series = ? AND season = ?;
+
+putSeasonCompared:
+INSERT OR REPLACE INTO season_compared(library_id, series, season, signature) VALUES (?, ?, ?, ?);
+
+ownerForItem:
+SELECT * FROM owner_item WHERE item_id = ? AND size = ?;
+
+putOwnerItem:
+INSERT OR REPLACE INTO owner_item(item_id, kind, size, start_ms, end_ms) VALUES (?, ?, ?, ?, ?);
+
+removeOwnerItem:
+DELETE FROM owner_item WHERE item_id = ? AND kind = ?;
+
+ownerForSeason:
+SELECT * FROM owner_season WHERE library_id = ? AND series = ? AND season = ?;
+
+putOwnerSeason:
+INSERT OR REPLACE INTO owner_season(library_id, series, season, kind, start_ms, end_ms) VALUES (?, ?, ?, ?, ?, ?);
+
+removeOwnerSeason:
+DELETE FROM owner_season WHERE library_id = ? AND series = ? AND season = ? AND kind = ?;
