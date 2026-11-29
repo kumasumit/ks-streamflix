@@ -92,6 +92,8 @@ data class Item(
     val size: Long,
     /** The file's extension in lower case (`mkv`, `mp4`), for the client's direct-play decision. */
     val container: String,
+    /** False while its drive or folder is not connected: it is listed as unavailable, never removed for that. */
+    val available: Boolean = true,
 )
 
 @Serializable

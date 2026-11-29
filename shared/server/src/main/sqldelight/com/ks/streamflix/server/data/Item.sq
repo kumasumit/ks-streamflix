@@ -40,8 +40,8 @@ DELETE FROM item WHERE id = ?;
 setAvailable:
 UPDATE item SET available = ? WHERE id = ?;
 
-setLibraryAvailable:
-UPDATE item SET available = ? WHERE library_id = ? AND path LIKE ? ESCAPE '\';
+setPath:
+UPDATE item SET path = ? WHERE id = ?;
 
 setFingerprint:
 UPDATE item SET fingerprint = ? WHERE id = ?;

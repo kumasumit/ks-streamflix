@@ -27,13 +27,13 @@ import kotlin.io.path.isDirectory
 /**
  * Plugin `folder-watch`: watches every library folder (and the folders inside) and rescans a library
  * [quietMillis] after its files stop changing, so a film copied in appears without a manual scan.
- * New libraries are picked up within a minute; every library is also rescanned every
+ * New libraries, and drives plugged in or pulled out, are noticed within 10 seconds; every library is also rescanned every
  * [fullRescanMillis], for changes the system did not report (network drives).
  */
 class FolderWatchPlugin(
     private val quietMillis: Long = 10_000,
     private val fullRescanMillis: Long = 6 * 60 * 60 * 1000L,
-    private val libraryCheckMillis: Long = 60_000,
+    private val libraryCheckMillis: Long = 10_000,
 ) : ServerPlugin {
     override val id = "folder-watch"
 
@@ -70,11 +70,30 @@ class FolderWatchPlugin(
             })?.cancel()
         }
 
+        // Which folders were there at the last check: a drive plugged in or pulled out is noticed.
+        val present = ConcurrentHashMap<Pair<Long, String>, Boolean>()
+
+        /** Stops watching [root] (its drive is gone), so it is registered again when it returns. */
+        fun unregister(root: Path) {
+            keys.entries.filter { it.value.second.startsWith(root) }.forEach { (key, value) -> key.cancel(); keys.remove(key); watched.remove(value.second) }
+        }
+
         context.onStarted {
             watcher = FileSystems.getDefault().newWatchService()
             scope.launch {
                 while (isActive) {
-                    runCatching { libraries.libraries().forEach { lib -> lib.folders.forEach { register(lib.id, Paths.get(it)) } } }
+                    runCatching {
+                        libraries.libraries().forEach { lib ->
+                            lib.folders.forEach { folder ->
+                                val root = Paths.get(folder)
+                                val there = root.isDirectory()
+                                val before = present.put(lib.id to folder, there)
+                                if (there) register(lib.id, root) else unregister(root)
+                                // Changed since the last check: rescan marks its items unavailable, or available again.
+                                if (before != null && before != there) scheduleScan(lib.id)
+                            }
+                        }
+                    }
                     delay(libraryCheckMillis)
                 }
             }

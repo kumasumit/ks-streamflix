@@ -30,7 +30,7 @@ class WatchStatePlugin : ClientPlugin {
             override var items by mutableStateOf<List<Item>>(emptyList())
 
             override suspend fun refresh(client: StreamflixClient) {
-                items = runCatching { client.continueWatching().map { it.item } }.getOrDefault(emptyList())
+                items = runCatching { client.continueWatching().map { it.item }.filter { it.available } }.getOrDefault(emptyList())
             }
 
             @Composable

@@ -222,7 +222,8 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
 
     private suspend fun loadRows() {
         val c = client ?: return
-        val rows = c.libraries().map { LibraryRow(it, c.items(it.id)) }
+        // Home rows show what can be played now; a library page lists the rest, marked unavailable.
+        val rows = c.libraries().map { LibraryRow(it, c.items(it.id).filter { item -> item.available }) }
         _state.update { it.copy(rows = rows) }
     }
 

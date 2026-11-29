@@ -400,7 +400,7 @@ private class Pages(private val core: Core, private val strings: Strings) {
         // The poster, when a metadata plugin has one (the image is hidden when there is none).
         append("<li><a class=item href=\"/watch/${item.id}\"><img class=thumb alt=\"\" loading=lazy src=\"/api/v1/items/${item.id}/image/poster?width=160\" onerror=\"this.remove()\">")
             .esc(displayTitle(lang, item)).append("</a>")
-        append("<span class=muted>").esc(item.container.uppercase()).append("</span></li>")
+        append("<span class=muted>").esc(if (item.available) item.container.uppercase() else t(lang, "web.item.unavailable")).append("</span></li>")
     }
 
     private fun displayTitle(lang: Language, item: Item): String = when (item.kind) {

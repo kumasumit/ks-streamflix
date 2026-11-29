@@ -15,7 +15,7 @@ import com.ks.streamflix.api.Library as ApiLibrary
 import com.ks.streamflix.api.User as ApiUser
 
 /** A library item with the server-only fields the API does not show. */
-data class StoredItem(val item: ApiItem, val path: String, val modified: Long)
+data class StoredItem(val item: ApiItem, val path: String, val modified: Long, val addedAt: Long = 0, val fingerprint: String? = null)
 
 data class StoredUser(val user: ApiUser, val passwordHash: String)
 
@@ -156,6 +156,24 @@ class Store private constructor(url: String) : AutoCloseable {
 
     private fun folders(libraryId: Long) = db.libraryQueries.folders(libraryId).executeAsList()
 
+    /** A library folder with the volume it was last seen on. */
+    data class StoredFolder(val libraryId: Long, val path: String, val volumeId: String?, val volumePath: String?)
+
+    fun foldersWithVolume(): List<StoredFolder> = db.libraryQueries.foldersWithVolume().executeAsList().map {
+        StoredFolder(it.library_id, it.path, it.volume_id, it.volume_path)
+    }
+
+    fun setFolderVolume(libraryId: Long, path: String, volumeId: String, volumePath: String) =
+        db.libraryQueries.setFolderVolume(volumeId, volumePath, libraryId, path)
+
+    /** The folder moved (another drive letter or mount point): its path and its items' paths follow. */
+    fun moveFolder(libraryId: Long, from: String, to: String, separator: String) = db.transaction {
+        db.libraryQueries.moveFolder(to, libraryId, from)
+        items(libraryId).filter { it.path.startsWith(from + separator) }.forEach {
+            db.itemQueries.setPath(to + it.path.removePrefix(from), it.item.id)
+        }
+    }
+
     // ---- Items -----------------------------------------------------------------------------------
 
     fun items(libraryId: Long): List<StoredItem> = db.itemQueries.itemsInLibrary(libraryId).executeAsList().map { it.toStored() }
@@ -183,6 +201,22 @@ class Store private constructor(url: String) : AutoCloseable {
         db.itemQueries.deleteItem(id)
     }
 
+    fun setAvailable(id: Long, available: Boolean) {
+        db.itemQueries.setAvailable(if (available) 1 else 0, id)
+    }
+
+    fun setFingerprint(id: Long, fingerprint: String) {
+        db.itemQueries.setFingerprint(fingerprint, id)
+    }
+
+    /** A moved or renamed file keeps its item (and so its watch progress). */
+    fun moveItem(id: Long, path: String, size: Long, modified: Long, name: ParsedName) {
+        db.itemQueries.movedItem(
+            path, size, modified, name.kind.name, name.title, name.year?.toLong(), name.series,
+            name.season?.toLong(), name.episode?.toLong(), id,
+        )
+    }
+
     private fun Item.toStored() = StoredItem(
         ApiItem(
             id = id,
@@ -195,8 +229,11 @@ class Store private constructor(url: String) : AutoCloseable {
             episode = episode?.toInt(),
             size = size,
             container = path.substringAfterLast('.', "").lowercase(),
+            available = available == 1L,
         ),
         path,
         modified,
+        added_at,
+        fingerprint,
     )
 }

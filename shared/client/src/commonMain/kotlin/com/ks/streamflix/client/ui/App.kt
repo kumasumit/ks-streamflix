@@ -91,6 +91,8 @@ import com.ks.streamflix.client.resources.client_settings_sign_out
 import com.ks.streamflix.client.resources.client_settings_user
 import com.ks.streamflix.client.resources.client_settings_version
 import com.ks.streamflix.client.resources.client_sign_in_heading
+import com.ks.streamflix.client.resources.client_item_unavailable
+import com.ks.streamflix.client.resources.client_item_drive_missing
 import com.ks.streamflix.client.resources.client_pair_heading
 import com.ks.streamflix.client.resources.client_pair_intro
 import com.ks.streamflix.client.resources.client_pair_pin
@@ -337,6 +339,7 @@ private fun DetailScreen(vm: AppViewModel, state: UiState, item: Item) {
             item.year != null -> Muted(item.year.toString())
         }
         Muted("${item.container.uppercase()} · ${formatSize(item.size)}")
+        if (!item.available) Text(stringResource(Res.string.client_item_drive_missing), color = MaterialTheme.colorScheme.error)
         // Play and Resume come first, so a long section below (subtitles, details) never hides them;
         // the row scrolls sideways rather than squeezing a button's label.
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -430,7 +433,7 @@ fun ItemCard(item: Item, modifier: Modifier = Modifier, focus: Boolean = false, 
             else Text((item.series ?: item.title).take(1).uppercase(), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text(displayTitle(item), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(subtitle(item), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Text(if (item.available) subtitle(item) else stringResource(Res.string.client_item_unavailable), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
     LaunchedEffect(focus) { if (focus) runCatching { requester.requestFocus() } }
 }

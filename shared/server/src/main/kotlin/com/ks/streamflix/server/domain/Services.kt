@@ -9,6 +9,7 @@ import com.ks.streamflix.api.LibraryKind
 import com.ks.streamflix.api.ScanResult
 import com.ks.streamflix.api.User
 import com.ks.streamflix.server.data.Store
+import com.ks.streamflix.server.data.StoredItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -190,7 +191,7 @@ class AuthService(
 }
 
 /** Libraries, their items, and scanning. */
-class LibraryService(private val store: Store) {
+class LibraryService(private val store: Store, private val volumes: Volumes = Volumes.system()) {
     private val scanLock = Mutex()
     private val scanListeners = CopyOnWriteArrayList<suspend (Library, ScanResult) -> Unit>()
 
@@ -257,13 +258,63 @@ class LibraryService(private val store: Store) {
 
     /** Scans [libraryId]: adds new files, updates changed ones, removes missing ones. One scan at a time. */
     suspend fun scan(libraryId: Long): ScanResult {
-        val library = library(libraryId)
-        val result = scanLock.withLock {
+        val (library, result) = scanLock.withLock {
+            val library = relink(library(libraryId))
             val (found, missing) = io { walk(library) }
-            store.run { write(library, found, missing) }
+            val existing = store.run { items(library.id) }
+            val moves = io { findMoves(library, existing, found, missing) }
+            val result = store.run { write(library, found, missing, moves) }
+            fingerprint(library.id)
+            library to result
         }
         scanListeners.forEach { it(library, result) }
         return result
+    }
+
+    /** Remembers each present folder's volume, and moves a missing folder to where its volume is now mounted. */
+    private suspend fun relink(library: Library): Library {
+        val stored = store.run { foldersWithVolume() }.filter { it.libraryId == library.id }
+        for (folder in stored) {
+            val path = Paths.get(folder.path)
+            if (io { path.isDirectory() }) {
+                if (folder.volumeId == null) io { volumes.identify(path) }?.let { (id, inside) -> store.run { setFolderVolume(library.id, folder.path, id, inside) } }
+            } else if (folder.volumeId != null && folder.volumePath != null) {
+                val moved = io { volumes.mountOf(folder.volumeId)?.resolve(folder.volumePath)?.takeIf { it.isDirectory() }?.toRealPath() } ?: continue
+                store.run { moveFolder(library.id, folder.path, moved.toString(), moved.fileSystem.separator) }
+            }
+        }
+        return library(library.id)
+    }
+
+    private fun under(path: String, folder: String): Boolean = Paths.get(path).startsWith(Paths.get(folder))
+
+    /**
+     * Items whose file vanished from a present folder, matched to where the same file is now: same
+     * size and the same first and last megabyte. The match is a new file, or one added after the
+     * vanished item (a copy that finished before the original was deleted). Item id → new path.
+     */
+    private fun findMoves(library: Library, existing: List<StoredItem>, found: Map<String, Found>, missing: List<String>): Map<Long, String> {
+        val gone = existing.filter { it.path !in found && it.fingerprint != null && missing.none { m -> under(it.path, m) } }
+        if (gone.isEmpty()) return emptyMap()
+        val known = existing.associateBy { it.path }
+        val moves = LinkedHashMap<Long, String>()
+        val taken = HashSet<String>()
+        for (old in gone) {
+            val candidates = found.values.filter { f -> f.size == old.item.size && f.path !in taken && (known[f.path]?.let { it.addedAt > old.addedAt } ?: true) }
+            val match = candidates.firstOrNull { (known[it.path]?.fingerprint ?: fingerprintOf(Paths.get(it.path))) == old.fingerprint } ?: continue
+            moves[old.item.id] = match.path
+            taken += match.path
+        }
+        return moves
+    }
+
+    /** Fingerprints the items that have none yet (each reads at most 2 MB). */
+    private suspend fun fingerprint(libraryId: Long) {
+        val todo = store.run { items(libraryId) }.filter { it.fingerprint == null && it.item.available }
+        for (item in todo) {
+            val print = io { fingerprintOf(Paths.get(item.path)) } ?: continue
+            store.run { setFingerprint(item.item.id, print) }
+        }
     }
 
     private data class Found(val path: String, val size: Long, val modified: Long, val name: ParsedName)
@@ -299,25 +350,41 @@ class LibraryService(private val store: Store) {
         return found to missing
     }
 
-    private fun Store.write(library: Library, found: Map<String, Found>, missing: List<String>): ScanResult {
+    private fun Store.write(library: Library, found: Map<String, Found>, missing: List<String>, moves: Map<Long, String>): ScanResult {
         var added = 0
         var updated = 0
         var removed = 0
         transaction {
-            val existing = items(library.id).associateBy { it.path }
+            var existing = items(library.id)
+            // Moved or renamed files keep their items (and watch progress).
+            for ((id, path) in moves) {
+                val f = found.getValue(path)
+                existing.firstOrNull { it.path == path }?.let { removeItem(it.item.id) }
+                moveItem(id, path, f.size, f.modified, f.name)
+                updated++
+            }
+            if (moves.isNotEmpty()) existing = items(library.id)
+            val byPath = existing.associateBy { it.path }
             for (f in found.values) {
-                val old = existing[f.path]
+                val old = byPath[f.path]
                 when {
                     old == null -> { insertItem(library.id, f.path, f.size, f.modified, f.name); added++ }
                     // Changed files, and items whose name a newer version of the parser reads differently.
                     old.item.size != f.size || old.modified != f.modified || !sameName(old.item, f.name) -> {
                         updateItem(old.item.id, f.size, f.modified, f.name); updated++
+                        if (!old.item.available) setAvailable(old.item.id, true)
                     }
+                    !old.item.available -> setAvailable(old.item.id, true)
                 }
             }
-            // A missing folder (an unplugged drive) never empties the library.
-            if (missing.isEmpty()) {
-                for ((path, old) in existing) if (path !in found) { removeItem(old.item.id); removed++ }
+            for ((path, old) in byPath) {
+                if (path in found) continue
+                // A missing folder (an unplugged drive) never removes its items: they are unavailable until it is back.
+                if (missing.any { under(path, it) }) {
+                    if (old.item.available) setAvailable(old.item.id, false)
+                } else {
+                    removeItem(old.item.id); removed++
+                }
             }
         }
         return ScanResult(added, updated, removed, missing)
@@ -327,6 +394,22 @@ class LibraryService(private val store: Store) {
 private fun sameName(item: Item, name: ParsedName) =
     item.kind == name.kind && item.title == name.title && item.year == name.year &&
         item.series == name.series && item.season == name.season && item.episode == name.episode
+
+/** A file's fingerprint: its size and a SHA-256 of its first and last megabyte; null when it cannot be read. */
+fun fingerprintOf(file: Path): String? = runCatching {
+    java.nio.channels.FileChannel.open(file, java.nio.file.StandardOpenOption.READ).use { channel ->
+        val size = channel.size()
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        val chunk = 1L shl 20
+        for ((start, length) in listOf(0L to minOf(chunk, size), maxOf(0L, size - chunk) to minOf(chunk, size))) {
+            val buffer = java.nio.ByteBuffer.allocate(length.toInt())
+            while (buffer.hasRemaining() && channel.read(buffer, start + buffer.position()) >= 0) { /* read on */ }
+            buffer.flip()
+            digest.update(buffer)
+        }
+        "$size:" + digest.digest().joinToString("") { "%02x".format(it) }
+    }
+}.getOrNull()
 
 private suspend fun <T> io(block: () -> T): T = withContext(Dispatchers.IO) { block() }
 

@@ -39,5 +39,6 @@
   "web.devices.pair": "Pair a device",
   "web.devices.enterPin": "In the StreamFlix app, choose this server and enter this PIN. The device will watch as {user}.",
   "web.devices.expires": "Valid for {minutes} more minutes, for one device. Three wrong PINs end it.",
-  "web.devices.closed": "No pairing is open: the device has paired, the PIN expired, or it was entered wrongly three times."
+  "web.devices.closed": "No pairing is open: the device has paired, the PIN expired, or it was entered wrongly three times.",
+  "web.item.unavailable": "Drive not connected"
 }
