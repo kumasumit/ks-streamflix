@@ -1,4 +1,5 @@
 # 2026-11-29
+- progress: DEV build 1.5.0 at `e060e8a` (pin `be62c80`, detail screen fix), rechecked on the TV and the Pixel; CI passes at `26b1923`.
 * **Update**: [Playback engine](playback-engine.md): the `ks-jaiplayer` pin moves to `be62c80` (HLS in the module); StreamFlix declares no Media3 library of its own. The detail screen puts Play and Resume first and scrolls the subtitle row sideways.
 - progress: DEV build 1.5.0 (player on JaiPlayer's playback module) checked on the Pixel 11 and the Lumio TV; findings outside the player recorded.
 * **Update**: [DEV builds side by side](dev-variant.md): a production build takes its version from the tag only, and a check after each release packaging task fails the release build before publishing when a built file reports `-dev` or another version (after JaiPlayer 1.12.0 shipped with a DEV version).

@@ -22,24 +22,23 @@ In the suite's active group (authorized by the owner 2026-11-29). The phone and 
 
 ## DEV build 1.5.0 (2026-11-29)
 
-[Run 46231077081](https://github.com/kumasumit/ks-streamflix/actions/runs/46231077081), commit `05da348` (all four builds succeeded): the player on JaiPlayer's playback module (submodule `ks-jaiplayer/` at `a926a89`). Later commits change only the release version checks (`04f8cba`, `7c5319e`), not the apps.
+[Run 46235959021](https://github.com/kumasumit/ks-streamflix/actions/runs/46235959021), commit `e060e8a` (all four builds succeeded; it replaces run 46231077081 at `05da348`): the player on JaiPlayer's playback module, pinned to its HLS commit `be62c80`; the detail screen keeps Play and Resume visible. The one later commit (`26b1923`) changes only the release version check. [CI](https://github.com/kumasumit/ks-streamflix/actions/runs/46236169407) passes on Linux, Windows and macOS at `26b1923`.
 
 **APK size:** phone 3.17 MB, Google TV 3.17 MB, against 1.96 MB in v1.3.1 (+1.2 MB, the module's FFmpeg AC-3 / E-AC-3 decoder).
 
-**Device check passed** (DEV beside production 1.3.1 on both; DEV server on the Mac):
+**Device check passed** (DEV beside production 1.3.1 on both; DEV server on the Mac; full check on `05da348`, recheck on `e060e8a`: the 53-track episode and a one-track film on the TV and the Pixel, the subtitle row scrolls with the remote and by swiping, Play / Resume stay labelled, playback and saved progress):
 - Pixel 11: sign in, browse, play, seek, pause, resume from where it stopped, subtitles, audio track change (Hindi → English), the Dolby (AC-3) film plays with sound (the Pixel's Dolby decoder fails; the module's fallback keeps sound), a file needing transcoding (AVI, MS-MPEG4 → H.264 HLS), back to the library with progress saved.
 - Lumio Google TV (remote keys): the same; resume carried over from the Pixel; AC-3 in 5.1.
 - Production 1.3.1 opens beside DEV and does not see the DEV server.
 
 **Found, not fixed (outside the player):**
 - StreamFlix has no "next episode"; not built.
-- TV detail page: with many subtitle tracks (53) the chip row overflows and the Play / Resume button's label is hidden (still focused and works).
 - TV sign-in: Down does not move from the name field to the password field.
 - The Pixel could not reach the Mac's server over Wi-Fi (no discovery, no connection; the Mac's firewall is off, the TV reached it), so it was tested through `adb reverse`.
 
 **Release protections** (after JaiPlayer 1.12.0 shipped a DEV version): a production build takes its version from the tag only, and a check after every release packaging task fails the build before publishing when a file reports `-dev` or another version ([DEV builds](dev-variant.md)). Proven locally with production 1.5.0.
 
-**Tests:** `./gradlew check` and `ks-suite-check` pass. CI: see the pull request.
+**Tests:** `./gradlew check` and `ks-suite-check` pass; CI passes at `26b1923`.
 
 **Not checked (the owner):** the Windows `.msi`, the macOS DEV window and tray, your own films and use.
 
