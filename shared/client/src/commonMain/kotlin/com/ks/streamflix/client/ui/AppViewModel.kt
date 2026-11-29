@@ -31,12 +31,24 @@ sealed interface Screen {
     data object Pair : Screen
     data object Home : Screen
     data class LibraryPage(val library: Library) : Screen
+    /** One series of a series library: its episodes by season. */
+    data class Series(val library: Library, val name: String) : Screen
     data class Detail(val item: Item) : Screen
     data class Playing(val item: Item, val request: PlayRequest) : Screen
     data object Settings : Screen
 }
 
-data class LibraryRow(val library: Library, val items: List<Item>)
+/** A library on the home screen: what can be played now, and how many more are not available now. */
+data class LibraryRow(val library: Library, val items: List<Item>, val unavailable: Int = 0)
+
+/** A series and its episodes, in order. */
+data class SeriesGroup(val name: String, val episodes: List<Item>)
+
+/** The series of a series library, by name; each episode belongs to exactly one. */
+fun groupSeries(items: List<Item>): List<SeriesGroup> = items
+    .groupBy { it.series ?: it.title }
+    .map { (name, episodes) -> SeriesGroup(name, episodes.sortedWith(compareBy({ it.season }, { it.episode }, { it.title }))) }
+    .sortedBy { it.name.lowercase() }
 
 data class UiState(
     val screen: Screen = Screen.Loading,
@@ -273,7 +285,10 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
     private suspend fun loadRows() {
         val c = client ?: return
         // Home rows show what can be played now; a library page lists the rest, marked unavailable.
-        val rows = c.libraries().map { LibraryRow(it, c.items(it.id).filter { item -> item.available }) }
+        val rows = c.libraries().map { library ->
+            val (now, later) = c.items(library.id).partition { item -> item.available }
+            LibraryRow(library, now, later.size)
+        }
         _state.update { it.copy(rows = rows) }
     }
 
@@ -282,6 +297,29 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
         _state.update { it.copy(libraryItems = emptyList()) }
         show(Screen.LibraryPage(library))
         work { _state.update { it.copy(libraryItems = c.items(library.id)) } }
+    }
+
+    fun openSeries(library: Library, name: String) {
+        val c = client ?: return
+        // From the home screen the library's items are not loaded yet.
+        if (_state.value.libraryItems.none { it.libraryId == library.id }) _state.update { it.copy(libraryItems = emptyList()) }
+        show(Screen.Series(library, name))
+        work { _state.update { it.copy(libraryItems = c.items(library.id)) } }
+    }
+
+    /**
+     * The app came back to the front: what is on screen is loaded again, so films added, or drives
+     * connected, meanwhile show without leaving the screen.
+     */
+    fun onForeground() {
+        val c = client ?: return
+        if (_state.value.busy) return
+        when (val screen = _state.value.screen) {
+            Screen.Home -> refreshHome()
+            is Screen.LibraryPage -> work { _state.update { it.copy(libraryItems = c.items(screen.library.id)) } }
+            is Screen.Series -> work { _state.update { it.copy(libraryItems = c.items(screen.library.id)) } }
+            else -> Unit
+        }
     }
 
     fun openItem(item: Item) {
@@ -321,7 +359,25 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
 
     fun playbackProgress(item: Item, positionMs: Long, durationMs: Long) {
         val c = client ?: return
-        viewModelScope.launch { plugins.playbackListeners.forEach { runCatching { it.progress(c, item, positionMs, durationMs) } } }
+        viewModelScope.launch {
+            plugins.playbackListeners.forEach { listener ->
+                val failure = runCatching { listener.progress(c, item, positionMs, durationMs) }.exceptionOrNull()
+                // Refused while playing: this device was revoked (or its user removed). Stop at once,
+                // not when the player's buffer runs out.
+                if (failure is ApiException && failure.status == 401 && client === c) unpaired()
+            }
+        }
+    }
+
+    /** The server no longer accepts this device (or session): back to pairing (or sign-in), saying why. */
+    private fun unpaired() {
+        if (client?.token == null) return
+        job?.cancel()
+        client?.token = null
+        settings.putString(SettingKeys.TOKEN, null)
+        _state.update { it.copy(rows = emptyList(), busy = false) }
+        show(signInScreen(), root = true)
+        if (host.pairing != null) _state.update { it.copy(error = "client.error.unpaired") }
     }
 
     fun playbackStopped(item: Item, positionMs: Long, durationMs: Long) {

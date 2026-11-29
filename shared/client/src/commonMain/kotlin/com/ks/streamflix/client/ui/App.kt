@@ -1,6 +1,11 @@
 package com.ks.streamflix.client.ui
 
 import androidx.compose.foundation.background
+import com.ks.streamflix.client.resources.client_series_episodes
+import com.ks.streamflix.client.resources.client_series_season
+import com.ks.streamflix.client.resources.client_library_unavailable
+import org.jetbrains.compose.resources.pluralStringResource
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -152,6 +157,7 @@ fun StreamflixApp(vm: AppViewModel, header: @Composable () -> Unit = {}) {
                         Screen.Pair -> PairScreen(vm, state)
                         Screen.Home -> HomeScreen(vm, state)
                         is Screen.LibraryPage -> LibraryScreen(vm, state, screen)
+                        is Screen.Series -> SeriesScreen(vm, state, screen)
                         is Screen.Detail -> DetailScreen(vm, state, screen.item)
                         Screen.Settings -> SettingsScreen(vm, state)
                         is Screen.Playing -> Unit
@@ -208,6 +214,8 @@ private fun PairScreen(vm: AppViewModel, state: UiState) {
     Column(Modifier.widthIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Heading(stringResource(Res.string.client_pair_heading, state.serverName ?: state.server.orEmpty()))
         Text(stringResource(Res.string.client_pair_intro))
+        // Above the fields, where the keyboard that opens on a TV does not cover it.
+        ErrorText(state.error)
         OutlinedTextField(
             name, { name = it.take(64) }, label = { Text(stringResource(Res.string.client_pair_name)) }, singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
@@ -219,7 +227,6 @@ private fun PairScreen(vm: AppViewModel, state: UiState) {
             keyboardActions = KeyboardActions(onGo = { vm.pair(pin, name) }),
             modifier = Modifier.fillMaxWidth().focusRequester(first).leaveWithUpDown(),
         )
-        ErrorText(state.error)
         PrimaryButton(stringResource(Res.string.client_pair_submit), busy = state.busy) { vm.pair(pin, name) }
         TextButton(onClick = vm::changeServer, modifier = Modifier.focusRing()) { Text(stringResource(Res.string.client_settings_change_server)) }
     }
@@ -279,7 +286,10 @@ private fun HomeScreen(vm: AppViewModel, state: UiState) {
     var sectionsLoaded by remember(state.homeVersion) { mutableStateOf(0) }
     val firstCard = if (sectionsLoaded < vm.plugins.homeSections.size) null
         else vm.plugins.homeSections.firstNotNullOfOrNull { it.items.firstOrNull() }?.id
-            ?: state.rows.firstOrNull { it.items.isNotEmpty() }?.items?.first()?.id
+            ?: state.rows.firstOrNull { it.items.isNotEmpty() }?.let { row ->
+                // A series library shows series: its first card stands for the first series' first episode.
+                if (row.library.kind == LibraryKind.SHOWS) groupSeries(row.items).first().episodes.first().id else row.items.first().id
+            }
     // An item can be in two rows (Continue watching and its library), so the row is remembered too.
     val lastRow = state.lastFocused[HOME_ROW]
     fun restoreIn(row: Long): Long? = when {
@@ -317,8 +327,19 @@ private fun HomeScreen(vm: AppViewModel, state: UiState) {
                         Text(stringResource(Res.string.client_home_see_all))
                     }
                 }
-                if (row.items.isEmpty()) Muted(stringResource(Res.string.client_library_empty))
-                ItemRow(row.items.take(30), restoreIn(LIBRARY_ROWS + row.library.id), onFocused) { open(LIBRARY_ROWS + row.library.id, it) }
+                if (row.items.isEmpty()) {
+                    Muted(stringResource(if (row.unavailable > 0) Res.string.client_library_unavailable else Res.string.client_library_empty))
+                }
+                val rowKey = LIBRARY_ROWS + row.library.id
+                if (row.library.kind == LibraryKind.SHOWS) {
+                    SeriesRow(groupSeries(row.items).take(30), restoreIn(rowKey), onFocused) { series ->
+                        vm.rememberFocus("home", series.episodes.first().id)
+                        vm.rememberFocus(HOME_ROW, rowKey)
+                        vm.openSeries(row.library, series.name)
+                    }
+                } else {
+                    ItemRow(row.items.take(30), restoreIn(rowKey), onFocused) { open(rowKey, it) }
+                }
             }
         }
         item { ErrorText(state.error) }
@@ -336,7 +357,7 @@ private const val LIBRARY_ROWS = 1_000_000L
 @Composable
 fun ItemRow(items: List<Item>, restoreId: Long?, onFocused: () -> Unit = {}, open: (Item) -> Unit) {
     LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(2.dp)) {
-        items(items, key = { it.id }) { item -> ItemCard(item, Modifier.width(180.dp), focus = item.id == restoreId, onFocused = onFocused) { open(item) } }
+        items(items, key = { it.id }) { item -> ItemCard(item, Modifier.width(CARD_WIDTH), focus = item.id == restoreId, onFocused = onFocused) { open(item) } }
     }
 }
 
@@ -346,10 +367,40 @@ private fun LibraryScreen(vm: AppViewModel, state: UiState, screen: Screen.Libra
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         BackRow(vm, screen.library.name)
         if (state.libraryItems.isEmpty() && !state.busy) Muted(stringResource(Res.string.client_library_empty))
-        val items = if (screen.library.kind == LibraryKind.SHOWS) state.libraryItems.sortedWith(compareBy({ it.series }, { it.season }, { it.episode })) else state.libraryItems
-        LazyVerticalGrid(GridCells.Adaptive(180.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(2.dp)) {
-            items(items, key = { it.id }) { item ->
-                ItemCard(item, focus = vm.host.isTv && item.id == state.lastFocused[key]) { vm.rememberFocus(key, item.id); vm.openItem(item) }
+        LazyVerticalGrid(GridCells.Adaptive(CARD_WIDTH), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(2.dp)) {
+            if (screen.library.kind == LibraryKind.SHOWS) {
+                items(groupSeries(state.libraryItems), key = { it.episodes.first().id }) { series ->
+                    val id = series.episodes.first().id
+                    SeriesCard(series, focus = vm.host.isTv && id == state.lastFocused[key]) { vm.rememberFocus(key, id); vm.openSeries(screen.library, series.name) }
+                }
+            } else {
+                items(state.libraryItems, key = { it.id }) { item ->
+                    ItemCard(item, focus = vm.host.isTv && item.id == state.lastFocused[key]) { vm.rememberFocus(key, item.id); vm.openItem(item) }
+                }
+            }
+        }
+        ErrorText(state.error)
+    }
+}
+
+/** One series: its episodes in order, under a heading for each season. */
+@Composable
+private fun SeriesScreen(vm: AppViewModel, state: UiState, screen: Screen.Series) {
+    val key = "series-${screen.library.id}-${screen.name}"
+    val episodes = groupSeries(state.libraryItems.filter { it.libraryId == screen.library.id }).firstOrNull { it.name == screen.name }?.episodes.orEmpty()
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        BackRow(vm, screen.name)
+        if (episodes.isEmpty() && !state.busy) Muted(stringResource(Res.string.client_library_empty))
+        // The remote starts on the episode last opened, else the first one.
+        val focused = state.lastFocused[key]?.takeIf { id -> episodes.any { it.id == id } } ?: episodes.firstOrNull()?.id
+        LazyVerticalGrid(GridCells.Adaptive(CARD_WIDTH), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(2.dp)) {
+            episodes.groupBy { it.season ?: 0 }.forEach { (season, inSeason) ->
+                item(key = "season-$season", span = { GridItemSpan(maxLineSpan) }) {
+                    Text(stringResource(Res.string.client_series_season, season.toString()), style = MaterialTheme.typography.titleMedium)
+                }
+                items(inSeason, key = { it.id }) { item ->
+                    ItemCard(item, focus = vm.host.isTv && item.id == focused) { vm.rememberFocus(key, item.id); vm.openItem(item) }
+                }
             }
         }
         ErrorText(state.error)
@@ -437,8 +488,38 @@ fun ChoiceButton(label: String, selected: Boolean, modifier: Modifier = Modifier
     ) { Text(label) }
 }
 
+/** One width and one picture shape (a poster's, 2:3) for every card, with or without a picture. */
+private val CARD_WIDTH = 156.dp
+private val CARD_PICTURE_WIDTH = 132.dp
+private val CARD_PICTURE_HEIGHT = 198.dp
+
 @Composable
 fun ItemCard(item: Item, modifier: Modifier = Modifier, focus: Boolean = false, onFocused: () -> Unit = {}, onClick: () -> Unit) {
+    PosterCard(
+        item, (item.series ?: item.title), displayTitle(item),
+        if (item.available) subtitle(item) else stringResource(Res.string.client_item_unavailable),
+        modifier, focus, onFocused, onClick,
+    )
+}
+
+/** A series: its first episode's picture, its name and how many episodes it has. */
+@Composable
+private fun SeriesCard(series: SeriesGroup, modifier: Modifier = Modifier, focus: Boolean = false, onFocused: () -> Unit = {}, onClick: () -> Unit) {
+    val count = series.episodes.size
+    PosterCard(series.episodes.first(), series.name, series.name, pluralStringResource(Res.plurals.client_series_episodes, count, count.toString()), modifier, focus, onFocused, onClick)
+}
+
+@Composable
+private fun SeriesRow(series: List<SeriesGroup>, restoreId: Long?, onFocused: () -> Unit, open: (SeriesGroup) -> Unit) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(2.dp)) {
+        items(series, key = { it.episodes.first().id }) { one ->
+            SeriesCard(one, Modifier.width(CARD_WIDTH), focus = one.episodes.first().id == restoreId, onFocused = onFocused) { open(one) }
+        }
+    }
+}
+
+@Composable
+private fun PosterCard(picture: Item, initial: String, title: String, detail: String, modifier: Modifier, focus: Boolean, onFocused: () -> Unit, onClick: () -> Unit) {
     val requester = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
     Column(
@@ -453,15 +534,15 @@ fun ItemCard(item: Item, modifier: Modifier = Modifier, focus: Boolean = false, 
     ) {
         // The poster from the metadata plugins, loaded at the card's size; the initial until then, or without one.
         val load = LocalCardImage.current
-        val widthPx = with(LocalDensity.current) { 156.dp.roundToPx() }
-        val poster by produceState<ImageBitmap?>(null, item.id) { value = load(item, widthPx) }
-        Box(Modifier.fillMaxWidth().height(if (poster != null) 234.dp else 96.dp).clip(CardShape).background(MaterialTheme.colorScheme.secondary), contentAlignment = Alignment.Center) {
+        val widthPx = with(LocalDensity.current) { CARD_PICTURE_WIDTH.roundToPx() }
+        val poster by produceState<ImageBitmap?>(null, picture.id) { value = load(picture, widthPx) }
+        Box(Modifier.fillMaxWidth().height(CARD_PICTURE_HEIGHT).clip(CardShape).background(MaterialTheme.colorScheme.secondary), contentAlignment = Alignment.Center) {
             val image = poster
             if (image != null) Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            else Text((item.series ?: item.title).take(1).uppercase(), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else Text(initial.take(1).uppercase(), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text(displayTitle(item), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(if (item.available) subtitle(item) else stringResource(Res.string.client_item_unavailable), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
     LaunchedEffect(focus) { if (focus) runCatching { requester.requestFocus() } }
 }

@@ -32,10 +32,12 @@ import com.ks.streamflix.client.ui.StreamflixApp
 /** The one activity of both apps; the TV app's build (its manifest) chooses the TV layout ([isTvBuild]). */
 class MainActivity : ComponentActivity() {
     private var updater: GitHubUpdater? = null
+    private var model: AppViewModel? = null
 
     override fun onResume() {
         super.onResume()
         updater?.onForeground()
+        model?.onForeground()
     }
 
     override fun onDestroy() {
@@ -68,6 +70,7 @@ class MainActivity : ComponentActivity() {
                 )
             }
         })[AppViewModel::class.java]
+        model = vm
         // Back goes back one screen; at the first screen it leaves the app. The player handles Back itself.
         onBackPressedDispatcher.addCallback(this) {
             if (!vm.back()) finish()

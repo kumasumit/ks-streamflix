@@ -214,4 +214,43 @@ class AppFlowTest {
         assertEquals(listOf("My phone", "Pixel 11"), names.toList())
         assertEquals("Pixel 11", vm.deviceName)
     }
+
+    @Test fun seriesAreGroupedAndTheHomeScreenFollowsTheLibrary() = TestServer().use { s ->
+        s.setupOwner()
+        val media = mediaFolder("Show A/Show A S01E02.mkv" to 1000, "Show A/Show A S01E01.mkv" to 1000, "Show A/Show A S02E01.mkv" to 1000, "Show B/Show B S01E01.mkv" to 1000)
+        val library = runBlocking { s.server.ensureLibrary("Series", LibraryKind.SHOWS, media.toString()).also { s.server.libraries.scan(it.id) } }
+        val settings = MemorySettings().apply { putString(SettingKeys.SERVER, s.base); putString(SettingKeys.TOKEN, s.token) }
+        val vm = AppViewModel(TestHost(settings), emptyList())
+        waitFor("home") { vm.state.value.screen == Screen.Home && vm.state.value.rows.isNotEmpty() }
+        val groups = com.ks.streamflix.client.ui.groupSeries(vm.state.value.rows.single().items)
+        assertEquals(listOf("Show A" to 3, "Show B" to 1), groups.map { it.name to it.episodes.size })
+        assertEquals(listOf(1 to 1, 1 to 2, 2 to 1), groups.first().episodes.map { it.season!! to it.episode!! })
+
+        vm.openSeries(library, "Show A")
+        waitFor("the series") { vm.state.value.screen is Screen.Series && vm.state.value.libraryItems.size == 4 }
+        vm.back()
+        waitFor("home again") { vm.state.value.screen == Screen.Home && !vm.state.value.busy }
+
+        // A file added while the app was away shows when it comes back to the front.
+        java.nio.file.Files.write(media.resolve("Show B/Show B S01E02.mkv"), ByteArray(1000))
+        runBlocking { s.server.libraries.scan(library.id) }
+        vm.onForeground()
+        waitFor("the new episode") { vm.state.value.rows.single().items.size == 5 }
+    }
+
+    @Test fun refusedWhilePlayingGoesBackToSignInAtOnce() = TestServer(plugins = listOf(WatchStatePlugin())).use { s ->
+        s.setupOwner()
+        val media = mediaFolder("Film (2020).mp4" to 1000)
+        runBlocking { s.server.ensureLibrary("Films", LibraryKind.MOVIES, media.toString()).also { s.server.libraries.scan(it.id) } }
+        val settings = MemorySettings().apply { putString(SettingKeys.SERVER, s.base); putString(SettingKeys.TOKEN, s.token) }
+        val vm = AppViewModel(TestHost(settings), listOf(WatchStateClient()))
+        waitFor("home") { vm.state.value.screen == Screen.Home && vm.state.value.rows.isNotEmpty() }
+        val film = vm.state.value.rows.single().items.single()
+        vm.play(film)
+        waitFor("player") { vm.state.value.screen is Screen.Playing }
+        runBlocking { s.server.auth.signOut(s.token!!) } // what revoking does to a device: its credential stops working
+        vm.playbackProgress(film, 5_000, 600_000)
+        waitFor("back to sign-in") { vm.state.value.screen == Screen.SignIn }
+        assertEquals(null, settings.getString(SettingKeys.TOKEN))
+    }
 }

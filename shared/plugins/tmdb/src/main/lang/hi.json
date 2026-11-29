@@ -1,5 +1,6 @@
 {
   "tmdb.page.title": "ऑनलाइन जानकारी (TMDB)",
+  "tmdb.page.attribution": "यह प्रोडक्ट TMDB और TMDB APIs का उपयोग करता है, पर TMDB ने इसका समर्थन, प्रमाणन या अनुमोदन नहीं किया है।",
   "tmdb.page.intro": "जिन वीडियो के पास पोस्टर और विवरण नहीं हैं, उनके लिए The Movie Database से। TMDB को सिर्फ़ शीर्षक और साल भेजे जाते हैं। themoviedb.org पर मुफ़्त API की लें।",
   "tmdb.page.enabled": "TMDB इस्तेमाल करें",
   "tmdb.page.key": "API की या रीड एक्सेस टोकन",

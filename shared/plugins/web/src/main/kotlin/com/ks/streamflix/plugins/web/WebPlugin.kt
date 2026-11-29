@@ -286,7 +286,10 @@ private class Pages(private val core: Core, private val strings: Strings) {
                 append("<span class=muted>").esc(t(lang, "web.libraries.items", mapOf("count" to library.itemCount))).append("</span>")
                 append("<span class=muted>").esc(library.folders.joinToString(", ")).append("</span>")
                 unreadable[library.id]?.takeIf { it.isNotEmpty() }?.let {
-                    append("<span class=error role=alert>").esc(unreadableText(lang, it)).append("</span>")
+                    append("<div class=cant role=alert><b class=error>").esc(t(lang, "web.library.unreadableTitle")).append("</b>")
+                    it.take(3).forEach { path -> append("<code>").esc(path).append("</code>") }
+                    if (it.size > 3) append("<code>…</code>")
+                    append("<span class=muted>").esc(t(lang, "web.library.unreadableHelp")).append("</span></div>")
                 }
                 if (user.owner) {
                     append("<form method=post action=\"/libraries/${library.id}/scan\"><button class=secondary>")
@@ -462,7 +465,7 @@ private class Pages(private val core: Core, private val strings: Strings) {
     /** What could not be opened, the first few by name, and what to do about it. */
     private fun unreadableText(lang: Language, folders: List<String>): String {
         val named = folders.take(3).joinToString(", ") + if (folders.size > 3) ", …" else ""
-        return t(lang, "web.library.unreadable", mapOf("folders" to named))
+        return t(lang, "web.library.unreadableTitle") + " " + named + ". " + t(lang, "web.library.unreadableHelp")
     }
 
     // ---- Helpers ---------------------------------------------------------------------------------
@@ -524,9 +527,9 @@ background:transparent;color:inherit;font:inherit}button{height:2.25rem;padding:
 background:var(--primary);color:var(--primary-fg);font:inherit;font-weight:500;cursor:pointer}button.secondary{background:var(--secondary);
 color:var(--fg)}button.ghost{background:transparent;color:var(--fg)}button:hover{opacity:.9}
 :focus-visible{outline:2px solid var(--ring);outline-offset:2px}.cards{list-style:none;padding:0;display:grid;gap:1rem;
-grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}.card{display:grid;gap:.35rem;padding:1rem;border:1px solid var(--border);
+grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}.card{min-width:0;overflow-wrap:anywhere;display:grid;grid-template-columns:minmax(0,1fr);gap:.35rem;padding:1rem;border:1px solid var(--border);
 border-radius:var(--radius);background:var(--card);box-shadow:0 1px 2px rgb(0 0 0/.05)}.card .title{font-weight:600;text-decoration:none}
-.card form{margin-top:.5rem}.list{list-style:none;padding:0;margin:0;border:1px solid var(--border);border-radius:var(--radius)}
+.card form{margin-top:.5rem}.cant{display:grid;gap:.35rem;margin-top:.35rem}.cant code{font-size:12px;background:var(--secondary);padding:.2rem .4rem;border-radius:6px}.notice,.error{overflow-wrap:anywhere}.list{list-style:none;padding:0;margin:0;border:1px solid var(--border);border-radius:var(--radius)}
 .list li{display:flex;justify-content:space-between;gap:1rem;padding:.6rem 1rem;border-bottom:1px solid var(--border)}
 .list li:last-child{border-bottom:0}.devices{border-collapse:collapse;border:1px solid var(--border);margin-bottom:1rem;min-width:min(100%,420px)}
 .devices td{padding:.4rem 1rem;border-bottom:1px solid var(--border);vertical-align:middle}.devices td:last-child{text-align:right}

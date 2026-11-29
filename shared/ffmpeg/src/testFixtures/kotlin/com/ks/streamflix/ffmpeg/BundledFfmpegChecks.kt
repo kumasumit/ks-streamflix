@@ -13,8 +13,8 @@ import kotlin.test.assertTrue
 /**
  * Checks an FFmpeg build bundled in a desktop app (gradle/bundled-ffmpeg.gradle.kts) does what the
  * server needs, with nothing but itself: no GPL parts, a working H.264 encoder that is not libx264,
- * probing, keyframes, HLS in fragmented MP4 with AAC (as the transcode plugin makes it), and text
- * subtitles to WebVTT. The desktop modules' tests run it on the copy they bundle.
+ * probing, keyframes, HLS in fragmented MP4 with AAC (as the transcode plugin makes it), a poster
+ * frame as JPEG, and text subtitles to WebVTT. The desktop modules' tests run it on the copy they bundle.
  */
 object BundledFfmpegChecks {
     fun run(dir: File, windows: Boolean) {
@@ -64,6 +64,15 @@ object BundledFfmpegChecks {
         assertNotNull(made, "HLS failed")
         assertTrue(File(hls, "init.mp4").length() > 0 && (hls.listFiles()?.count { it.name.endsWith(".m4s") } ?: 0) >= 1,
             "init segment and media segments; found: ${hls.listFiles()?.joinToString { "${it.name} (${it.length()})" }}")
+
+        // One frame as a poster-shaped JPEG, as the frame-posters plugin takes it.
+        val still = File(work, "poster.jpg")
+        runBlocking {
+            ff.ffmpegOutput(listOf("-ss", "1", "-i", clip.path, "-an", "-sn", "-frames:v", "1",
+                "-vf", "crop=w='min(iw,ih*2/3)':h='min(ih,iw*3/2)',scale=w='min(780,iw)':h=-2:out_range=pc,format=yuvj420p",
+                "-c:v", "mjpeg", "-q:v", "3", "-f", "image2", "-update", "1", "-y", Ffmpeg.path(still.path)))
+        }
+        assertTrue(still.length() > 0, "a poster frame is written")
 
         // A text subtitle to WebVTT, as the subtitles plugin serves it.
         val srt = File(work, "sub.srt").apply { writeText("1\n00:00:00,500 --> 00:00:01,500\nNamaste\n") }

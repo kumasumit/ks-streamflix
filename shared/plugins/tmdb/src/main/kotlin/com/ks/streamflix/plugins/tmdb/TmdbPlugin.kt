@@ -56,6 +56,7 @@ import java.nio.file.Path
 import java.security.MessageDigest
 import java.time.Duration
 import kotlin.io.path.exists
+import kotlin.io.path.getLastModifiedTime
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
@@ -76,6 +77,8 @@ class TmdbPlugin(
 
     @Serializable
     private data class Found(val details: PartialDetails? = null, val poster: String? = null, val backdrop: String? = null)
+
+    private val KEEP_MILLIS = 180L * 24 * 60 * 60 * 1000
 
     private val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build()
     private val lock = Mutex()
@@ -154,9 +157,9 @@ class TmdbPlugin(
             ItemKind.EPISODE -> "episode|${item.series}|${item.season}|${item.episode}"
         } + "|${settings.language}"
         val cache = dir.resolve("cache/${sha(query)}.json")
-        if (cache.exists()) return runCatching { ApiV1.json.decodeFromString<Found>(cache.readText()) }.getOrNull()
+        if (fresh(cache)) return runCatching { ApiV1.json.decodeFromString<Found>(cache.readText()) }.getOrNull()
         return lock.withLock {
-            if (cache.exists()) return@withLock runCatching { ApiV1.json.decodeFromString<Found>(cache.readText()) }.getOrNull()
+            if (fresh(cache)) return@withLock runCatching { ApiV1.json.decodeFromString<Found>(cache.readText()) }.getOrNull()
             val found = runCatching { fetch(item, key, settings.language) }.getOrNull() ?: return@withLock null
             cache.writeText(ApiV1.json.encodeToString(found))
             found
@@ -201,7 +204,7 @@ class TmdbPlugin(
 
     private fun download(path: String, size: String, dir: Path): Path? {
         val file = dir.resolve("cache/${sha("$size$path")}.${path.substringAfterLast('.', "jpg")}")
-        if (file.isRegularFile()) return file
+        if (fresh(file)) return file
         val response = runCatching {
             http.send(HttpRequest.newBuilder(URI("$imageBase/$size$path")).timeout(Duration.ofSeconds(30)).GET().build(), HttpResponse.BodyHandlers.ofByteArray())
         }.getOrNull() ?: return null
@@ -209,6 +212,10 @@ class TmdbPlugin(
         Files.write(file, response.body())
         return file
     }
+
+    /** TMDB's terms allow keeping its data for six months; older files are fetched again. */
+    private fun fresh(file: Path): Boolean =
+        file.isRegularFile() && System.currentTimeMillis() - file.getLastModifiedTime().toMillis() < KEEP_MILLIS
 
     private fun JsonObject.firstResult() = (this["results"] as? JsonArray)?.firstOrNull() as? JsonObject
     private fun JsonObject.str(k: String) = (this[k] as? JsonPrimitive)?.contentOrNull
@@ -228,7 +235,7 @@ form{display:grid;gap:.9rem}label{display:grid;gap:.35rem;font-weight:500}input[
 button{height:2.25rem;border:0;border-radius:8px;background:#18181b;color:#fafafa;font:inherit;font-weight:500;padding:0 1rem;justify-self:start}
 @media(prefers-color-scheme:dark){button{background:#fafafa;color:#18181b}}.m{color:var(--m);font-size:13px}.ok{color:#16a34a}.row{display:flex;gap:.5rem;align-items:center;font-weight:500}
 </style></head><body><p><a href="/">← ${t("common.back")}</a></p><h1>${t("tmdb.page.title")}</h1>
-<p class=m>${t("tmdb.page.intro")}</p>${if (saved) "<p class=ok role=status>${t("common.saved")}</p>" else ""}
+<p class=m>${t("tmdb.page.intro")}</p><p class=m>${t("tmdb.page.attribution")}</p>${if (saved) "<p class=ok role=status>${t("common.saved")}</p>" else ""}
 <form method=post action="/plugins/tmdb">
 <label class=row><input type=checkbox name=enabled ${if (s.enabled) "checked" else ""}> ${t("tmdb.page.enabled")}</label>
 <label>${t("tmdb.page.key")}<input type=password name=key autocomplete=off placeholder="${if (s.apiKey != null) t("tmdb.page.keySaved") else ""}"></label>

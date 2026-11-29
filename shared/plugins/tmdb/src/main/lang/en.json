@@ -1,5 +1,6 @@
 {
   "tmdb.page.title": "Online details (TMDB)",
+  "tmdb.page.attribution": "This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.",
   "tmdb.page.intro": "Posters and descriptions from The Movie Database for videos that have none next to them. Only titles and years are sent to TMDB. Get a free API key at themoviedb.org.",
   "tmdb.page.enabled": "Use TMDB",
   "tmdb.page.key": "API key or read access token",

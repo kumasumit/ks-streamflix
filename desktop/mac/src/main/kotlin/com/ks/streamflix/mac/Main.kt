@@ -15,6 +15,7 @@ import com.ks.streamflix.plugins.tmdb.TmdbPlugin
 import com.ks.streamflix.plugins.transcode.TranscodePlugin
 import com.ks.streamflix.plugins.users.UsersPlugin
 import com.ks.streamflix.plugins.folderwatch.FolderWatchPlugin
+import com.ks.streamflix.plugins.frameposters.FramePostersPlugin
 import com.ks.streamflix.plugins.watchstate.WatchStatePlugin
 import com.ks.streamflix.plugins.web.WebPlugin
 import java.nio.file.Paths
@@ -25,7 +26,7 @@ fun main(args: Array<String>) = runDesktopApp(
     dataDir = Paths.get(System.getProperty("user.home"), "Library", "Application Support", DesktopVariant.current.appName),
     serverPlugins = listOf(
         WebPlugin(), WatchStatePlugin(), DiscoveryPlugin(DesktopVariant.current.port),
-        LocalMetadataPlugin(), TmdbPlugin(), MediaInfoPlugin(), SubtitlesPlugin(), TranscodePlugin(),
+        LocalMetadataPlugin(), TmdbPlugin(), FramePostersPlugin(), MediaInfoPlugin(), SubtitlesPlugin(), TranscodePlugin(),
         UsersPlugin(), FolderWatchPlugin(),
     ),
     clientPlugins = listOf(
