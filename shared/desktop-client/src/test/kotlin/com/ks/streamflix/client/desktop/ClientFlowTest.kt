@@ -97,6 +97,12 @@ class ClientFlowTest {
         return ApiV1.json.parseToJsonElement(answer.body()).jsonObject.getValue("pin").jsonPrimitive.content
     }
 
+    /** Skips the playback test, unless this run must have played (CI on macOS and Windows). */
+    private fun skip(why: String) {
+        check(System.getenv("STREAMFLIX_REQUIRE_PLAYBACK") == null) { "The playback test must run: $why" }
+        println("Skipped: $why")
+    }
+
     private fun engine(): VlcPlayerEngine {
         val vlc = File(System.getProperty("streamflix.test.vlc", ""))
         val locations = listOf(VlcLocation(File(vlc, "lib"), File(vlc, "plugins")), VlcLocation(vlc))
@@ -146,9 +152,9 @@ class ClientFlowTest {
 
     @Test fun playsDirectRemuxedAndConvertedThroughTheEngineOnThePinnedKeyOnly() {
         val ff = Ffmpeg.locate()
-        if (ff.ffmpeg == null || ff.ffprobe == null) return println("Skipped: no FFmpeg")
+        if (ff.ffmpeg == null || ff.ffprobe == null) return skip("no FFmpeg")
         val engine = engine()
-        if (engine.state.value.error == PlayerError.EngineMissing) return println("Skipped: no bundled libVLC (run bundleVlc first)")
+        if (engine.state.value.error == PlayerError.EngineMissing) return skip("no bundled libVLC (run bundleVlc first)")
         val media = Files.createTempDirectory("sf-media")
         runBlocking {
             ff.ffmpegOutput(listOf("-f", "lavfi", "-i", "testsrc2=size=640x360:rate=25", "-f", "lavfi", "-i", "sine=frequency=440",

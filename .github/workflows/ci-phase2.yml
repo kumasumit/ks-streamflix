@@ -1,0 +1,152 @@
+name: CI phase 2
+
+# Builds and tests the code behind phase 2's build flags (specs/plan-phase2.md), which the normal
+# CI (ci.yml, flags off) and the DEV builds do not compile. It makes no release file and uploads
+# nothing. Add a train's letter to TRAINS when it gets code.
+#   linux    every check with the flags on, and both Android debug builds.
+#   macos    the server and client apps built (not packaged), and the client's playback test
+#            through the bundled libVLC.
+#   windows  the same on Windows.
+# Skipped when only documents change; a newer push cancels the older run; Gradle, FFmpeg and VLC
+# are kept between runs.
+
+on:
+  push:
+    paths-ignore:
+      - "**.md"
+      - "specs/**"
+      - ".claude/**"
+  pull_request:
+    paths-ignore:
+      - "**.md"
+      - "specs/**"
+      - ".claude/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-phase2-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TRAINS: A
+
+jobs:
+  linux:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ks-utility/kotlin/playback-engine/build/ffmpeg-download
+          key: engine-ffmpeg-${{ runner.os }}-${{ hashFiles('ks-utility/kotlin/playback-engine/ffmpeg/build-ffmpeg.sh') }}
+      - name: FFmpeg, for the real transcoding tests
+        timeout-minutes: 10
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg
+      - name: Every check, flags on
+        run: ./gradlew --no-daemon -Pstreamflix.trains=$TRAINS check :mobile:android:assembleDebug :tv:google-tv:assembleDebug
+
+  macos:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/ffmpeg-cache
+          key: ffmpeg-${{ runner.os }}-${{ hashFiles('gradle/bundled-ffmpeg.gradle.kts') }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/vlc-download
+          key: vlc-${{ runner.os }}-${{ hashFiles('ks-utility/kotlin/playback-engine/bundled-vlc.gradle.kts') }}
+      - name: Both apps, flags on
+        env:
+          STREAMFLIX_FFMPEG_CACHE: ${{ runner.temp }}/ffmpeg-cache
+        run: >-
+          ./gradlew --no-daemon -Pstreamflix.trains=$TRAINS
+          :desktop:mac:createReleaseDistributable :desktop:mac:checkAppleSiliconOnlyRelease
+          :desktop:mac:client:vlcPluginCacheRelease :desktop:mac:client:checkAppleSiliconOnlyRelease
+      - name: FFmpeg, to make the test films
+        timeout-minutes: 10
+        run: command -v ffmpeg || brew install --quiet ffmpeg
+      - name: Tests, flags on, playback included
+        env:
+          STREAMFLIX_FFMPEG_CACHE: ${{ runner.temp }}/ffmpeg-cache
+          STREAMFLIX_REQUIRE_PLAYBACK: "1"
+        run: >-
+          ./gradlew --no-daemon -Pstreamflix.trains=$TRAINS
+          :shared:server:test :shared:client:desktopTest :desktop:mac:test
+          :shared:desktop-client:check :desktop:mac:client:check
+
+  windows:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: windows-2025
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/ffmpeg-cache
+          key: ffmpeg-${{ runner.os }}-${{ hashFiles('gradle/bundled-ffmpeg.gradle.kts') }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/vlc-download
+          key: vlc-${{ runner.os }}-${{ hashFiles('ks-utility/kotlin/playback-engine/bundled-vlc.gradle.kts') }}
+      - name: Both apps, flags on
+        env:
+          STREAMFLIX_FFMPEG_CACHE: ${{ runner.temp }}/ffmpeg-cache
+        run: >-
+          ./gradlew --no-daemon -Pstreamflix.trains=$TRAINS
+          :desktop:windows:createReleaseDistributable :desktop:windows:client:vlcPluginCacheRelease
+      - name: FFmpeg, to make the test films
+        timeout-minutes: 10
+        run: command -v ffmpeg || choco install ffmpeg -y --no-progress
+      - name: Tests, flags on, playback included
+        env:
+          STREAMFLIX_FFMPEG_CACHE: ${{ runner.temp }}/ffmpeg-cache
+          STREAMFLIX_REQUIRE_PLAYBACK: "1"
+        run: >-
+          ./gradlew --no-daemon -Pstreamflix.trains=$TRAINS
+          :shared:server:test :shared:client:desktopTest :desktop:windows:test
+          :shared:desktop-client:check :desktop:windows:client:check

@@ -166,6 +166,8 @@ Owner, once the Photos DEV build [46295761840](https://github.com/kumasumit/ks-s
 
 **For ks-utility (engine):** `VlcPlayerEngine.stop()` can crash a host that draws the frames (worked around in the client); HDR information of a stream is not read.
 
+**Flags-on CI (orchestrator, 2026-11-30):** `.github/workflows/ci-phase2.yml` builds and tests with `-Pstreamflix.trains=A` on Linux, macOS and Windows, the desktop client’s playback included on macOS and Windows (a skipped playback test fails there); no release files; skipped for document-only changes; a newer push cancels the older run. `ci.yml` (flags off) is unchanged.
+
 ## Night checks (2026-11-30)
 
 - **Installed `e361011` build, own test data on the Mac:** photo formats (HEIC included) shown upright without location, originals refused; 10,000 photos scanned in 6.5 s while a video served; drive unplug 12 s, replug 14 s; direct, remux and conversion of an HDR and a Dolby film; a photo-library video served without its location.
