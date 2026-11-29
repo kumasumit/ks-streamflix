@@ -15,6 +15,12 @@ object ApiV1 {
     const val LIBRARIES = "$BASE/libraries"
     const val ITEMS = "$BASE/items"
 
+    /**
+     * Added to [LIBRARIES] by an app that shows photo libraries. An app from before them cannot read
+     * their kind, so the server lists them only when asked.
+     */
+    const val WITH_PHOTOS = "include=photos"
+
     fun libraryScan(id: Long) = "$LIBRARIES/$id/scan"
     fun item(id: Long) = "$ITEMS/$id"
     fun stream(id: Long) = "$ITEMS/$id/stream"
@@ -55,6 +61,7 @@ data class User(val id: Long, val name: String, val owner: Boolean)
 enum class LibraryKind {
     @SerialName("movies") MOVIES,
     @SerialName("shows") SHOWS,
+    @SerialName("photos") PHOTOS,
 }
 
 @Serializable
@@ -83,6 +90,7 @@ data class ScanResult(
 enum class ItemKind {
     @SerialName("movie") MOVIE,
     @SerialName("episode") EPISODE,
+    @SerialName("photo") PHOTO,
 }
 
 @Serializable

@@ -16,11 +16,16 @@
     "one": "{count} video",
     "other": "{count} videos"
   },
+  "web.libraries.photos": {
+    "one": "{count} photo",
+    "other": "{count} photos"
+  },
   "web.library.add": "Add a library",
   "web.library.name": "Library name",
   "web.library.kind": "Kind",
   "web.library.kind.movies": "Movies",
   "web.library.kind.shows": "Series",
+  "web.library.kind.photos": "Photos",
   "web.library.folder": "Folder on the server",
   "web.library.folderHint": "The full path, for example {example}",
   "web.library.scan": "Scan",

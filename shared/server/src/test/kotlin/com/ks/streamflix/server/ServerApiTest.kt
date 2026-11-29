@@ -5,6 +5,7 @@ import com.ks.streamflix.api.ApiV1
 import com.ks.streamflix.api.Credentials
 import com.ks.streamflix.api.ItemKind
 import com.ks.streamflix.api.ItemList
+import com.ks.streamflix.api.LibraryList
 import com.ks.streamflix.api.Library
 import com.ks.streamflix.api.LibraryKind
 import com.ks.streamflix.api.NewLibrary
@@ -111,6 +112,20 @@ class ServerApiTest {
         name.set("   ")
         assertEquals("Computer", name.current)
         assertEquals(computer, s.send(ApiV1.INFO).body().decode<com.ks.streamflix.api.ServerInfo>().name)
+    }
+
+    @Test fun aPhotoLibraryListsPicturesOnlyForAppsThatAsk() = TestServer().use { s ->
+        s.setupOwner()
+        val media = mediaFolder("Trip/beach.jpg" to 100, "Trip/sample.png" to 100, "Trip/clip.mp4" to 100, "notes.txt" to 10)
+        val library = s.server.run { kotlinx.coroutines.runBlocking { ensureLibrary("Photos", LibraryKind.PHOTOS, media.toString()) } }
+        s.send(ApiV1.libraryScan(library.id), "POST")
+        val items = s.send("${ApiV1.ITEMS}?library=${library.id}").body().decode<ItemList>().items
+        assertEquals(listOf("beach" to ItemKind.PHOTO, "sample" to ItemKind.PHOTO), items.map { it.title to it.kind })
+        assertEquals(emptyList(), s.send(ApiV1.LIBRARIES).body().decode<LibraryList>().libraries, "an older app does not see it")
+        assertEquals(listOf("Photos"), s.send("${ApiV1.LIBRARIES}?${ApiV1.WITH_PHOTOS}").body().decode<LibraryList>().libraries.map { it.name })
+        // The file itself, with its location data, is never sent.
+        assertEquals(404, s.send(ApiV1.stream(items.first().id)).statusCode())
+        assertEquals(404, s.send(ApiV1.link(items.first().id), "POST").statusCode())
     }
 
     @Test fun seriesLibrary() = TestServer().use { s ->

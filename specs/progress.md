@@ -128,9 +128,14 @@ Passed on the Lumio TV and Pixel 11: resume across devices (TV 11:22 resumed on 
 - The macOS app is Apple silicon only: about 30 MB (uncompressed) of Intel libraries removed (`skiko` 22.2 MB, netty QUIC 6.8 MB, `sqlite-jdbc` 1.3 MB); the build fails on any Intel code before the `.dmg` is made.
 - Playback tests on a build with the old player (audio switch, subtitles, resume) are repeated on the new one. **Windows (owner, 2026-11-29):** releases as a **beta**, accepted on CI evidence, not passed: the two Windows checks (install the `.msi` with the firewall step; set up, pair and play) rest on [CI run 46286012169](https://github.com/kumasumit/ks-streamflix/actions/runs/46286012169) (Windows job: installs, starts, uninstalls the `.msi`; tests pass). Release notes must say **Windows: Beta** and name the limits ([Constraints](constraints.md)); the shared release workflow adds the label and the limits (`known-limits` in `release.yml`) from ks-utility `0c8913e` (on its `dev`); while the caller is at `@main` without it, add them to the draft's notes by hand. The owner still approves the exact commit and platforms (Mac, Android, Google TV, Windows beta).
 
+## Phase 2 authorization (owner, 2026-11-29)
+
+"after Photos is tested, approved and released in phase 1. Work on all remaining work based on architecture review in phase 2. Don't stop until all features and specs as described in architecture review are built." Starts only after phase 1, with Photos, is released. It covers every item still open in the [architecture review](https://claude.ai/artifact/PK2iv4m18GzNCWxrhX4R1j) (client playback and desktop client players, the packaging split, desktop client Photos, backup and restore, and the items [phase 1](plan-phase1-security.md) lists as not in it), then Songs per [its plan](plan-songs-photos.md). Production releases still need the owner's approval of the exact commit and platforms.
+
 ## Pending
 
-- Songs and Photos libraries ([approved](plan-songs-photos.md), 2026-11-29): built after phase 2, Photos first.
+- **Photos, in phase 1** (owner, 2026-11-29: "Full Photos in phase 1"; [plan](plan-songs-photos.md)): *built* - the Photos kind, the `photos` plugin (JPEG, PNG, GIF, BMP, HEIC, WebP; JPEG turned upright), a flat grid and full-screen viewer (TV and phone), a grid in the browser, original files never sent. *Open* - photo and album tables, timeline by date with scrubber, paging, albums, phone videos in photo folders, zoom, slideshow, pinch grid, details, thumbnail cache limits, the location setting, RAW previews, WebP output, "Download original", the acceptance criteria.
+- Songs ([plan](plan-songs-photos.md)): after phase 2.
 - Windows: the owner's hands-on test on a real Windows machine. Windows stays beta until it passes.
 - [KS JaiPlayer as the default player](plan-jaiplayer-default.md): on hold; replaced by the [playback engine](playback-engine.md) on JaiPlayer's module.
 - Before a production release: JaiPlayer tags the module (`playback-v1.0.0`) and StreamFlix moves its pin to that tag; JaiPlayer's `be62c80` adds HLS to the module itself.

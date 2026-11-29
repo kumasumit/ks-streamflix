@@ -99,6 +99,7 @@ class LocalMetadataPlugin : ServerPlugin {
             }
 
             override suspend fun image(item: Item, file: Path, kind: ImageKind): Path? {
+                if (item.kind == ItemKind.PHOTO) return null
                 val roots = roots(item)
                 return withContext(Dispatchers.IO) { LocalFiles.image(file, roots, kind) }
             }

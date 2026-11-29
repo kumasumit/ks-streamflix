@@ -73,6 +73,16 @@ object BundledFfmpegChecks {
                 "-c:v", "mjpeg", "-q:v", "3", "-f", "image2", "-update", "1", "-y", Ffmpeg.path(still.path)))
         }
         assertTrue(still.length() > 0, "a poster frame is written")
+        // A HEIC photo (stored in tiles, as phones store them) is read whole; only macOS can make one here.
+        if (!windows) {
+            val large = File(work, "large.jpg")
+            output(listOf(ff.ffmpeg!!.path, "-nostdin", "-v", "error", "-i", Ffmpeg.path(still.path), "-vf", "scale=2048:1536", "-frames:v", "1", "-f", "image2", "-update", "1", "-y", Ffmpeg.path(large.path)))
+            val heic = File(work, "large.heic")
+            output(listOf("/usr/bin/sips", "-s", "format", "heic", large.path, "--out", heic.path))
+            val back = File(work, "back.jpg")
+            output(listOf(ff.ffmpeg!!.path, "-nostdin", "-v", "error", "-i", Ffmpeg.path(heic.path), "-frames:v", "1", "-c:v", "mjpeg", "-f", "image2", "-update", "1", "-y", Ffmpeg.path(back.path)))
+            assertEquals(2048 to 1536, javax.imageio.ImageIO.read(back).let { it.width to it.height }, "the whole HEIC picture, not one tile")
+        }
 
         // A text subtitle to WebVTT, as the subtitles plugin serves it.
         val srt = File(work, "sub.srt").apply { writeText("1\n00:00:00,500 --> 00:00:01,500\nNamaste\n") }

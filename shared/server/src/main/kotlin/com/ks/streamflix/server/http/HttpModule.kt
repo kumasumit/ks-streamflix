@@ -5,7 +5,10 @@ import com.ks.streamflix.api.ApiV1
 import com.ks.streamflix.api.PairingApi
 import com.ks.streamflix.server.domain.StreamKeys
 import com.ks.streamflix.api.Credentials
+import com.ks.streamflix.api.Item
+import com.ks.streamflix.api.ItemKind
 import com.ks.streamflix.api.ItemList
+import com.ks.streamflix.api.LibraryKind
 import com.ks.streamflix.api.LibraryList
 import com.ks.streamflix.api.NewLibrary
 import com.ks.streamflix.api.ImageKind
@@ -176,7 +179,10 @@ private fun Route.apiRoutes(core: Core) {
         }
 
         route(ApiV1.LIBRARIES) {
-            get { call.respond(LibraryList(core.access.visibleLibraries(call.user()))) }
+            get {
+                val photos = call.request.queryParameters["include"] == "photos"
+                call.respond(LibraryList(core.access.visibleLibraries(call.user()).filter { photos || it.kind != LibraryKind.PHOTOS }))
+            }
             post {
                 call.requireOwner()
                 val body = call.receive<NewLibrary>()
@@ -221,7 +227,7 @@ private fun Route.apiRoutes(core: Core) {
             }
             post("{id}/link") {
                 val id = call.longParam("id")
-                call.visibleItem(core, id)
+                call.visibleItem(core, id).also(::noOriginalPhoto)
                 val principal = call.principal<SessionPrincipal>()!!
                 val holder = principal.deviceId?.let { StreamKeys.Holder.OfDevice(it) } ?: StreamKeys.Holder.OfUser(principal.user.id)
                 val (key, expires) = core.streamKeys.create(id, holder)
@@ -235,6 +241,7 @@ private fun Route.apiRoutes(core: Core) {
         get("${ApiV1.ITEMS}/{id}/stream") {
             val id = call.longParam("id")
             val viewer = call.streamViewer(core, id)
+            noOriginalPhoto(core.libraries.item(id))
             val file = core.libraries.fileOf(id)
             call.response.header(HttpHeaders.CacheControl, "private, max-age=3600")
             // Byte ranges (seeking) come from the PartialContent plugin; revoking the device closes it.
@@ -266,7 +273,15 @@ suspend fun ApplicationCall.streamViewer(core: Core, id: Long): com.ks.streamfli
     return viewer
 }
 
-/** The MIME type of a video file, by its extension. */
+/**
+ * A photo's own file is never sent: it carries where it was taken (specs/plan-songs-photos.md, SP6
+ * and SP9). Apps and browsers get the resized picture, which has none of that.
+ */
+private fun noOriginalPhoto(item: Item) {
+    if (item.kind == ItemKind.PHOTO) throw DomainException("item.error.notFound", DomainException.Kind.NOT_FOUND)
+}
+
+/** The MIME type of a video or photo file, by its extension. */
 fun contentTypeOf(fileName: String): ContentType = when (fileName.substringAfterLast('.', "").lowercase()) {
     "mp4", "m4v" -> ContentType("video", "mp4")
     "mkv" -> ContentType("video", "x-matroska")
@@ -279,5 +294,9 @@ fun contentTypeOf(fileName: String): ContentType = when (fileName.substringAfter
     "flv" -> ContentType("video", "x-flv")
     "ogv" -> ContentType("video", "ogg")
     "3gp" -> ContentType("video", "3gpp")
+    "jpg", "jpeg" -> ContentType.Image.JPEG
+    "png" -> ContentType.Image.PNG
+    "gif" -> ContentType.Image.GIF
+    "bmp" -> ContentType("image", "bmp")
     else -> ContentType.Application.OctetStream
 }

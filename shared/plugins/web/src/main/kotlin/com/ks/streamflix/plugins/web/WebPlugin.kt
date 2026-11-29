@@ -131,7 +131,11 @@ private class Pages(private val core: Core, private val strings: Strings) {
             val form = call.form() ?: return@post
             try {
                 if (!user.owner) throw DomainException("auth.error.ownerOnly", DomainException.Kind.FORBIDDEN)
-                val kind = if (form["kind"] == "shows") LibraryKind.SHOWS else LibraryKind.MOVIES
+                val kind = when (form["kind"]) {
+                    "shows" -> LibraryKind.SHOWS
+                    "photos" -> LibraryKind.PHOTOS
+                    else -> LibraryKind.MOVIES
+                }
                 val library = core.libraries.addLibrary(form["name"].orEmpty(), kind, listOf(form["folder"].orEmpty()))
                 val result = core.libraries.scan(library.id)
                 call.home(null, scannedText(call.lang(), result))
@@ -222,6 +226,12 @@ private class Pages(private val core: Core, private val strings: Strings) {
                             episodes.forEach { itemRow(lang, it) }
                             append("</ul>")
                         }
+                    } else if (library.kind == LibraryKind.PHOTOS) {
+                        append("<ul class=photos>")
+                        items.filter { it.available }.forEach {
+                            append("<li><a href=\"/watch/${it.id}\"><img loading=lazy src=\"/api/v1/items/${it.id}/image/poster?width=320\" alt=\"").esc(it.title).append("\"></a></li>")
+                        }
+                        append("</ul>")
                     } else {
                         append("<ul class=list>")
                         items.forEach { itemRow(lang, it) }
@@ -239,6 +249,13 @@ private class Pages(private val core: Core, private val strings: Strings) {
                 val item = core.access.item(call.user()!!, call.parameters["id"]?.toLongOrNull() ?: -1)
                 val lang = call.lang()
                 val src = ApiV1.stream(item.id)
+                if (item.kind == ItemKind.PHOTO) {
+                    call.page(item.title) {
+                        append("<p><a href=\"/library/${item.libraryId}\">← ").esc(t(lang, "web.libraries.heading")).append("</a></p><h1>").esc(item.title).append("</h1>")
+                        append("<img class=photo src=\"/api/v1/items/${item.id}/image/poster?width=1920\" alt=\"").esc(item.title).append("\">")
+                    }
+                    return@get
+                }
                 call.page(displayTitle(lang, item)) {
                     append("<p><a href=\"/library/${item.libraryId}\">← ").esc(t(lang, "web.libraries.heading")).append("</a></p>")
                     append("<h1>").esc(displayTitle(lang, item)).append("</h1>")
@@ -291,7 +308,7 @@ private class Pages(private val core: Core, private val strings: Strings) {
             append("<ul class=cards>")
             libraries.forEach { library ->
                 append("<li class=card><a class=title href=\"/library/${library.id}\">").esc(library.name).append("</a>")
-                append("<span class=muted>").esc(t(lang, "web.libraries.items", mapOf("count" to library.itemCount))).append("</span>")
+                append("<span class=muted>").esc(t(lang, if (library.kind == LibraryKind.PHOTOS) "web.libraries.photos" else "web.libraries.items", mapOf("count" to library.itemCount))).append("</span>")
                 append("<span class=muted>").esc(library.folders.joinToString(", ")).append("</span>")
                 unreadable[library.id]?.takeIf { it.isNotEmpty() }?.let {
                     append("<div class=cant role=alert><b class=error>").esc(t(lang, "web.library.unreadableTitle")).append("</b>")
@@ -326,7 +343,8 @@ private class Pages(private val core: Core, private val strings: Strings) {
                 field(
                     t(lang, "web.library.kind"),
                     "<select name=kind><option value=movies>${escaped(t(lang, "web.library.kind.movies"))}</option>" +
-                        "<option value=shows>${escaped(t(lang, "web.library.kind.shows"))}</option></select>",
+                        "<option value=shows>${escaped(t(lang, "web.library.kind.shows"))}</option>" +
+                        "<option value=photos>${escaped(t(lang, "web.library.kind.photos"))}</option></select>",
                 )
                 field(t(lang, "web.library.folder"), "<input name=folder id=folder required list=folder-list autocomplete=off spellcheck=false placeholder=\"${escaped(example)}\">")
                 if (admin) folderBrowser(lang)
@@ -472,6 +490,7 @@ private class Pages(private val core: Core, private val strings: Strings) {
             val code = t(lang, "web.episode", mapOf("season" to (item.season ?: 0).toString(), "episode" to (item.episode ?: 0).toString()))
             "$code · ${item.title}"
         }
+        ItemKind.PHOTO -> item.title
     }
 
     private fun scannedText(lang: Language, r: com.ks.streamflix.api.ScanResult): String {
@@ -547,7 +566,7 @@ background:var(--primary);color:var(--primary-fg);font:inherit;font-weight:500;c
 color:var(--fg)}button.ghost{background:transparent;color:var(--fg)}button:hover{opacity:.9}
 :focus-visible{outline:2px solid var(--ring);outline-offset:2px}.cards{list-style:none;padding:0;display:grid;gap:1rem;
 grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}.card{min-width:0;overflow-wrap:anywhere;display:grid;grid-template-columns:minmax(0,1fr);gap:.35rem;padding:1.25rem;border:1px solid var(--border);
-border-radius:20px;background:var(--card);box-shadow:0 1px 2px rgb(0 0 0/.05)}.cards>.card{display:flex;flex-wrap:wrap;align-content:flex-start;gap:.35rem .5rem}.cards>.card>*{flex:0 0 100%;min-width:0}.card .title{font-weight:600;text-decoration:none}
+border-radius:20px;background:var(--card);box-shadow:0 1px 2px rgb(0 0 0/.05)}.photos{list-style:none;padding:0;display:grid;gap:.75rem;grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}.photos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:14px;display:block}.photo{max-width:100%;max-height:80vh;border-radius:14px}.cards>.card{display:flex;flex-wrap:wrap;align-content:flex-start;gap:.35rem .5rem}.cards>.card>*{flex:0 0 100%;min-width:0}.card .title{font-weight:600;text-decoration:none}
 .card form{margin-top:.5rem}.cards>.card>form{flex:0 0 auto}.cant{display:grid;gap:.35rem;margin-top:.35rem}.cant code{font-size:12px;background:var(--secondary);padding:.2rem .4rem;border-radius:6px}.notice,.error{overflow-wrap:anywhere}.list{list-style:none;padding:0;margin:0;border:1px solid var(--border);border-radius:var(--radius)}
 .list li{display:flex;justify-content:space-between;gap:1rem;padding:.6rem 1rem;border-bottom:1px solid var(--border)}
 .list li:last-child{border-bottom:0}.devices{border-collapse:collapse;border:1px solid var(--border);margin-bottom:1rem;min-width:min(100%,420px)}

@@ -1,5 +1,6 @@
 package com.ks.streamflix.plugins.mediainfo
 
+import com.ks.streamflix.api.LibraryKind
 import com.ks.streamflix.api.ApiV1
 import com.ks.streamflix.api.MediaInfo
 import com.ks.streamflix.api.MediaInfoApi
@@ -61,7 +62,7 @@ class MediaInfoPlugin(private val ffmpeg: Ffmpeg = Ffmpeg.locate()) : ServerPlug
 
         // After a scan, new and changed items are read in the background.
         libraries.onScanned { library, _ ->
-            if (ffmpeg.ffprobe == null) return@onScanned
+            if (ffmpeg.ffprobe == null || library.kind == LibraryKind.PHOTOS) return@onScanned
             scope.launch {
                 libraries.items(library.id).forEach { item ->
                     runCatching { info(item.id, libraries.fileOf(item.id)) }

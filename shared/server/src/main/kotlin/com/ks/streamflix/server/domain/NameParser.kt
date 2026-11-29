@@ -24,6 +24,9 @@ object NameParser {
         "mkv", "mp4", "m4v", "mov", "avi", "webm", "ts", "m2ts", "mts", "wmv", "mpg", "mpeg", "flv", "ogv", "3gp",
     )
 
+    /** The photo formats: Java reads some itself, the bundled FFmpeg the others. */
+    val imageExtensions = setOf("jpg", "jpeg", "png", "gif", "bmp", "heic", "heif", "webp")
+
     private val yearRegex = Regex("""(?<![0-9])[(\[]?((?:19|20)[0-9]{2})[)\]]?(?![0-9])""")
     private val episodeRegex = Regex("""(?i)(?<![a-z0-9])s([0-9]{1,2})[ ._-]?e([0-9]{1,3})(?![0-9])""")
     private val crossRegex = Regex("""(?i)(?<![a-z0-9])([0-9]{1,2})x([0-9]{1,3})(?![0-9])""")
@@ -39,6 +42,13 @@ object NameParser {
 
     fun isVideo(fileName: String): Boolean =
         !fileName.startsWith(".") && fileName.substringAfterLast('.', "").lowercase() in videoExtensions
+
+    /** Whether a file belongs in a library of [kind]: pictures in a photo library, videos in the others. */
+    fun belongs(segments: List<String>, kind: LibraryKind): Boolean {
+        val name = segments.last()
+        if (kind != LibraryKind.PHOTOS) return isVideo(name) && !isExtra(segments)
+        return !name.startsWith(".") && name.substringAfterLast('.', "").lowercase() in imageExtensions
+    }
 
     /** A sample or trailer next to the real file, skipped by the scanner. */
     fun isExtra(segments: List<String>): Boolean {
@@ -56,6 +66,8 @@ object NameParser {
         return when (kind) {
             LibraryKind.MOVIES -> movie(segments)
             LibraryKind.SHOWS -> episode(segments) ?: movie(segments).copy(kind = ItemKind.EPISODE)
+            // A photo keeps its file name.
+            LibraryKind.PHOTOS -> ParsedName(ItemKind.PHOTO, segments.last().substringBeforeLast('.'), null)
         }
     }
 

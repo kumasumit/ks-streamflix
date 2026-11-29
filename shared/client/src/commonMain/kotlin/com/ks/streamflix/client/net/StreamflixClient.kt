@@ -62,7 +62,7 @@ class StreamflixClient(private val transport: HttpTransport, val server: String,
     suspend fun signIn(name: String, password: String): Session =
         send<Session>("POST", ApiV1.LOGIN, ApiV1.json.encodeToString(Credentials(name, password))).also { token = it.token }
     suspend fun signOut() { runCatching { raw("POST", ApiV1.LOGOUT, null) } ; token = null }
-    suspend fun libraries(): List<Library> = get<LibraryList>(ApiV1.LIBRARIES).libraries
+    suspend fun libraries(): List<Library> = get<LibraryList>("${ApiV1.LIBRARIES}?${ApiV1.WITH_PHOTOS}").libraries
 
     // Pairing (specs/plan-phase1-security.md): the two J-PAKE steps; the crypto is the platform's.
     suspend fun pairStart(body: com.ks.streamflix.api.PairStart): com.ks.streamflix.api.PairStarted =

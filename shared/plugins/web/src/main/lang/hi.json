@@ -16,11 +16,16 @@
     "one": "{count} वीडियो",
     "other": "{count} वीडियो"
   },
+  "web.libraries.photos": {
+    "one": "{count} फ़ोटो",
+    "other": "{count} फ़ोटो"
+  },
   "web.library.add": "लाइब्रेरी जोड़ें",
   "web.library.name": "लाइब्रेरी का नाम",
   "web.library.kind": "प्रकार",
   "web.library.kind.movies": "फ़िल्में",
   "web.library.kind.shows": "सीरीज़",
+  "web.library.kind.photos": "फ़ोटो",
   "web.library.folder": "सर्वर पर फ़ोल्डर",
   "web.library.folderHint": "पूरा पाथ, जैसे {example}",
   "web.library.scan": "स्कैन करें",

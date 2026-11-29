@@ -3,6 +3,7 @@ package com.ks.streamflix.client.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ks.streamflix.api.Item
+import com.ks.streamflix.api.ItemKind
 import com.ks.streamflix.api.Library
 import com.ks.streamflix.client.FoundServer
 import com.ks.streamflix.client.PlatformHost
@@ -34,6 +35,8 @@ sealed interface Screen {
     /** One series of a series library: its episodes by season. */
     data class Series(val library: Library, val name: String) : Screen
     data class Detail(val item: Item) : Screen
+    /** One photo of a photo library, among the others it can step to. */
+    data class Photo(val photos: List<Item>, val index: Int) : Screen
     data class Playing(val item: Item, val request: PlayRequest) : Screen
     data object Settings : Screen
 }
@@ -325,10 +328,29 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
 
     fun openItem(item: Item) {
         val c = client ?: return
+        if (item.kind == ItemKind.PHOTO) {
+            openPhoto(item)
+            return
+        }
         _state.update { it.copy(resumeMs = null) }
         show(Screen.Detail(item))
         viewModelScope.launch { loadResume(c, item) }
         plugins.detailSections.forEach { section -> viewModelScope.launch { runCatching { section.load(c, item) } } }
+    }
+
+    /** A photo opens on its own, among the library's photos that can be shown now. */
+    private fun openPhoto(item: Item) {
+        val shown = _state.value.let { s -> s.libraryItems.takeIf { all -> all.any { it.id == item.id } } ?: s.rows.firstOrNull { it.library.id == item.libraryId }?.items }
+        val photos = shown.orEmpty().filter { it.kind == ItemKind.PHOTO && it.available }.ifEmpty { listOf(item) }
+        show(Screen.Photo(photos, photos.indexOfFirst { it.id == item.id }.coerceAtLeast(0)))
+    }
+
+    /** The photo [step] places on, around from the last to the first; Back still returns to the grid. */
+    fun stepPhoto(step: Int) {
+        _state.update { state ->
+            val screen = state.screen as? Screen.Photo ?: return@update state
+            state.copy(screen = screen.copy(index = (screen.index + step).mod(screen.photos.size)))
+        }
     }
 
     private suspend fun loadResume(c: StreamflixClient, item: Item) {

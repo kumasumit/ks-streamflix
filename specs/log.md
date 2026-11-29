@@ -1,4 +1,5 @@
 # 2026-11-29
+* **Update**: [Songs and Photos libraries](plan-songs-photos.md): Photos moves into phase 1 (owner); [Progress](progress.md), [Constraints](constraints.md) and [Media server plan](media-server-plan.md) follow the first Photos build; the phase 2 authorization is recorded.
 * **Added**: [Songs and Photos libraries](plan-songs-photos.md), approved by the owner.
 * **Update**: [Constraints](constraints.md) and [Progress](progress.md): the owner can rename the server on the dashboard.
 * **Update**: [Constraints](constraints.md) and [Progress](progress.md): Windows releases as a beta on CI evidence (owner), with its known limits.

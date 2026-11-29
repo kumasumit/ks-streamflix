@@ -36,6 +36,7 @@ object ServerMain {
                     val kind = when (spec.substringAfter('=').substringBefore(':')) {
                         "movies" -> LibraryKind.MOVIES
                         "shows" -> LibraryKind.SHOWS
+                        "photos" -> LibraryKind.PHOTOS
                         else -> usage("--library needs Name=movies:FOLDER or Name=shows:FOLDER")
                     }
                     val folder = spec.substringAfter('=').substringAfter(':', "")

@@ -36,7 +36,7 @@ val commonFlags = listOf(
     "--enable-zlib",
 )
 val commonEncoders = "aac,webvtt,mjpeg" // mjpeg: posters made from a frame
-val commonFilters = "scale,crop,format,overlay,aresample,aformat,anull,null,setpts,fps"
+val commonFilters = "scale,crop,format,overlay,aresample,aformat,anull,null,setpts,fps,xstack" // xstack: HEIC photos are stored in tiles
 val configureFlags: List<String> = when {
     isMac -> commonFlags + listOf(
         "--install-name-dir=@rpath", "--extra-ldexeflags=-Wl,-rpath,@executable_path",

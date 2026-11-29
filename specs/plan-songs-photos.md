@@ -7,7 +7,7 @@ tags: [plan, photos, songs, music, libraries]
 
 # Songs and Photos libraries
 
-**Status:** approved by the owner, 2026-11-29 ("Approve as recommended"). Built after phase 2's desktop client players: Photos first, then Songs, each in one consolidated DEV cycle. Made by Claude Opus 5.5 · medium effort in the KS-Suite orchestrator session. The page view is the "Songs & Photos" tab of the [Streamflix Progress Review](https://claude.ai/artifact/RKGJjsGiZkgV9PywCQCygR).
+**Status:** approved by the owner, 2026-11-29 ("Approve as recommended"). **Photos is part of phase 1** (owner, 2026-11-29: "Add to phase 1"), on the phone, Google TV and the browser on the server computer; the desktop client's Photos screens come with phase 2's desktop clients. **Songs** comes after phase 2, in one consolidated DEV cycle. Made by Claude Opus 5.5 · medium effort in the KS-Suite orchestrator session. The page view is the "Songs & Photos" tab of the [Streamflix Progress Review](https://claude.ai/artifact/RKGJjsGiZkgV9PywCQCygR).
 
 ## Library kinds
 
@@ -29,6 +29,7 @@ tags: [plan, photos, songs, music, libraries]
 | SP3 | **No new third-party library.** Java ImageIO reads JPEG and PNG; the bundled FFmpeg reads HEIC, WebP, video frames, audio tags and embedded covers. |
 | SP4 | Thumbnails and covers are made on demand at the size shown, cached on disk with a size cap, made at low priority, and paused while someone streams. |
 | SP5 | Same trust layer as video: paired devices only, TLS with the pinned key, device-bound short links, revocation within 15 s. Library access and age limits apply to both kinds. |
+| SP5a | Photos (and later Songs) have no age rating, so rating-based age limits, "hide unrated" included, don't apply to them. Who sees them is decided by library access alone. |
 | SP6 | **Photo location** (EXIF GPS) stays on the server and reaches clients only when the owner turns on "Show where photos were taken" (off by default). No online map tiles. |
 | SP7 | **No online lookups in v1.** Music metadata comes from the files' own tags (ID3, Vorbis comments, MP4) and `cover.jpg` / `folder.jpg`. MusicBrainz and online cover art are off in v1. |
 | SP8 | **RAW camera files:** the embedded preview only in v1. |
@@ -77,3 +78,5 @@ Sizes and start-up stay within the suite's [performance budgets](https://github.
 ## Version history
 
 - 2026-11-29, Claude Opus 5.5 · medium: written from the approved design; approved by the owner with every recommended answer.
+- 2026-11-29, Claude Opus 5.5 · medium: Photos moved into phase 1 by the owner; Songs stays after phase 2.
+- 2026-11-29, Claude Opus 5.5 · medium: SP5a, age limits don't apply to Photos and Songs; library access decides.

@@ -29,6 +29,7 @@ dependencies {
     implementation(project(":shared:plugins:discovery"))
     implementation(project(":shared:plugins:local-metadata"))
     implementation(project(":shared:plugins:frame-posters"))
+    implementation(project(":shared:plugins:photos"))
     implementation(project(":shared:plugins:tmdb"))
     implementation(project(":shared:plugins:media-info"))
     implementation(project(":shared:plugins:subtitles"))

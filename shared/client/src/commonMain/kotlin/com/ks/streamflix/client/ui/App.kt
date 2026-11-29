@@ -149,6 +149,10 @@ fun StreamflixApp(vm: AppViewModel, header: @Composable () -> Unit = {}) {
                     )
                     return@Surface
                 }
+                if (screen is Screen.Photo) {
+                    PhotoScreen(vm, screen)
+                    return@Surface
+                }
                 // Overscan-safe margins on a TV: 48 dp sideways, 27 dp top and bottom.
                 val padding = if (host.isTv) PaddingValues(horizontal = 48.dp, vertical = 27.dp) else PaddingValues(16.dp)
                 Column(Modifier.fillMaxSize().padding(padding)) {
@@ -163,7 +167,7 @@ fun StreamflixApp(vm: AppViewModel, header: @Composable () -> Unit = {}) {
                         is Screen.Series -> SeriesScreen(vm, state, screen)
                         is Screen.Detail -> DetailScreen(vm, state, screen.item)
                         Screen.Settings -> SettingsScreen(vm, state)
-                        is Screen.Playing -> Unit
+                        is Screen.Playing, is Screen.Photo -> Unit
                     }
                 }
             }
@@ -614,11 +618,13 @@ fun resourceName(key: String): String = buildString {
 fun displayTitle(item: Item): String = when (item.kind) {
     ItemKind.MOVIE -> item.title
     ItemKind.EPISODE -> "S${item.season ?: 0} E${item.episode ?: 0} · ${item.title}"
+    ItemKind.PHOTO -> item.title
 }
 
 private fun subtitle(item: Item): String = when (item.kind) {
     ItemKind.MOVIE -> item.year?.toString() ?: item.container.uppercase()
     ItemKind.EPISODE -> item.series.orEmpty()
+    ItemKind.PHOTO -> item.container.uppercase()
 }
 
 /** `1:02:03` or `2:03`. */

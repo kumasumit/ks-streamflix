@@ -344,7 +344,7 @@ class LibraryService(private val store: Store, private val volumes: Volumes = Vo
 
     private data class Walked(val found: Map<String, Found>, val missing: List<String>, val denied: List<String>)
 
-    /** The video files in [library]'s folders, the folders that are missing, and what could not be opened. */
+    /** The video files (photos, in a photo library) in [library]'s folders, the folders that are missing, and what could not be opened. */
     private fun walk(library: Library): Walked {
         val found = LinkedHashMap<String, Found>()
         val missing = mutableListOf<String>()
@@ -362,9 +362,9 @@ class LibraryService(private val store: Store, private val volumes: Volumes = Vo
                     if (dir != root && dir.name.startsWith(".")) java.nio.file.FileVisitResult.SKIP_SUBTREE else java.nio.file.FileVisitResult.CONTINUE
 
                 override fun visitFile(file: Path, attrs: java.nio.file.attribute.BasicFileAttributes): java.nio.file.FileVisitResult {
-                    if (!attrs.isRegularFile || !NameParser.isVideo(file.name)) return java.nio.file.FileVisitResult.CONTINUE
+                    if (!attrs.isRegularFile) return java.nio.file.FileVisitResult.CONTINUE
                     val segments = root.relativize(file).map { it.toString() }
-                    if (segments.any { it.startsWith(".") } || NameParser.isExtra(segments)) return java.nio.file.FileVisitResult.CONTINUE
+                    if (segments.any { it.startsWith(".") } || !NameParser.belongs(segments, library.kind)) return java.nio.file.FileVisitResult.CONTINUE
                     val path = file.toString()
                     found[path] = Found(path, attrs.size(), attrs.lastModifiedTime().toMillis(), NameParser.parse(segments, library.kind))
                     return java.nio.file.FileVisitResult.CONTINUE
