@@ -58,7 +58,7 @@ class StreamflixServer(private val config: ServerConfig, plugins: List<ServerPlu
     /** Whether a stream is being watched (the desktop app keeps the computer awake meanwhile). */
     val streaming: com.ks.streamflix.server.domain.StreamActivity
     /** The server's name, shown by clients. */
-    val name: String get() = config.name
+    val name: String get() = core.serverName.current
     /** The persistent key and certificate; [ServerIdentity.id] is what clients pin. */
     val identity: ServerIdentity = ServerIdentity.loadOrCreate(config.dataDir.resolve("identity"))
 
@@ -70,8 +70,9 @@ class StreamflixServer(private val config: ServerConfig, plugins: List<ServerPlu
         auth = AuthService(store, config.passwordIterations)
         libraries = LibraryService(store)
         strings = Strings(listOf("common", "core") + ids)
-        val pairing = com.ks.streamflix.server.domain.PairingService(auth, identity.id, { config.name })
-        core = Core(auth, libraries, StreamKeys(config.dataDir.resolve("stream-key")), DetailsService(config.dataDir.resolve("cache/images")), pairing) { ServerInfo(config.name, config.version, setupNeeded = auth.setupNeeded(), dev = config.dev, serverId = identity.id, port = networkPort) }
+        val serverName = com.ks.streamflix.server.domain.ServerName(config.dataDir.resolve("server-name"), config.name)
+        val pairing = com.ks.streamflix.server.domain.PairingService(auth, identity.id, { serverName.current })
+        core = Core(auth, libraries, StreamKeys(config.dataDir.resolve("stream-key")), DetailsService(config.dataDir.resolve("cache/images")), pairing, serverName) { ServerInfo(serverName.current, config.version, setupNeeded = auth.setupNeeded(), dev = config.dev, serverId = identity.id, port = networkPort) }
         streaming = core.streaming
         contexts = plugins.map { plugin ->
             PluginContext(core, strings, config.dataDir.resolve("plugins").resolve(plugin.id)).also(plugin::install)

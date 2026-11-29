@@ -1,5 +1,7 @@
 {
   "web.title": "KS StreamFlix",
+  "web.server.name": "Server name",
+  "web.server.nameHelp": "Phones and TVs show this name the next time they open. Leave it empty to use the computer’s name.",
   "web.setup.heading": "Welcome to KS StreamFlix",
   "web.setup.intro": "Create the owner account. The owner adds libraries and manages this server.",
   "web.setup.submit": "Create account",

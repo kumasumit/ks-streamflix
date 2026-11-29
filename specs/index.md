@@ -21,6 +21,7 @@ okf_version: "0.2"
 * [Phase 1 - server security and storage](plan-phase1-security.md) - The approved scope, design choices and acceptance criteria of StreamFlix phase 1 (server and security, no JaiPlayer change), taken from the owner-approved architecture review.
 * [Playback engine on the phone and Google TV](playback-engine.md) - The built-in player of the Android and Google TV apps runs on KS JaiPlayer's playback module behind StreamFlix's own PlaybackEngine interface; what stays in StreamFlix and what the apps inherit.
 * [KS JaiPlayer as the default player](plan-jaiplayer-default.md) - Approved plan for StreamFlix to play through KS JaiPlayer by default on every platform, with its fallbacks, the DEV variant, and what StreamFlix will later need from JaiPlayer.
+* [Songs and Photos libraries](plan-songs-photos.md) - Approved by the owner on 2026-11-29: Photos and Songs as library kinds alongside Movies and Series, built after phase 2, Photos first.
 * [Progress](progress.md) - The checkpoint: production version, what is unreleased, what is left to adopt and the next action.
 
 # Policies

@@ -99,6 +99,20 @@ class ServerApiTest {
         assertEquals(1, kotlinx.coroutines.runBlocking { s.server.libraries.libraries() }.size, "nothing half added")
     }
 
+    @Test fun theOwnerCanRenameTheServer() = TestServer().use { s ->
+        val computer = s.server.name
+        val file = java.nio.file.Files.createTempDirectory("sf-name").resolve("server-name")
+        val name = com.ks.streamflix.server.domain.ServerName(file, "Computer")
+        name.set("  Living\u0007 Room Server  ")
+        assertEquals("Living Room Server", name.current)
+        assertEquals("Living Room Server", com.ks.streamflix.server.domain.ServerName(file, "Computer").current, "kept")
+        name.set("x".repeat(200))
+        assertEquals(60, name.current.length)
+        name.set("   ")
+        assertEquals("Computer", name.current)
+        assertEquals(computer, s.send(ApiV1.INFO).body().decode<com.ks.streamflix.api.ServerInfo>().name)
+    }
+
     @Test fun seriesLibrary() = TestServer().use { s ->
         s.setupOwner()
         val media = mediaFolder(

@@ -1,0 +1,79 @@
+---
+type: Plan
+title: Songs and Photos libraries
+description: "Approved by the owner on 2026-11-29: Photos and Songs as library kinds alongside Movies and Series, built after phase 2, Photos first."
+tags: [plan, photos, songs, music, libraries]
+---
+
+# Songs and Photos libraries
+
+**Status:** approved by the owner, 2026-11-29 ("Approve as recommended"). Built after phase 2's desktop client players: Photos first, then Songs, each in one consolidated DEV cycle. Made by Claude Opus 5.5 · medium effort in the KS-Suite orchestrator session. The page view is the "Songs & Photos" tab of the [Streamflix Progress Review](https://claude.ai/artifact/RKGJjsGiZkgV9PywCQCygR).
+
+## Library kinds
+
+| Kind | State | Files | Organised by | Plays or shows with |
+|---|---|---|---|---|
+| Movies | built | MKV, MP4, AVI and the rest | title and year; optional TMDB | the playback engine |
+| Series | built | the same | series, season, episode | the playback engine |
+| Photos | planned | JPEG, HEIC/HEIF, PNG, WebP, GIF; phone videos (MOV, MP4) in photo folders | date taken (timeline); folders as albums | the app's image viewer; videos through the playback engine |
+| Songs | planned | MP3, AAC/M4A, FLAC, ALAC, Opus, Ogg Vorbis, WAV | artists, albums, songs, folders, playlists | the playback engine's audio path |
+
+"Add a library" keeps one form; its Kind list reads Movies, Series, Songs and Photos.
+
+## Decisions
+
+| # | Decision |
+|---|---|
+| SP1 | Two server plugins, `photos` and `songs`, on the existing plugin model. Scanner, folder watching, unavailable drives, volume identity and move matching are reused unchanged. |
+| SP2 | New tables per kind: photo, album; artist, album, track, playlist. A rename or move keeps a photo's albums and a song's play counts, by the same size-and-hash matching films use. |
+| SP3 | **No new third-party library.** Java ImageIO reads JPEG and PNG; the bundled FFmpeg reads HEIC, WebP, video frames, audio tags and embedded covers. |
+| SP4 | Thumbnails and covers are made on demand at the size shown, cached on disk with a size cap, made at low priority, and paused while someone streams. |
+| SP5 | Same trust layer as video: paired devices only, TLS with the pinned key, device-bound short links, revocation within 15 s. Library access and age limits apply to both kinds. |
+| SP6 | **Photo location** (EXIF GPS) stays on the server and reaches clients only when the owner turns on "Show where photos were taken" (off by default). No online map tiles. |
+| SP7 | **No online lookups in v1.** Music metadata comes from the files' own tags (ID3, Vorbis comments, MP4) and `cover.jpg` / `folder.jpg`. MusicBrainz and online cover art are off in v1. |
+| SP8 | **RAW camera files:** the embedded preview only in v1. |
+| SP9 | **"Download original"** for photos: allowed per device, off by default. Otherwise clients get a cached WebP at the size they ask for. HEIC is converted on the server for clients that can't show it. |
+| SP10 | Songs play through ks-utility's `playback-engine`. Queue, shuffle, repeat, background service and notifications stay in the StreamFlix app (engine boundary). Direct play first; only formats a client can't play are converted to AAC with the bundled FFmpeg. Gapless where the engine supports it. |
+
+## Photos
+
+- Timeline by date taken, grouped by month, with a date scrubber; folders as albums; albums made on the server.
+- Full-screen viewer: swipe or arrow keys, zoom, rotation from EXIF, details on request; slideshow on the TV and desktop.
+- Phone videos in a photo folder play in place.
+- Grids load page by page.
+
+## Songs
+
+- Browse by artist, album, song, folder or playlist; albums in disc and track order with their cover.
+- Now playing with queue, shuffle, repeat, and resume where the song stopped.
+- Phone: background play with lock-screen and notification controls (media session). TV: a now-playing screen. Desktop: media keys and menu-bar or tray controls.
+- Playlists made on any paired device, kept on the server.
+
+## Per platform
+
+| Platform | Photos | Songs |
+|---|---|---|
+| Android phone | grid with pinch to resize; swipe viewer | media session, notification and lock-screen controls, background play |
+| Google TV | D-pad grid, viewer, slideshow | now-playing screen; keeps playing on the home screen where Google TV allows |
+| macOS, Windows client | grid, keyboard viewer, slideshow | media keys, menu-bar or tray controls |
+| Browser on the server computer | grid and viewer | simple player |
+
+## Not in scope
+
+Face recognition and other machine-learning features; photo editing; maps with online tiles; lyrics; music streaming services; smart playlists and recommendations; uploading photos from the phone to the server (a later, separate decision).
+
+## Acceptance criteria
+
+1. A Photos library of 10,000 images scans without blocking playback; the first screen of thumbnails appears within 1 s on the home network.
+2. HEIC photos from an iPhone show correctly on the Pixel, the TV and the Mac.
+3. A Songs library shows artists and albums from the files' tags with covers; an album plays in track order.
+4. On the Pixel, music keeps playing with the screen off and is controlled from the lock screen.
+5. A revoked device can no longer load thumbnails, photos or songs, including an open song stream, within 15 s.
+6. Unplugging the drive greys its photos and songs and deletes nothing; plugging it back restores them.
+7. No GPS position reaches a client while the setting is off; no request leaves the home network for photos or songs.
+
+Sizes and start-up stay within the suite's [performance budgets](https://github.com/kumasumit/ks-suite/blob/dev/specs/performance-budgets.md); English and Hindi strings for everything new.
+
+## Version history
+
+- 2026-11-29, Claude Opus 5.5 · medium: written from the approved design; approved by the owner with every recommended answer.

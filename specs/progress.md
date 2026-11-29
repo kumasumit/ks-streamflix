@@ -114,6 +114,10 @@ Owner's rule (relayed 2026-11-29): delete none while JaiPlayer or StreamFlix dev
 | Pixel 11 | `/sdcard/ui.xml` (screen dump of the test script) | 2026-11-29 |
 | Lumio TV | `/sdcard/ui.xml` (screen dump of the test script) | 2026-11-29 |
 
+## Owner's requests during testing (2026-11-29)
+
+The server can be renamed on the dashboard (kept in the data folder; empty goes back to the computer's name; apps show it the next time they open).
+
 ## Playback on the new engine (`9718d35`, 2026-11-29)
 
 Passed on the Lumio TV and Pixel 11: resume across devices (TV 11:22 resumed on the Pixel), pause, ±10 s, audio switch, subtitles, 2.5× speed; no crash in the logs. Not tested: a file the server converts, Dolby and HDR (none in the owner's libraries). Fixed from the owner's remarks: the focus ring hugs the buttons on TV; tracks are named by language, equal ones numbered; Down no longer leaves a player list. TV layouts checked on the emulator at 720p and 1080p (two densities); physical sizes (43–75 in) share these layouts; a 4K interface could not be emulated.
@@ -126,6 +130,7 @@ Passed on the Lumio TV and Pixel 11: resume across devices (TV 11:22 resumed on 
 
 ## Pending
 
+- Songs and Photos libraries ([approved](plan-songs-photos.md), 2026-11-29): built after phase 2, Photos first.
 - Windows: the owner's hands-on test on a real Windows machine. Windows stays beta until it passes.
 - [KS JaiPlayer as the default player](plan-jaiplayer-default.md): on hold; replaced by the [playback engine](playback-engine.md) on JaiPlayer's module.
 - Before a production release: JaiPlayer tags the module (`playback-v1.0.0`) and StreamFlix moves its pin to that tag; JaiPlayer's `be62c80` adds HLS to the module itself.

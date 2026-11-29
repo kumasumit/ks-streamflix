@@ -1,5 +1,7 @@
 {
   "web.title": "KS StreamFlix",
+  "web.server.name": "सर्वर का नाम",
+  "web.server.nameHelp": "अगली बार खुलने पर फ़ोन और टीवी यह नाम दिखाते हैं। कंप्यूटर का नाम रखने के लिए इसे खाली छोड़ें।",
   "web.setup.heading": "KS StreamFlix में आपका स्वागत है",
   "web.setup.intro": "मालिक का अकाउंट बनाएं। मालिक लाइब्रेरी जोड़ता है और इस सर्वर को संभालता है।",
   "web.setup.submit": "अकाउंट बनाएं",

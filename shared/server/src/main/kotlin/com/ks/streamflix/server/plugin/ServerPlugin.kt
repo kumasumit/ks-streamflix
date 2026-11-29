@@ -32,6 +32,8 @@ class Core(
     internal val details: DetailsService,
     /** PIN pairing of devices (specs/plan-phase1-security.md). */
     val pairing: com.ks.streamflix.server.domain.PairingService,
+    /** The name clients show; the owner can change it on the dashboard. */
+    val serverName: com.ks.streamflix.server.domain.ServerName,
     val info: suspend () -> ServerInfo,
 ) {
     /** Single-use tokens that open the owner's browser session on this computer. */

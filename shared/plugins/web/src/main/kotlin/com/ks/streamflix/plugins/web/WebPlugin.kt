@@ -163,6 +163,14 @@ private class Pages(private val core: Core, private val strings: Strings) {
             }
         }
 
+        post("/server/name") {
+            call.signedIn() ?: return@post
+            val form = call.form() ?: return@post
+            if (call.principal<SessionPrincipal>()?.admin != true) return@post call.home("auth.error.ownerOnly", null)
+            core.serverName.set(form["name"].orEmpty())
+            call.home(null, t(call.lang(), "common.saved"))
+        }
+
         post("/devices/pair") {
             call.signedIn() ?: return@post
             val form = call.form() ?: return@post
@@ -302,7 +310,10 @@ private class Pages(private val core: Core, private val strings: Strings) {
                 append("</li>")
             }
             append("</ul>")
-            if (admin) devicesSection(lang, devices, users)
+            if (admin) {
+                devicesSection(lang, devices, users)
+                nameSection(lang)
+            }
             if (user.owner && core.adminPages.isNotEmpty()) {
                 append("<h2>").esc(t(lang, "common.settings")).append("</h2><ul class=list>")
                 core.adminPages.forEach { (label, path) -> append("<li><a href=\"").esc(path).append("\">").esc(t(lang, label)).append("</a></li>") }
@@ -326,6 +337,14 @@ private class Pages(private val core: Core, private val strings: Strings) {
     }
 
     /** Paired devices and "Pair a device" (specs/plan-phase1-security.md): the owner on this computer. */
+    private fun StringBuilder.nameSection(lang: Language) {
+        append("<h2>").esc(t(lang, "web.server.name")).append("</h2><form method=post action=\"/server/name\" class=stack>")
+        append("<input name=name maxlength=${com.ks.streamflix.server.domain.ServerName.MAX_LENGTH} aria-label=\"").esc(t(lang, "web.server.name"))
+        append("\" value=\"").esc(core.serverName.current).append("\">")
+        append("<p class=muted>").esc(t(lang, "web.server.nameHelp")).append("</p>")
+        append("<button>").esc(t(lang, "common.save")).append("</button></form>")
+    }
+
     private fun StringBuilder.devicesSection(lang: Language, devices: List<com.ks.streamflix.api.Device>, users: List<User>) {
         append("<h2>").esc(t(lang, "web.devices.heading")).append("</h2>")
         if (devices.isEmpty()) append("<p class=muted>").esc(t(lang, "web.devices.empty")).append("</p>")
