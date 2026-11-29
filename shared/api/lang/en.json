@@ -39,6 +39,6 @@
   "photos.error.albumName": "Enter an album name of 1 to 100 characters.",
   "photos.error.albumNotFound": "This album doesn’t exist.",
   "photos.error.downloadNotAllowed": "This device isn’t allowed to download originals. The owner can allow it on the dashboard.",
-  "photos.error.originalHasLocation": "This file records where the photo was taken, and locations are hidden on this server.",
+  "photos.error.originalHasLocation": "This photo records where it was taken. Turn on Show where photos were taken to download the original.",
   "photos.error.videoNotClean": "This video can’t be played without sending where it was filmed."
 }

@@ -79,7 +79,11 @@ class PhotoDashboardTest {
     @Test fun locationsAndOriginalsOnlyAsTheOwnerAllows() {
         val placed = TestPictures.withExif(TestPictures.tiffWithLocation())
         val plain = photo("2024:01:01 10:00:00", 5)
-        val root = folder("placed.jpg" to placed, "plain.jpg" to plain)
+        // A PNG with the same location in its EXIF chunk.
+        val block = TestPictures.tiffWithLocation()
+        val png = TestPictures.png(4, 4)
+        val other = png.copyOfRange(0, 33) + TestPictures.bytes(4, block.size) + "eXIf".toByteArray() + block + ByteArray(4) + png.copyOfRange(33, png.size)
+        val root = folder("placed.jpg" to placed, "plain.jpg" to plain, "other.png" to other)
         val plugin = PhotosPlugin()
         val probe = Probe()
         TestServer(plugins = listOf(plugin, probe)).use { s ->
@@ -137,8 +141,16 @@ class PhotoDashboardTest {
             assertEquals(200, allowed.statusCode())
             assertContentEquals(plain, allowed.body())
             assertEquals(403, s.send(PhotosApi.original(plainId)).statusCode(), "only the allowed device")
-            // While locations are hidden, a file that holds one stays here.
-            assertEquals(403, download(placedId).statusCode())
+            // While locations are hidden, a JPEG goes without its own, and the picture itself is untouched.
+            val cleaned = download(placedId)
+            assertEquals(200, cleaned.statusCode())
+            assertEquals(placed.size, cleaned.body().size)
+            assertFalse(OriginalLocation.saidBy(Files.write(Files.createTempFile("sf-clean", ".jpg"), cleaned.body())))
+            assertContentEquals(picturePart(placed), picturePart(cleaned.body()))
+            // Another format that holds one stays here, with the reason.
+            val refused = download(ids.getValue("other"))
+            assertEquals(403, refused.statusCode())
+            assertTrue("photos.error.originalHasLocation" in String(refused.body()), String(refused.body()))
 
             post("location", "show=on")
             assertEquals(PhotoLocation(-15.5, 73.75), network(PhotosApi.item(placedId)).body().decode<PhotoDetails>().location)
@@ -184,6 +196,12 @@ class PhotoDashboardTest {
             val empty = s.get<PhotoPage>(PhotosApi.TIMELINE).photos.single { it.item.title == "empty" }
             assertEquals(404, s.send("${ApiV1.item(empty.item.id)}/image/poster").statusCode())
         }
+    }
+
+    /** The compressed picture of a JPEG: from its first scan on. */
+    private fun picturePart(jpeg: ByteArray): ByteArray {
+        val scan = (0 until jpeg.size - 1).last { jpeg[it] == 0xFF.toByte() && jpeg[it + 1] == 0xDA.toByte() }
+        return jpeg.copyOfRange(scan, jpeg.size)
     }
 
     @Test fun aLocationAnywhereInTheFileIsFound() {

@@ -2,9 +2,17 @@ package com.ks.streamflix.plugins.photos
 
 import java.io.RandomAccessFile
 
-/** Single bytes of a large file, read a block at a time. */
-internal class FileBytes(private val file: RandomAccessFile) {
-    val length = file.length()
+/** Single bytes of a large file (or of one in memory), read a block at a time. */
+internal class FileBytes(val length: Long, private val read: (at: Long, into: ByteArray, size: Int) -> Unit) {
+    constructor(file: RandomAccessFile) : this(file.length(), { at, into, size ->
+        file.seek(at)
+        file.readFully(into, 0, size)
+    })
+
+    constructor(bytes: ByteArray) : this(bytes.size.toLong(), { at, into, size ->
+        bytes.copyInto(into, 0, at.toInt(), at.toInt() + size)
+    })
+
     private val block = ByteArray(1 shl 16)
     private var from = 0L
     private var size = 0
@@ -15,8 +23,7 @@ internal class FileBytes(private val file: RandomAccessFile) {
         if (at < from || at >= from + size) {
             from = at
             size = minOf(block.size.toLong(), length - at).toInt()
-            file.seek(at)
-            file.readFully(block, 0, size)
+            read(at, block, size)
         }
         return block[(at - from).toInt()].toInt() and 255
     }

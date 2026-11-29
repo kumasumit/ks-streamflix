@@ -1,3 +1,7 @@
+# 2026-11-30
+* **Added**: [Skip intro and Next episode](plan-skip-intro-next.md), approved for phase 2 train 2A; [Phase 2](plan-phase2.md) includes it.
+* **Update**: [Songs and Photos libraries](plan-songs-photos.md) (SP4a, SP6a, SP9, SP9a, SP9b); [Progress](progress.md): phone videos, the download rule, and the owner’s order to start phase 2 on `dev` without releasing.
+
 # 2026-11-29
 * **Update**: [Songs and Photos libraries](plan-songs-photos.md): JPEG, not WebP (orchestrator); [Progress](progress.md): dashboard albums, location and download settings, cache limits, RAW previews.
 * **Update**: [Songs and Photos libraries](plan-songs-photos.md) SP9a and SP9b (orchestrator); [Progress](progress.md): photo screens in the phone and TV apps.

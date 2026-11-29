@@ -31,10 +31,10 @@ Phase 1, Photos included, is released to production. Songs is not in the review;
 | `capabilities()` fed into the direct / remux / transcode choice; the engine's error codes used to re-request a conversion | S3, playback contract |
 | **Separate Server and Client apps:** the current desktop app and its PROD identity become **StreamFlix Server** (no playback libraries); a new **StreamFlix** client for macOS and Windows on the libVLC engine, with its own identity; both install side by side | Packaging decision |
 | The desktop client: pairing by PIN, home, details, player, Photos screens | Desktop client decision |
-| Next episode, a Watch Next row on Google TV, media session and Picture-in-Picture on Android | Status table "missing" |
+| **Skip intro, Skip recap and Next episode** as in [plan-skip-intro-next.md](plan-skip-intro-next.md) (owner, 2026-11-29); a Watch Next row on Google TV, media session and Picture-in-Picture on Android | Status table "missing"; owner's request |
 | Apps older than the trust layer show "Update StreamFlix to keep watching" | Migration decision |
 
-**Accepted when:** every native client (Android, Google TV, macOS, Windows) plays direct, remuxed and converted media through the engine over the pinned connection, and refuses a server with another key on the first and every later request, ranges and HLS segments included. A server-only install has no playback library (installer size report). The desktop client plays Dolby and HDR as JaiPlayer does on the same Mac. Next episode starts within 5 s of the credits on phone and TV.
+**Accepted when:** every native client (Android, Google TV, macOS, Windows) plays direct, remuxed and converted media through the engine over the pinned connection, and refuses a server with another key on the first and every later request, ranges and HLS segments included. A server-only install has no playback library (installer size report). The desktop client plays Dolby and HDR as JaiPlayer does on the same Mac. Skip intro and Next episode meet the acceptance criteria of their own plan.
 
 ## Train 2B: profiles, pairing and several servers
 
@@ -103,3 +103,4 @@ The five trains, their order and acceptance criteria, and the way of working wit
 
 - 2026-11-29, Claude Opus 5.5 · medium: first draft.
 - 2026-11-29: approved by the owner.
+- 2026-11-29, Claude Opus 5.5 · medium: train 2A takes Skip intro and Next episode (owner: "In phase 2").

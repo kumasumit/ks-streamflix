@@ -28,6 +28,7 @@ import io.ktor.server.http.content.LocalPathContent
 import io.ktor.server.request.receive
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
+import io.ktor.server.response.respondBytes
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
@@ -89,7 +90,10 @@ internal fun Route.photoRoutes(core: Core, photos: PhotoService) {
                 if (item.kind != ItemKind.PHOTO) throw photos.notFound("item.error.notFound")
                 if (!call.mayDownload()) throw DomainException("photos.error.downloadNotAllowed", DomainException.Kind.FORBIDDEN)
                 val file = core.libraries.fileOf(item.id)
-                if (!photos.showLocation() && withContext(Dispatchers.IO) { OriginalLocation.saidBy(file) }) {
+                // While locations are hidden, a JPEG goes without its own and other files that hold one stay (SP6a).
+                val hidden = if (photos.showLocation()) OriginalLocation.Hidden.AsItIs
+                    else withContext(Dispatchers.IO) { OriginalLocation.hidden(file) }
+                if (hidden == OriginalLocation.Hidden.Refused) {
                     throw DomainException("photos.error.originalHasLocation", DomainException.Kind.FORBIDDEN)
                 }
                 val name = file.fileName.toString()
@@ -100,7 +104,8 @@ internal fun Route.photoRoutes(core: Core, photos: PhotoService) {
                 )
                 // Revoking the device closes the download.
                 core.openStreams.track(call.principal<SessionPrincipal>()!!.deviceId) {
-                    call.respond(LocalPathContent(file, contentTypeOf(name)))
+                    if (hidden is OriginalLocation.Hidden.Cleaned) call.respondBytes(hidden.bytes, contentTypeOf(name))
+                    else call.respond(LocalPathContent(file, contentTypeOf(name)))
                 }
             }
             get("albums") { call.respond(PhotoAlbumList(photos.albums(call.user()))) }

@@ -23,6 +23,7 @@ okf_version: "0.2"
 * [KS JaiPlayer as the default player](plan-jaiplayer-default.md) - Approved plan for StreamFlix to play through KS JaiPlayer by default on every platform, with its fallbacks, the DEV variant, and what StreamFlix will later need from JaiPlayer.
 * [Songs and Photos libraries](plan-songs-photos.md) - Approved by the owner on 2026-11-29: Photos (in phase 1) and Songs (after phase 2) as library kinds alongside Movies and Series.
 * [Phase 2](plan-phase2.md) - Approved by the owner on 2026-11-29: the scope, order and acceptance criteria of phase 2, built without stopping after the phase 1 release, in five release trains.
+* [Skip intro and Next episode](plan-skip-intro-next.md) - Approved by the owner on 2026-11-29, for phase 2: Skip intro, Skip recap and Next episode buttons, found from chapters or by comparing a season’s episodes on the server.
 * [Progress](progress.md) - The checkpoint: production version, what is unreleased, what is left to adopt and the next action.
 
 # Policies

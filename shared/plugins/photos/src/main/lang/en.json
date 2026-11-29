@@ -21,7 +21,7 @@
   "photos.page.noPhotos": "No photos yet.",
   "photos.page.location": "Location",
   "photos.page.showLocation": "Show where photos were taken",
-  "photos.page.locationHelp": "Off: no position is sent to phones or TVs, and an original file that holds one can’t be downloaded.",
+  "photos.page.locationHelp": "Off: no position is sent to phones or TVs. A JPEG original is downloaded with its location removed; other files that record one can’t be downloaded.",
   "photos.page.downloads": "Download original",
   "photos.page.downloadsHelp": "An allowed device can download a photo’s own file, with everything the camera saved in it.",
   "photos.page.noDevices": "No paired devices.",
