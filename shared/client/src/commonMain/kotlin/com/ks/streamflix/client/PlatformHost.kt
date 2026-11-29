@@ -7,7 +7,24 @@ import com.ks.streamflix.client.net.HttpTransport
 import com.ks.streamflix.client.settings.SettingsStore
 
 /** A server found on the home network. */
-data class FoundServer(val name: String, val address: String)
+data class FoundServer(val name: String, val address: String, val serverId: String = "")
+
+/**
+ * Pairing with a server by PIN over TLS (specs/plan-phase1-security.md): the phone and TV apps.
+ * The desktop window has none; it runs on the server computer and signs in there.
+ */
+interface DevicePairing {
+    /** Trusts the server whose key hashes to [serverId], for the app's requests and its player. */
+    fun trust(serverId: String)
+
+    /** Accepts [server]'s key (`https://host:port`) for the coming [pair]; it is checked by the pairing itself. */
+    suspend fun begin(server: String)
+
+    /** Runs J-PAKE with [pin] against [client]'s server; on success the server is trusted from then on. */
+    suspend fun pair(client: com.ks.streamflix.client.net.StreamflixClient, pin: String): PairedServer
+}
+
+data class PairedServer(val serverId: String, val serverName: String, val credential: String)
 
 /** A subtitle file for the built-in player (WebVTT, fetched with the same headers as the video). */
 data class PlaySubtitle(val url: String, val language: String?, val label: String)
@@ -44,6 +61,9 @@ interface PlatformHost {
 
     /** What the built-in player plays, for the server's direct play / remux / transcode decision; null without a built-in player. */
     val deviceProfile: DeviceProfile? get() = null
+
+    /** Pairing by PIN (phone and TV); null: sign in on this computer (the desktop window). */
+    val pairing: DevicePairing? get() = null
 
     /** True when the app has its own player screen (Android); otherwise [openExternally] plays. */
     val hasPlayer: Boolean

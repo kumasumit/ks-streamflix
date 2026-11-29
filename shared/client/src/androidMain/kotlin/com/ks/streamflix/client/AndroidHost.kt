@@ -17,6 +17,7 @@ import android.view.WindowManager
 import com.ks.streamflix.api.DeviceProfile
 import com.ks.streamflix.api.DiscoveryApi
 import com.ks.streamflix.client.net.HttpTransport
+import com.ks.streamflix.client.settings.SettingKeys
 import com.ks.streamflix.client.settings.SettingsStore
 import java.util.Locale
 
@@ -35,9 +36,51 @@ actual fun ProvideLanguage(language: String, content: @Composable () -> Unit) {
 
 class AndroidSettings(context: Context) : SettingsStore {
     private val prefs = context.getSharedPreferences("streamflix", Context.MODE_PRIVATE)
-    override fun getString(key: String): String? = prefs.getString(key, null)
+    override fun getString(key: String): String? {
+        val stored = prefs.getString(key, null) ?: return null
+        return if (key == SettingKeys.TOKEN) CredentialBox.open(stored) else stored
+    }
     override fun putString(key: String, value: String?) {
-        prefs.edit().apply { if (value == null) remove(key) else putString(key, value) }.apply()
+        val stored = if (key == SettingKeys.TOKEN && value != null) CredentialBox.seal(value) else value
+        prefs.edit().apply { if (stored == null) remove(key) else putString(key, stored) }.apply()
+    }
+}
+
+/**
+ * The device credential at rest (specs/plan-phase1-security.md): AES-GCM under a key kept in the
+ * Android Keystore, which never leaves it. A value saved before this (plain) is still read.
+ */
+private object CredentialBox {
+    private const val ALIAS = "streamflix-credential"
+    private const val PREFIX = "k1:"
+
+    private fun key(): javax.crypto.SecretKey {
+        val ks = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (ks.getKey(ALIAS, null) as? javax.crypto.SecretKey)?.let { return it }
+        val generator = javax.crypto.KeyGenerator.getInstance(android.security.keystore.KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(
+            android.security.keystore.KeyGenParameterSpec.Builder(ALIAS, android.security.keystore.KeyProperties.PURPOSE_ENCRYPT or android.security.keystore.KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .build(),
+        )
+        return generator.generateKey()
+    }
+
+    fun seal(value: String): String = runCatching {
+        val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding").apply { init(javax.crypto.Cipher.ENCRYPT_MODE, key()) }
+        PREFIX + android.util.Base64.encodeToString(cipher.iv + cipher.doFinal(value.toByteArray()), android.util.Base64.NO_WRAP)
+    }.getOrElse { value }
+
+    fun open(stored: String): String? {
+        if (!stored.startsWith(PREFIX)) return stored
+        return runCatching {
+            val bytes = android.util.Base64.decode(stored.removePrefix(PREFIX), android.util.Base64.NO_WRAP)
+            val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(javax.crypto.Cipher.DECRYPT_MODE, key(), javax.crypto.spec.GCMParameterSpec(128, bytes, 0, 12))
+            String(cipher.doFinal(bytes, 12, bytes.size - 12))
+        }.getOrNull()
     }
 }
 
@@ -70,6 +113,8 @@ class AndroidHost(private val context: Context, override val isTv: Boolean, over
     override val transport: HttpTransport = UrlConnectionTransport()
     override val preferredLanguages: List<String> = LocaleList.getDefault().toLanguageTags().split(',')
     override val hasPlayer = true
+    // Pairing by PIN, TLS with the server's pinned key (specs/plan-phase1-security.md).
+    override val pairing: DevicePairing = AndroidPairing(listOfNotNull(android.os.Build.MANUFACTURER?.replaceFirstChar(Char::uppercase), android.os.Build.MODEL).distinct().joinToString(" ").take(64))
     // JaiPlayer's playback module sends no headers: it plays a stream link.
     override val playerSendsHeaders = false
     override val isDev = context.packageName.endsWith(".dev")

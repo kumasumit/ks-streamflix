@@ -43,11 +43,11 @@ interface HttpTransport {
 /** An answer the server refused. [code] is a key of the server's language files, or `client.error.*`. */
 class ApiException(val status: Int, val code: String) : Exception("$status $code")
 
-/** A server address, normalised: `http://host:port` with no slash at the end. */
-fun normaliseServer(input: String, defaultPort: Int = DiscoveryApi.PORT): String? {
+/** A server address, normalised: `scheme://host:port` with no slash at the end ([scheme] when none is typed). */
+fun normaliseServer(input: String, defaultPort: Int = DiscoveryApi.PORT, scheme: String = "http"): String? {
     var s = input.trim().trimEnd('/')
     if (s.isEmpty()) return null
-    if (!s.startsWith("http://") && !s.startsWith("https://")) s = "http://$s"
+    if (!s.startsWith("http://") && !s.startsWith("https://")) s = "$scheme://$s"
     val hostPart = s.substringAfter("://").substringBefore('/')
     if (hostPart.isEmpty()) return null
     if (':' !in hostPart.substringAfterLast(']')) s = s.replaceFirst(hostPart, "$hostPart:$defaultPort")
@@ -62,6 +62,12 @@ class StreamflixClient(private val transport: HttpTransport, val server: String,
         send<Session>("POST", ApiV1.LOGIN, ApiV1.json.encodeToString(Credentials(name, password))).also { token = it.token }
     suspend fun signOut() { runCatching { raw("POST", ApiV1.LOGOUT, null) } ; token = null }
     suspend fun libraries(): List<Library> = get<LibraryList>(ApiV1.LIBRARIES).libraries
+
+    // Pairing (specs/plan-phase1-security.md): the two J-PAKE steps; the crypto is the platform's.
+    suspend fun pairStart(body: com.ks.streamflix.api.PairStart): com.ks.streamflix.api.PairStarted =
+        send("POST", com.ks.streamflix.api.PairingApi.START, ApiV1.json.encodeToString(body))
+    suspend fun pairFinish(body: com.ks.streamflix.api.PairFinish): com.ks.streamflix.api.PairDone =
+        send("POST", com.ks.streamflix.api.PairingApi.FINISH, ApiV1.json.encodeToString(body))
     suspend fun items(libraryId: Long): List<Item> = get<ItemList>("${ApiV1.ITEMS}?library=$libraryId").items
     suspend fun item(id: Long): Item = get(ApiV1.item(id))
     suspend fun streamLink(id: Long): String = server + send<StreamLink>("POST", ApiV1.link(id), null).path

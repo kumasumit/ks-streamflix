@@ -55,5 +55,13 @@
     "other": "{count} सबटाइटल ट्रैक"
   },
   "client.subtitles.heading": "सबटाइटल",
-  "client.subtitles.off": "बंद"
+  "client.subtitles.off": "बंद",
+  "client.desktop.tray.dashboard": "डैशबोर्ड खोलें",
+  "client.pair.heading": "{server} से पेयर करें",
+  "client.pair.intro": "सर्वर वाले कंप्यूटर पर StreamFlix डैशबोर्ड खोलें, ‘डिवाइस पेयर करें’ चुनें और वहाँ दिखा 4 अंकों का PIN डालें।",
+  "client.pair.pin": "PIN",
+  "client.pair.submit": "पेयर करें",
+  "client.error.pin": "सर्वर वाले कंप्यूटर पर दिखे 4 अंक डालें।",
+  "client.error.oldServer": "यह सर्वर पुराना वर्शन है, जिसमें सुरक्षित पेयरिंग नहीं है। पहले सर्वर वाले कंप्यूटर पर StreamFlix अपडेट करें।",
+  "client.error.unpaired": "यह डिवाइस अब सर्वर से पेयर नहीं है। नए PIN से इसे फिर पेयर करें।"
 }

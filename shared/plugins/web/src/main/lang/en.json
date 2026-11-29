@@ -29,5 +29,15 @@
   "web.watch.unsupported": "This browser can't play this file. Transcoding comes with a later version; try KS JaiPlayer meanwhile.",
   "web.watch.direct": "Direct link for other players",
   "web.library.removeConfirm": "Remove the library “{name}”? The files stay on the computer; only the server forgets them.",
-  "web.admin.expired": "This dashboard link has expired or was already used. Open the dashboard again from StreamFlix in the menu bar or notification area."
+  "web.admin.expired": "This dashboard link has expired or was already used. Open the dashboard again from StreamFlix in the menu bar or notification area.",
+  "web.devices.heading": "Devices",
+  "web.devices.empty": "No paired devices yet. Pair the phone or TV app with a PIN shown here.",
+  "web.devices.of": "for {user}",
+  "web.devices.revoke": "Revoke",
+  "web.devices.for": "Pair a device for",
+  "web.devices.pairHint": "The app on the phone or TV asks for a PIN; this page shows it for 5 minutes.",
+  "web.devices.pair": "Pair a device",
+  "web.devices.enterPin": "In the StreamFlix app, choose this server and enter this PIN. The device will watch as {user}.",
+  "web.devices.expires": "Valid for {minutes} more minutes, for one device. Three wrong PINs end it.",
+  "web.devices.closed": "No pairing is open: the device has paired, the PIN expired, or it was entered wrongly three times."
 }

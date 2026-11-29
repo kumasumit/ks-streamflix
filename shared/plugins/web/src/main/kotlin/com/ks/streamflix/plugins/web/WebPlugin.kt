@@ -80,7 +80,10 @@ private class Pages(private val core: Core, private val strings: Strings) {
         // session on this computer (specs/plan-phase1-security.md).
         get("/admin") {
             val token = call.request.queryParameters["t"].orEmpty()
-            val session = if (core.adminTokens.use(token)) core.auth.ownerSession() else null
+            val valid = core.adminTokens.use(token)
+            // The first time there is no owner yet: setup (this computer only) comes first.
+            if (valid && core.auth.setupNeeded()) return@get call.respondRedirect("/setup")
+            val session = if (valid) core.auth.ownerSession() else null
             if (session == null) return@get call.credentialsPage(setup = false, error = "web.admin.expired", status = HttpStatusCode.Forbidden)
             call.response.cookies.append(
                 Cookie(SESSION_COOKIE, session, path = "/", httpOnly = true, maxAge = 12 * 60 * 60, extensions = mapOf("SameSite" to "Strict")),
@@ -145,6 +148,40 @@ private class Pages(private val core: Core, private val strings: Strings) {
                 if (!user.owner) throw DomainException("auth.error.ownerOnly", DomainException.Kind.FORBIDDEN)
                 core.libraries.removeLibrary(call.parameters["id"]?.toLongOrNull() ?: -1)
                 call.respondRedirect("/")
+            } catch (e: DomainException) {
+                call.home(e.code, null)
+            }
+        }
+
+        post("/devices/pair") {
+            call.signedIn() ?: return@post
+            val form = call.form() ?: return@post
+            if (call.principal<SessionPrincipal>()?.admin != true) return@post call.home("auth.error.ownerOnly", null)
+            try {
+                core.pairing.open(form["user"]?.toLongOrNull() ?: -1)
+                call.respondRedirect("/devices/pin")
+            } catch (e: DomainException) {
+                call.home(e.code, null)
+            }
+        }
+        get("/devices/pin") {
+            call.signedIn() ?: return@get
+            if (call.principal<SessionPrincipal>()?.admin != true) return@get call.home("auth.error.ownerOnly", null)
+            call.pinPage()
+        }
+        post("/devices/cancel") {
+            call.signedIn() ?: return@post
+            call.form() ?: return@post
+            if (call.principal<SessionPrincipal>()?.admin == true) core.pairing.close()
+            call.respondRedirect("/")
+        }
+        post("/devices/{id}/revoke") {
+            call.signedIn() ?: return@post
+            call.form() ?: return@post
+            try {
+                if (call.principal<SessionPrincipal>()?.admin != true) throw DomainException("auth.error.ownerOnly", DomainException.Kind.FORBIDDEN)
+                core.auth.revokeDevice(call.parameters["id"]?.toLongOrNull() ?: -1)
+                call.home(null, null)
             } catch (e: DomainException) {
                 call.home(e.code, null)
             }
@@ -224,6 +261,9 @@ private class Pages(private val core: Core, private val strings: Strings) {
         val user = user() ?: return respondRedirect("/login")
         val lang = lang()
         val libraries = core.access.visibleLibraries(user)
+        val admin = principal<SessionPrincipal>()?.admin == true
+        val devices = if (admin) core.auth.devices() else emptyList()
+        val users = if (admin) core.auth.users() else emptyList()
         page(t(lang, "web.libraries.heading")) {
             append("<h1>").esc(t(lang, "web.libraries.heading")).append("</h1>")
             error?.let { append("<p class=error role=alert>").esc(t(lang, it)).append("</p>") }
@@ -245,6 +285,7 @@ private class Pages(private val core: Core, private val strings: Strings) {
                 append("</li>")
             }
             append("</ul>")
+            if (admin) devicesSection(lang, devices, users)
             if (user.owner && core.adminPages.isNotEmpty()) {
                 append("<h2>").esc(t(lang, "common.settings")).append("</h2><ul class=list>")
                 core.adminPages.forEach { (label, path) -> append("<li><a href=\"").esc(path).append("\">").esc(t(lang, label)).append("</a></li>") }
@@ -263,6 +304,42 @@ private class Pages(private val core: Core, private val strings: Strings) {
                 append("<p class=muted>").esc(t(lang, "web.library.folderHint", mapOf("example" to example))).append("</p>")
                 append("<button>").esc(t(lang, "common.add")).append("</button></form>")
             }
+        }
+    }
+
+    /** Paired devices and "Pair a device" (specs/plan-phase1-security.md): the owner on this computer. */
+    private fun StringBuilder.devicesSection(lang: Language, devices: List<com.ks.streamflix.api.Device>, users: List<User>) {
+        append("<h2>").esc(t(lang, "web.devices.heading")).append("</h2>")
+        if (devices.isEmpty()) append("<p class=muted>").esc(t(lang, "web.devices.empty")).append("</p>")
+        append("<ul class=list>")
+        devices.forEach { d ->
+            append("<li><b>").esc(d.name).append("</b> <span class=muted>").esc(t(lang, "web.devices.of", mapOf("user" to d.userName))).append("</span> ")
+            append("<form method=post action=\"/devices/${d.id}/revoke\" style=\"display:inline\"><button class=ghost>").esc(t(lang, "web.devices.revoke")).append("</button></form></li>")
+        }
+        append("</ul><form method=post action=\"/devices/pair\" class=stack>")
+        field(t(lang, "web.devices.for"), "<select name=user>" + users.joinToString("") { "<option value=${it.id}>${escaped(it.name)}</option>" } + "</select>")
+        append("<p class=muted>").esc(t(lang, "web.devices.pairHint")).append("</p><button>").esc(t(lang, "web.devices.pair")).append("</button></form>")
+    }
+
+    /** The open pairing window: its PIN in large digits, until it pairs, expires or fails 3 times. */
+    private suspend fun ApplicationCall.pinPage() {
+        val lang = lang()
+        val w = core.pairing.current()
+        val who = w?.let { runCatching { core.auth.user(it.userId).name }.getOrDefault("") }.orEmpty()
+        page(t(lang, "web.devices.pair")) {
+            append("<div class=narrow><h1>").esc(t(lang, "web.devices.pair")).append("</h1>")
+            if (w == null) {
+                append("<p class=notice role=status>").esc(t(lang, "web.devices.closed")).append("</p>")
+            } else {
+                append("<p>").esc(t(lang, "web.devices.enterPin", mapOf("user" to who))).append("</p>")
+                append("<p style=\"font-size:3rem;letter-spacing:.4em;font-weight:700\" aria-label=\"PIN\">").esc(w.pin).append("</p>")
+                val minutes = ((w.expires - System.currentTimeMillis()) / 60_000).coerceAtLeast(0) + 1
+                append("<p class=muted>").esc(t(lang, "web.devices.expires", mapOf("minutes" to minutes))).append("</p>")
+                // The page checks every 5 s whether the device has paired.
+                append("<meta http-equiv=refresh content=5>")
+                append("<form method=post action=\"/devices/cancel\"><button class=ghost>").esc(t(lang, "common.cancel")).append("</button></form>")
+            }
+            append("<p><a href=\"/\">").esc(t(lang, "web.libraries.heading")).append("</a></p></div>")
         }
     }
 

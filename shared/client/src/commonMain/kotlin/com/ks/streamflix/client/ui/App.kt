@@ -91,6 +91,10 @@ import com.ks.streamflix.client.resources.client_settings_sign_out
 import com.ks.streamflix.client.resources.client_settings_user
 import com.ks.streamflix.client.resources.client_settings_version
 import com.ks.streamflix.client.resources.client_sign_in_heading
+import com.ks.streamflix.client.resources.client_pair_heading
+import com.ks.streamflix.client.resources.client_pair_intro
+import com.ks.streamflix.client.resources.client_pair_pin
+import com.ks.streamflix.client.resources.client_pair_submit
 import com.ks.streamflix.client.resources.client_sign_in_submit
 import com.ks.streamflix.client.resources.common_back
 import com.ks.streamflix.client.resources.common_language
@@ -135,6 +139,7 @@ fun StreamflixApp(vm: AppViewModel, header: @Composable () -> Unit = {}) {
                         Screen.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                         Screen.Connect -> ConnectScreen(vm, state)
                         Screen.SignIn -> SignInScreen(vm, state)
+                        Screen.Pair -> PairScreen(vm, state)
                         Screen.Home -> HomeScreen(vm, state)
                         is Screen.LibraryPage -> LibraryScreen(vm, state, screen)
                         is Screen.Detail -> DetailScreen(vm, state, screen.item)
@@ -183,6 +188,26 @@ private fun ConnectScreen(vm: AppViewModel, state: UiState) {
         PrimaryButton(stringResource(Res.string.client_connect_submit), busy = state.busy) { vm.connect(address) }
     }
     LaunchedEffect(state.found.isEmpty()) { if (vm.host.isTv) runCatching { first.requestFocus() } }
+}
+
+@Composable
+private fun PairScreen(vm: AppViewModel, state: UiState) {
+    var pin by remember { mutableStateOf("") }
+    val first = remember { FocusRequester() }
+    Column(Modifier.widthIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Heading(stringResource(Res.string.client_pair_heading, state.serverName ?: state.server.orEmpty()))
+        Text(stringResource(Res.string.client_pair_intro))
+        OutlinedTextField(
+            pin, { v -> pin = v.filter(Char::isDigit).take(4) }, label = { Text(stringResource(Res.string.client_pair_pin)) }, singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Go),
+            keyboardActions = KeyboardActions(onGo = { vm.pair(pin) }),
+            modifier = Modifier.fillMaxWidth().focusRequester(first),
+        )
+        ErrorText(state.error)
+        PrimaryButton(stringResource(Res.string.client_pair_submit), busy = state.busy) { vm.pair(pin) }
+        TextButton(onClick = vm::changeServer, modifier = Modifier.focusRing()) { Text(stringResource(Res.string.client_settings_change_server)) }
+    }
+    LaunchedEffect(Unit) { if (vm.host.isTv) runCatching { first.requestFocus() } }
 }
 
 @Composable

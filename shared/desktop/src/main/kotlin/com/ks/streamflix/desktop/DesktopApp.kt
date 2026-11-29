@@ -59,6 +59,7 @@ import com.ks.streamflix.client.applyStartAtLoginDefault
 import com.ks.streamflix.client.plugin.ClientPlugin
 import com.ks.streamflix.client.resources.Res
 import com.ks.streamflix.client.resources.client_desktop_addresses
+import com.ks.streamflix.client.resources.client_desktop_tray_dashboard
 import com.ks.streamflix.client.resources.client_desktop_open_browser
 import com.ks.streamflix.client.resources.client_desktop_server
 import com.ks.streamflix.client.settings.SettingKeys
@@ -87,11 +88,19 @@ fun runDesktopApp(args: Array<String>, dataDir: Path, serverPlugins: List<Server
     val variant = DesktopVariant.current
     val options = ServerMain.parse(args.filter { it != DesktopSystem.BACKGROUND_FLAG }.toTypedArray(), dataDir, variant.dev)
     if (options.headless) return ServerMain.runHeadless(options, serverPlugins)
-    val (server, port) = ServerMain.start(options, serverPlugins)
-    val local = "http://localhost:$port"
+    val (server, ports) = ServerMain.start(options, serverPlugins)
+    // The window talks to its own server on the loopback listener (plain HTTP, this computer only).
+    val local = "http://localhost:${ports.local}"
     val settings = PrefsSettings()
-    // The first time, the app connects to this computer's own server.
-    if (settings.getString(SettingKeys.SERVER) == null) settings.putString(SettingKeys.SERVER, local)
+    // The first time, the app connects to this computer's own server; an address saved before 1.5
+    // (the home-network port, now TLS only) moves to the loopback listener.
+    val saved = settings.getString(SettingKeys.SERVER)
+    if (saved == null || (saved.startsWith("http://localhost:") || saved.startsWith("http://127.0.0.1:")) && saved != local) {
+        settings.putString(SettingKeys.SERVER, local)
+        settings.putString(SettingKeys.TOKEN, null)
+    }
+    // The window runs on the server computer, so it opens the owner's session itself (no password typed).
+    if (settings.getString(SettingKeys.TOKEN) == null) server.ownerSession()?.let { settings.putString(SettingKeys.TOKEN, it) }
     applyStartAtLoginDefault(system, settings, variant)
     // The computer stays awake while someone watches (checked every 20 s).
     val awakeTimer = Timer("keep-awake", true).apply {
@@ -108,7 +117,8 @@ fun runDesktopApp(args: Array<String>, dataDir: Path, serverPlugins: List<Server
     val updates = com.ks.streamflix.client.desktopUpdater(settings, options.config.version) { stopServer() }
     val plugins = clientPlugins + DesktopSystemPlugin(system) + listOfNotNull(updates?.let { com.ks.streamflix.client.plugin.AppUpdatePlugin(it) })
     val vm = AppViewModel(DesktopHost(options.config.version, settings), plugins)
-    val addresses = lanAddresses().map { "http://$it:$port" }.ifEmpty { listOf(local) }
+    // What the window shows: the phone and TV apps find the server themselves and pair with a PIN.
+    val addresses = lanAddresses().map { "$it:${ports.network}" }.ifEmpty { listOf(local) }
     val loopbackOnly = options.config.host.startsWith("127.") || options.config.host == "localhost"
     val desktop = if (Desktop.isDesktopSupported()) Desktop.getDesktop() else null
     // macOS: Quit from the app menu or the Dock stops the server cleanly.
@@ -142,6 +152,8 @@ fun runDesktopApp(args: Array<String>, dataDir: Path, serverPlugins: List<Server
                     onAction = { visible = true },
                     menu = {
                         Item(stringResource(Res.string.client_desktop_tray_open)) { visible = true }
+                        // Administration in the browser, with a single-use token (specs/plan-phase1-security.md).
+                        Item(stringResource(Res.string.client_desktop_tray_dashboard)) { openDashboard(desktop, server.dashboardLink()) }
                         Item(stringResource(Res.string.client_desktop_tray_quit)) { quit() }
                     },
                 )
@@ -166,13 +178,17 @@ fun runDesktopApp(args: Array<String>, dataDir: Path, serverPlugins: List<Server
                 state = rememberWindowState(size = DpSize(1100.dp, 760.dp)),
                 onPreviewKeyEvent = { e -> e.type == KeyEventType.KeyDown && e.key == Key.Escape && vm.back() },
             ) {
-                StreamflixApp(vm, header = { ServerCard(if (loopbackOnly) listOf(local) else addresses, local) })
+                StreamflixApp(vm, header = { ServerCard(if (loopbackOnly) listOf(local) else addresses) { server.dashboardLink() } })
             }
         }
     }
 }
 
 private const val TRAY_HINT_SHOWN = "desktop.trayHintShown"
+
+private fun openDashboard(desktop: Desktop?, link: String) {
+    runCatching { desktop?.takeIf { it.isSupported(Desktop.Action.BROWSE) }?.browse(java.net.URI(link)) }
+}
 
 /** The DEV build's icon colour (as packaging/icon-dev). */
 private val DevOrange = Color(0xFFC2410C)
@@ -216,7 +232,7 @@ private object TrayIcon : Painter() {
 }
 
 @Composable
-private fun ServerCard(addresses: List<String>, local: String) {
+private fun ServerCard(addresses: List<String>, dashboardLink: () -> String) {
     Row(
         Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outline, CardShape).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -228,7 +244,8 @@ private fun ServerCard(addresses: List<String>, local: String) {
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        OutlinedButton(onClick = { runCatching { Desktop.getDesktop().browse(URI("$local/")) } }, modifier = Modifier.focusRing()) {
+        // The browser pages open signed in as the owner, with a single-use token.
+        OutlinedButton(onClick = { runCatching { Desktop.getDesktop().browse(URI(dashboardLink())) } }, modifier = Modifier.focusRing()) {
             Text(stringResource(Res.string.client_desktop_open_browser))
         }
     }

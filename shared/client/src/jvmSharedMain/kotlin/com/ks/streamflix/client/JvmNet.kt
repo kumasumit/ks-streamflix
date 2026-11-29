@@ -69,10 +69,12 @@ suspend fun discoverServers(waitMs: Int = 1_500, port: Int = DiscoveryApi.PORT):
             }
             val answer = runCatching { ApiV1.json.decodeFromString<DiscoveryAnswer>(String(packet.data, 0, packet.length)) }.getOrNull() ?: continue
             val host = packet.address.hostAddress.let { if (':' in it) "[$it]" else it }
-            val address = "http://$host:${answer.port}"
+            // A server with an ID speaks TLS on its port (specs/plan-phase1-security.md); the ID is only a
+            // suggestion here: pairing checks the key, and a paired app trusts only the pinned one.
+            val address = "${if (answer.serverId.isNotEmpty()) "https" else "http"}://$host:${answer.port}"
             // The same server answers on several addresses; keep one, preferring a real network address.
             val existing = found[answer.name]
-            if (existing == null || existing.address.contains("127.0.0.1")) found[answer.name] = FoundServer(answer.name, address)
+            if (existing == null || existing.address.contains("127.0.0.1")) found[answer.name] = FoundServer(answer.name, address, answer.serverId)
         }
     }
     found.values.toList()

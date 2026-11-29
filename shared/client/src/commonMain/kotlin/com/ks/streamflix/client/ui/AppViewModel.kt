@@ -25,6 +25,8 @@ sealed interface Screen {
     data object Loading : Screen
     data object Connect : Screen
     data object SignIn : Screen
+    /** Pairing with the chosen server by the PIN its owner reads out (phone and TV). */
+    data object Pair : Screen
     data object Home : Screen
     data class LibraryPage(val library: Library) : Screen
     data class Detail(val item: Item) : Screen
@@ -66,8 +68,16 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
     private var job: Job? = null
 
     init {
-        val server = settings.getString(SettingKeys.SERVER)
+        var server = settings.getString(SettingKeys.SERVER)
         val token = settings.getString(SettingKeys.TOKEN)
+        val pairing = host.pairing
+        // A server saved before pairing (plain HTTP) is not used again: the app finds and pairs it anew.
+        if (pairing != null && server != null && !server.startsWith("https://")) {
+            settings.putString(SettingKeys.SERVER, null)
+            settings.putString(SettingKeys.TOKEN, null)
+            server = null
+        }
+        settings.getString(SettingKeys.SERVER_ID)?.let { pairing?.trust(it) }
         if (server == null) {
             show(Screen.Connect, root = true)
             discover()
@@ -75,15 +85,18 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
             val c = StreamflixClient(host.transport, server, token)
             client = c
             _state.update { it.copy(server = server, user = settings.getString(SettingKeys.USER)) }
+            val serverId = settings.getString(SettingKeys.SERVER_ID)
             work {
+                // Chosen but not paired yet: accept its key for the PIN step (pairing checks it).
+                if (pairing != null && serverId == null) pairing.begin(server)
                 val info = c.info()
                 _state.update { it.copy(serverName = info.name) }
-                if (token != null && runCatching { c.libraries() }.isSuccess) openHome() else show(Screen.SignIn, root = true)
+                if (token != null && runCatching { c.libraries() }.isSuccess) openHome() else show(signInScreen(), root = true)
             }.also { j ->
                 j.invokeOnCompletion {
                     if (_state.value.screen == Screen.Loading) {
                         val error = _state.value.error
-                        show(Screen.SignIn, root = true)
+                        show(signInScreen(), root = true)
                         _state.update { it.copy(error = error) }
                     }
                 }
@@ -118,12 +131,19 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
         }
     }
 
+    /** Where to sign in: the PIN (paired devices) or the name and password (the desktop window). */
+    private fun signInScreen(): Screen = if (host.pairing != null) Screen.Pair else Screen.SignIn
+
     fun connect(address: String) {
         val port = if (host.isDev) com.ks.streamflix.api.DiscoveryApi.DEV_PORT else com.ks.streamflix.api.DiscoveryApi.PORT
-        val server = normaliseServer(address, port) ?: return _state.update { it.copy(error = "client.error.address") }
+        val pairing = host.pairing
+        val server = normaliseServer(address, port, if (pairing != null) "https" else "http") ?: return _state.update { it.copy(error = "client.error.address") }
         val c = StreamflixClient(host.transport, server)
         work {
+            pairing?.begin(server)
             val info = c.info()
+            // A server from before pairing has no key to pin: it needs an update first.
+            if (pairing != null && info.serverId.isEmpty()) throw ApiException(0, "client.error.oldServer")
             if (info.apiVersion != com.ks.streamflix.api.ApiV1.VERSION) throw ApiException(0, "client.error.version")
             // A DEV app never reads or changes a production server's data (specs/dev-variant.md).
             if (host.isDev && !info.dev) throw ApiException(0, "client.error.devOnly")
@@ -132,7 +152,23 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
             settings.putString(SettingKeys.SERVER, server)
             settings.putString(SettingKeys.TOKEN, null)
             _state.update { it.copy(server = server, serverName = info.name) }
-            show(Screen.SignIn)
+            show(signInScreen())
+        }
+    }
+
+    /** Pairs with the chosen server using the [pin] shown on the server computer (phone and TV). */
+    fun pair(pin: String) {
+        val c = client ?: return
+        val pairing = host.pairing ?: return
+        if (!pin.matches(Regex("\\d{4}"))) return _state.update { it.copy(error = "client.error.pin") }
+        work {
+            pairing.begin(c.server)
+            val paired = pairing.pair(c, pin)
+            c.token = paired.credential
+            settings.putString(SettingKeys.SERVER_ID, paired.serverId)
+            settings.putString(SettingKeys.TOKEN, paired.credential)
+            _state.update { it.copy(serverName = paired.serverName) }
+            openHome()
         }
     }
 
@@ -152,12 +188,13 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
         viewModelScope.launch { c?.signOut() }
         settings.putString(SettingKeys.TOKEN, null)
         _state.update { it.copy(user = null, rows = emptyList()) }
-        show(Screen.SignIn, root = true)
+        show(signInScreen(), root = true)
     }
 
     fun changeServer() {
         signOut()
         settings.putString(SettingKeys.SERVER, null)
+        settings.putString(SettingKeys.SERVER_ID, null)
         client = null
         _state.update { it.copy(server = null, serverName = null) }
         show(Screen.Connect, root = true)
@@ -256,11 +293,14 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
             try {
                 block()
             } catch (e: ApiException) {
-                if (e.status == 401 && _state.value.screen != Screen.SignIn && client?.token != null) {
+                var code = e.code
+                if (e.status == 401 && _state.value.screen != signInScreen() && client?.token != null) {
+                    // Revoked on the server, or its user removed: pair again (or sign in, on the desktop).
                     settings.putString(SettingKeys.TOKEN, null)
-                    show(Screen.SignIn, root = true)
+                    show(signInScreen(), root = true)
+                    if (host.pairing != null) code = "client.error.unpaired"
                 }
-                _state.update { it.copy(error = e.code) }
+                _state.update { it.copy(error = code) }
             } finally {
                 _state.update { it.copy(busy = false) }
             }

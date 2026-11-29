@@ -36,6 +36,8 @@ fun resolveLanguage(choice: LanguageChoice, preferred: List<String>): String = w
 object SettingKeys {
     const val SERVER = "server"
     const val TOKEN = "token"
+    /** The paired server's ID (its pinned key). */
+    const val SERVER_ID = "serverId"
     const val USER = "user"
     const val LANGUAGE = "language"
 }

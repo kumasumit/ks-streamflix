@@ -55,5 +55,13 @@
     "other": "{count} subtitle tracks"
   },
   "client.subtitles.heading": "Subtitles",
-  "client.subtitles.off": "Off"
+  "client.subtitles.off": "Off",
+  "client.desktop.tray.dashboard": "Open dashboard",
+  "client.pair.heading": "Pair with {server}",
+  "client.pair.intro": "On the server computer, open the StreamFlix dashboard, choose Pair a device and enter the 4-digit PIN it shows.",
+  "client.pair.pin": "PIN",
+  "client.pair.submit": "Pair",
+  "client.error.pin": "Enter the 4 digits shown on the server computer.",
+  "client.error.oldServer": "This server is an older version without secure pairing. Update StreamFlix on the server computer first.",
+  "client.error.unpaired": "This device is no longer paired with the server. Pair it again with a new PIN."
 }
