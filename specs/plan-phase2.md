@@ -1,0 +1,105 @@
+---
+type: Plan
+title: Phase 2, everything else in the architecture review
+description: "Approved by the owner on 2026-11-29: the scope, order and acceptance criteria of StreamFlix phase 2, built without stopping after the phase 1 release, in five tested release trains."
+tags: [plan, phase-2, streamflix]
+---
+
+# Phase 2: everything else in the architecture review
+
+**Status:** approved by the owner, 2026-11-29 ("Approve plan"; gate 1). Made by Claude Opus 5.5 · medium effort, 2026-11-29, in the KS-Suite orchestrator session. Source: the approved [architecture review](https://claude.ai/artifact/PK2iv4m18GzNCWxrhX4R1j) (Technical review, Plan and Decisions tabs) and its [progress version](https://claude.ai/artifact/RKGJjsGiZkgV9PywCQCygR).
+
+The owner's instruction (2026-11-29, to the ks-streamflix session): "after Photos is tested, approved and released in phase 1, work on all remaining work based on the architecture review in phase 2. Don't stop until all features and specs as described in the architecture review are built." Release gates don't change: each production release needs the owner's test and approval of the exact commit and platforms.
+
+## Starts when
+
+Phase 1, Photos included, is released to production. Songs is not in the review; it follows phase 2 ([Songs and Photos](plan-songs-photos.md)).
+
+## How it runs without stopping
+
+- **Five release trains, one after another** (below). The session never waits between them: while the owner tests train N, the session works on train N+1.
+- **Work for a later train lands on `dev` behind a build flag that is off** in that train's DEV build and in production. A train's flags turn on in its own DEV build. So the commit the owner tests and approves contains later work only as switched-off code, and no unreleased feature can reach users.
+- Each train ends in one DEV candidate on all platforms, one consolidated report, the owner's test, the owner's approval and a release. Windows ships as beta until the owner's hands-on test (suite rule).
+- The [fast DEV loop](https://github.com/kumasumit/ks-suite/blob/dev/specs/dev-loop.md) and the [performance budgets](https://github.com/kumasumit/ks-suite/blob/dev/specs/performance-budgets.md) apply throughout.
+- The session escalates only real blockers: a licence choice, a security trade-off, missing hardware, or something this plan doesn't decide. Spec and architecture questions go to the orchestrator.
+
+## Train 2A: secure playback and the desktop client
+
+| Item | From the review |
+|---|---|
+| Pinned transport through ks-utility's `playback-engine` for every request (Android data source; desktop loopback proxy) | S3, P0 "pinning inside the engines" |
+| `capabilities()` fed into the direct / remux / transcode choice; the engine's error codes used to re-request a conversion | S3, playback contract |
+| **Separate Server and Client apps:** the current desktop app and its PROD identity become **StreamFlix Server** (no playback libraries); a new **StreamFlix** client for macOS and Windows on the libVLC engine, with its own identity; both install side by side | Packaging decision |
+| The desktop client: pairing by PIN, home, details, player, Photos screens | Desktop client decision |
+| Next episode, a Watch Next row on Google TV, media session and Picture-in-Picture on Android | Status table "missing" |
+| Apps older than the trust layer show "Update StreamFlix to keep watching" | Migration decision |
+
+**Accepted when:** every native client (Android, Google TV, macOS, Windows) plays direct, remuxed and converted media through the engine over the pinned connection, and refuses a server with another key on the first and every later request, ranges and HLS segments included. A server-only install has no playback library (installer size report). The desktop client plays Dolby and HDR as JaiPlayer does on the same Mac. Next episode starts within 5 s of the credits on phone and TV.
+
+## Train 2B: profiles, pairing and several servers
+
+| Item | From the review |
+|---|---|
+| **Viewing profiles:** users become profiles with the same IDs (history, continue watching and settings kept); optional profile PIN checked on the server with attempt limits; administrator separate | Profiles decision, migration |
+| **QR pairing** on phones and desktops (server ID, addresses, 128-bit one-time secret, 5 minutes); PIN stays for TVs | Pairing decision, QR protocol |
+| Device rename and per-device permissions (remote allowed, profiles, libraries) | S2 |
+| **Several servers per client**, each with its own credential, endpoints and profiles | Several servers decision |
+| Credentials and the server key in Keychain (macOS), DPAPI (Windows), Android Keystore | S1 remainder |
+| Optional administration from the home network: off by default, its own strong credential over TLS, rate-limited, never remote | Admin decision |
+
+**Accepted when:** a phone pairs by QR and the TV by PIN; a spent or expired QR code never pairs; selecting a profile can't widen access; history survives the migration from users; two servers switch without re-pairing; no key or credential is in a plain file.
+
+## Train 2C: backup, restore and storage
+
+| Item | From the review |
+|---|---|
+| **Backup and restore** (suite class B): `VACUUM INTO` daily and before every migration, 7 daily and 4 weekly, `.ksbackup` export; keys and credential hashes left out of automatic backups | Backup decision (left out of phase 1) |
+| **Encrypted identity export** with a passphrase; restore onto another computer moves the server; a new instance number; clients refuse two live instances of one identity | Identity backup decision |
+| Windows ↔ macOS migration with "Locate Drive" | Storage architecture |
+| Real-drive validation: unplug, replug, drive-letter change, move between ports, on Mac and Windows | Validation plan |
+| Network shares: the folder picker says they rely on the 6-hour rescan | Cross-platform server |
+| The Windows installer offers a firewall rule for private networks, after asking | Local discovery |
+
+**Accepted when:** back up, wipe and restore on the same and on another computer bring back libraries, history and profiles; without the passphrase, devices pair again; a restored copy and the old server running together are detected and refused by clients.
+
+## Train 2D: remote access
+
+| Item | From the review |
+|---|---|
+| **Native remote access (A0):** off by default; a separate remote listener (paired devices only, no admin, no setup); a wizard with router guidance; verification from a paired phone on mobile data; IPv6 and CGNAT checks that never say "works" without the outside test | S5 |
+| Automatic home and away switching on signed endpoints, LAN first, pinned identity checked before any credential; bounded retries | Connectivity design |
+| **Stop remote access** in the dashboard, menu bar and tray: closes the remote listener at once, local playback continues | Three listeners |
+| **Optional browser remote (S6):** a plugin with acme4j for Let's Encrypt IP certificates or a DDNS name or the owner's domain; renews unattended | S6 |
+| Threat fixes still open: trusted-proxy list for forwarded headers, a global cap and exponential lockout for sign-in and pairing, stream keys stripped from logs, a monthly dependency and FFmpeg CVE check | Threat review |
+| A VPN guide (Tailscale, WireGuard), no SDK | Remote options |
+
+**Accepted when:** a paired phone on mobile data plays through a forwarded port, and a server with another key at that address is refused; turning remote access off ends remote sessions within 15 s while home playback continues; a browser outside the home plays with a valid certificate that renews for a week unattended; UPnP stays off unless the owner turns it on.
+
+## Train 2E: validation, measurements and clean-up
+
+| Item | From the review |
+|---|---|
+| The whole validation plan, with evidence per line (J-PAKE, QR security, pinning in Media3 and libVLC, authenticated ranges and HLS, identity persistence and key rotation, revocation in every mode, dynamic IP, IPv6, encoders, licensing, macOS file watching, Windows drive identity, media identity after moves) | Validation plan |
+| Measurements on the Mac and an old Windows laptop: idle and streaming CPU and memory, scan speed, transcode cost, start and seek times, installed sizes; the suite budgets confirmed | Performance tab, budgets |
+| The benchmark against Jellyfin on the same Mac, TV and library, now that StreamFlix is complete as the review describes (owner's earlier decision) | Owner, 2026-11-29 |
+| Outdated docs fixed (`CLAUDE.md`, `overview.md`, `media-server-plan.md`) | Outdated docs |
+| Hardware decoding for conversions (VideoToolbox, D3D11VA) and HEVC output for clients that play it, if the measurements show a gain | Streaming order |
+
+**Accepted when:** every validation line has evidence; every budget is met or the miss is explained; the Jellyfin comparison is recorded in `specs/benchmarks.md`; no doc contradicts the code.
+
+## Order and why
+
+2A first, because pinned playback closes the last P0 security item and the desktop client unblocks the Server/Client split. 2B next, because profiles and several servers change sign-in for every client and must land before remote access. 2C before 2D, so a server with remote access on can always be backed up and moved. 2E last, measuring the finished product.
+
+## Not in phase 2
+
+Songs (after phase 2); Linux or NAS server packages; a relay, NAT traversal or any StreamFlix cloud; Docker; a Windows service; Jellyfin API compatibility; combined libraries across servers. These are the review's "Don't build" list.
+
+## For the owner to approve
+
+The five trains, their order and acceptance criteria, and the way of working without stopping (later work behind switched-off build flags, one release per train with the owner's approval).
+
+## Version history
+
+- 2026-11-29, Claude Opus 5.5 · medium: first draft.
+- 2026-11-29: approved by the owner.

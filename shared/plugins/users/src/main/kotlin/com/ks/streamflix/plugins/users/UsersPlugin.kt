@@ -2,6 +2,7 @@ package com.ks.streamflix.plugins.users
 
 import com.ks.streamflix.api.ApiV1
 import com.ks.streamflix.api.Item
+import com.ks.streamflix.api.ItemKind
 import com.ks.streamflix.api.Library
 import com.ks.streamflix.api.NewUser
 import com.ks.streamflix.api.PasswordChange
@@ -95,6 +96,8 @@ class UsersPlugin : ServerPlugin {
                 rules[user.id]?.libraries?.contains(library.id) ?: true
 
             override suspend fun allowsItem(user: User, item: Item): Boolean {
+                // Photos have no age rating: only access to their library decides (specs/plan-songs-photos.md, SP5a).
+                if (item.kind == ItemKind.PHOTO) return true
                 val r = rules[user.id] ?: return true
                 val max = r.maxAge ?: return true
                 val age = ages.getOrPut(item.id) { Certifications.age(runCatching { core.itemDetails(item).certification }.getOrNull()) ?: unknown }

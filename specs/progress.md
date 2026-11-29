@@ -130,7 +130,7 @@ Passed on the Lumio TV and Pixel 11: resume across devices (TV 11:22 resumed on 
 
 ## Phase 2 authorization (owner, 2026-11-29)
 
-"after Photos is tested, approved and released in phase 1. Work on all remaining work based on architecture review in phase 2. Don't stop until all features and specs as described in architecture review are built." Starts only after phase 1, with Photos, is released. It covers every item still open in the [architecture review](https://claude.ai/artifact/PK2iv4m18GzNCWxrhX4R1j) (client playback and desktop client players, the packaging split, desktop client Photos, backup and restore, and the items [phase 1](plan-phase1-security.md) lists as not in it), then Songs per [its plan](plan-songs-photos.md). Production releases still need the owner's approval of the exact commit and platforms.
+"after Photos is tested, approved and released in phase 1. Work on all remaining work based on architecture review in phase 2. Don't stop until all features and specs as described in architecture review are built." Plan approved the same day: [Phase 2](plan-phase2.md), five release trains (2A to 2E). Starts only after phase 1, with Photos, is released. It covers every item still open in the [architecture review](https://claude.ai/artifact/PK2iv4m18GzNCWxrhX4R1j) (client playback and desktop client players, the packaging split, desktop client Photos, backup and restore, and the items [phase 1](plan-phase1-security.md) lists as not in it), then Songs per [its plan](plan-songs-photos.md). Production releases still need the owner's approval of the exact commit and platforms.
 
 ## Pending
 

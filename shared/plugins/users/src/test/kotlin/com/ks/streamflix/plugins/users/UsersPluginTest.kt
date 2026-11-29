@@ -92,4 +92,25 @@ class UsersPluginTest {
             assertEquals(400, s.send(UsersApi.user(s.send(UsersApi.BASE).body().decode<UserList>().users.single().id), "DELETE").statusCode(), "the owner stays")
         }
     }
+
+    @Test fun ageLimitsDoNotApplyToPhotosOnlyLibraryAccessDoes() {
+        val pictures = com.ks.streamflix.server.mediaFolder("beach.jpg" to 10)
+        TestServer(plugins = listOf(UsersPlugin())).use { s ->
+            s.setupOwner()
+            val photos = runBlocking { s.server.ensureLibrary("Photos", LibraryKind.PHOTOS, pictures.toString()).also { s.server.libraries.scan(it.id) } }
+            val owner = s.token
+            fun userWith(name: String, libraries: List<Long>): String {
+                s.token = owner
+                val id = s.send(UsersApi.BASE, "POST", NewUser(name, "$name-pass-123", libraries, maxAge = 5).json()).body().decode<UserSettings>().id
+                s.send(UsersApi.user(id), "PUT", UserUpdate(libraries, 5, blockUnrated = true).json())
+                return s.send(ApiV1.LOGIN, "POST", Credentials(name, "$name-pass-123").json()).body().decode<Session>().token
+            }
+            val with = userWith("with", listOf(photos.id))
+            val without = userWith("without", emptyList())
+            s.token = with
+            assertEquals(listOf("beach"), s.send("${ApiV1.ITEMS}?library=${photos.id}").body().decode<ItemList>().items.map { it.title })
+            s.token = without
+            assertEquals(404, s.send("${ApiV1.ITEMS}?library=${photos.id}").statusCode())
+        }
+    }
 }
