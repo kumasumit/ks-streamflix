@@ -87,19 +87,26 @@ jobs:
           $version | Select-Object -First 1
           if ($code -ne 0) { Write-Error "The bundled ffmpeg.exe does not run"; exit 1 }
           $app = Start-Process $exe.FullName -ArgumentList "--headless --bind 127.0.0.1 --port 8742 --data `"$env:RUNNER_TEMP\sfdata`"" -PassThru
+          # Plain HTTP answers on this computer only (--port + 1); --port itself speaks TLS.
           $ok = $false
           for ($i = 0; $i -lt 60 -and -not $ok; $i++) {
             Start-Sleep -Seconds 1
-            try { $r = Invoke-RestMethod http://127.0.0.1:8742/api/v1/info; $ok = $r.setupNeeded } catch {}
+            try { $r = Invoke-RestMethod http://127.0.0.1:8743/api/v1/info; $ok = $r.setupNeeded } catch {}
           }
+          $tls = $false
+          try { $tls = (Invoke-RestMethod -SkipCertificateCheck https://127.0.0.1:8742/api/v1/info).serverId -match '^[0-9a-f]{64}$' } catch {}
+          $plain = $false
+          try { Invoke-RestMethod http://127.0.0.1:8742/api/v1/info | Out-Null; $plain = $true } catch {}
           Stop-Process -Id $app.Id -Force
           if (-not $ok) { Write-Error "The installed server did not answer"; exit 1 }
+          if (-not $tls) { Write-Error "The installed server did not answer over TLS"; exit 1 }
+          if ($plain) { Write-Error "The network port answered plain HTTP"; exit 1 }
           # The whole app as a start at login runs it: tray icon, no window. It turns start at login on.
-          $app = Start-Process $exe.FullName -ArgumentList "--background --bind 127.0.0.1 --port 8743 --data `"$env:RUNNER_TEMP\sfdata2`"" -PassThru
+          $app = Start-Process $exe.FullName -ArgumentList "--background --bind 127.0.0.1 --port 8744 --data `"$env:RUNNER_TEMP\sfdata2`"" -PassThru
           $ok = $false
           for ($i = 0; $i -lt 90 -and -not $ok; $i++) {
             Start-Sleep -Seconds 1
-            try { $r = Invoke-RestMethod http://127.0.0.1:8743/api/v1/info; $ok = $r.setupNeeded } catch {}
+            try { $r = Invoke-RestMethod http://127.0.0.1:8745/api/v1/info; $ok = $r.setupNeeded } catch {}
           }
           # The app writes the Run value just after its server starts answering: give it a moment.
           $login = $false
@@ -145,14 +152,17 @@ jobs:
           echo "${version%%$'\n'*}"
           "$app/Contents/MacOS/KS StreamFlix" --headless --bind 127.0.0.1 --port 8742 --data "$RUNNER_TEMP/sfdata" &
           pid=$!
-          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8742/api/v1/info && break; sleep 1; done
-          curl -sf http://127.0.0.1:8742/api/v1/info | grep -q '"setupNeeded":true'
+          # Plain HTTP answers on this computer only (--port + 1); --port itself speaks TLS.
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8743/api/v1/info && break; sleep 1; done
+          curl -sf http://127.0.0.1:8743/api/v1/info | grep -q '"setupNeeded":true'
+          curl -skf https://127.0.0.1:8742/api/v1/info | grep -q '"serverId":"[0-9a-f]\{64\}"'
+          if curl -sf http://127.0.0.1:8742/api/v1/info; then echo "The network port answered plain HTTP"; exit 1; fi
           kill $pid
           # The whole app as a start at login runs it: menu-bar item, no window. It turns start at login on.
-          "$app/Contents/MacOS/KS StreamFlix" --background --bind 127.0.0.1 --port 8743 --data "$RUNNER_TEMP/sfdata2" &
+          "$app/Contents/MacOS/KS StreamFlix" --background --bind 127.0.0.1 --port 8744 --data "$RUNNER_TEMP/sfdata2" &
           pid=$!
-          for i in $(seq 1 90); do curl -sf http://127.0.0.1:8743/api/v1/info && break; sleep 1; done
-          curl -sf http://127.0.0.1:8743/api/v1/info | grep -q '"setupNeeded":true'
+          for i in $(seq 1 90); do curl -sf http://127.0.0.1:8745/api/v1/info && break; sleep 1; done
+          curl -sf http://127.0.0.1:8745/api/v1/info | grep -q '"setupNeeded":true'
           plutil -lint ~/Library/LaunchAgents/com.ks.streamflix.plist
           kill $pid
           rm -f ~/Library/LaunchAgents/com.ks.streamflix.plist
