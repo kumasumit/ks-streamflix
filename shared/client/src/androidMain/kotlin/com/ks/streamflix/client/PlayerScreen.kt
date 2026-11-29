@@ -69,6 +69,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -76,6 +77,10 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.ks.streamflix.client.resources.Res
 import com.ks.streamflix.client.resources.client_player_audio
 import com.ks.streamflix.client.resources.client_player_error
+import com.ks.streamflix.client.resources.client_player_converting
+import com.ks.streamflix.client.resources.client_player_untrusted
+import com.ks.streamflix.client.resources.client_player_unauthorized
+import com.ks.streamflix.client.resources.client_player_network
 import com.ks.streamflix.client.resources.client_player_fill
 import com.ks.streamflix.client.resources.client_player_fit
 import com.ks.streamflix.client.resources.client_player_forward
@@ -128,6 +133,7 @@ fun PlayerScreen(
     onExit: (Long, Long) -> Unit,
     sound: Sound = Sound.Original,
     onSound: (Sound) -> Unit = {},
+    onFailure: (PlaybackProblem, Long) -> Boolean = { _, _ -> false },
 ) {
     var chosenSound by remember { mutableStateOf(sound) }
     val engine = remember {
@@ -135,6 +141,7 @@ fun PlayerScreen(
             open(PlaybackSource(
                 url = request.url, title = request.title, headers = request.headers, hls = request.hls,
                 externalSubtitles = listOfNotNull(request.subtitle?.let { ExternalSubtitle(it.url, it.language, it.label) }),
+                serverPins = request.serverPins,
             ), request.startMs)
             setSound(sound)
         }
@@ -165,8 +172,15 @@ fun PlayerScreen(
     }
 
     LaunchedEffect(state.ended) { if (state.ended) exit() }
+    // The app is trying another way after a failure (a conversion).
+    var retrying by remember { mutableStateOf(false) }
     // A failure may be the server refusing this device: saving the position finds that out at once.
-    LaunchedEffect(state.error) { if (state.error != null) onProgress(engine.state.value.positionMs, engine.state.value.durationMs) }
+    LaunchedEffect(state.error) {
+        if (state.error == null) return@LaunchedEffect
+        val at = engine.state.value.positionMs
+        onProgress(at, engine.state.value.durationMs)
+        state.problem?.let { retrying = onFailure(it, at) }
+    }
     DisposableEffect(engine) { onDispose { engine.release() } }
     FullScreen(keepOn = playing)
     // The controls are redrawn every half second; the server hears the position every 10 s.
@@ -256,7 +270,16 @@ fun PlayerScreen(
         val subtitled = subtitle != null || state.subtitleTracks.any { it.selected }
         val lift = with(LocalDensity.current) { if (visible && subtitled && menu == null) panelHeight.toDp() else 0.dp }
         engine.VideoSurface(Modifier.padding(bottom = lift), fill)
-        if (state.error != null) Text(stringResource(Res.string.client_player_error), color = Color.White)
+        if (state.error != null) {
+            val message = when {
+                retrying -> Res.string.client_player_converting
+                state.problem == PlaybackProblem.UNTRUSTED -> Res.string.client_player_untrusted
+                state.problem == PlaybackProblem.UNAUTHORIZED -> Res.string.client_player_unauthorized
+                state.problem == PlaybackProblem.NETWORK -> Res.string.client_player_network
+                else -> Res.string.client_player_error
+            }
+            Text(stringResource(message), color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.padding(48.dp))
+        }
 
         if (visible && state.error == null) {
             if (!isTv && menu == null) {

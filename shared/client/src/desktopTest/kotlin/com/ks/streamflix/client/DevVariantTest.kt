@@ -42,7 +42,7 @@ class DevVariantTest {
         override val appVersion = "test"
         override val hasPlayer = true
         override suspend fun discover() = emptyList<FoundServer>()
-        @Composable override fun Player(request: PlayRequest, onProgress: (Long, Long) -> Unit, onExit: (Long, Long) -> Unit) = Unit
+        @Composable override fun Player(request: PlayRequest, onProgress: (Long, Long) -> Unit, onExit: (Long, Long) -> Unit, onFailure: (PlaybackProblem, Long) -> Boolean) = Unit
         override fun openExternally(url: String) = true
     }
 

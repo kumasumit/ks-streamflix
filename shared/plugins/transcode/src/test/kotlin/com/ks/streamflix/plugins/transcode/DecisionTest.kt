@@ -57,6 +57,15 @@ class DecisionTest {
         assertEquals(PlayMethod.DIRECT, Decision.plan(info(subs = listOf(SubtitleStream(3, "subrip"))), "mkv", tv, burnSubtitleIndex = 3).method)
     }
 
+    @Test fun afterAFailureTheFileIsConverted() {
+        val chrome = DeviceProfile(listOf("mp4"), listOf("h264"), listOf("aac"))
+        assertEquals(PlayMethod.DIRECT, Decision.plan(info(), "mp4", chrome).method)
+        val plan = Decision.plan(info(), "mp4", chrome, convert = true)
+        assertEquals(PlayMethod.TRANSCODE, plan.method)
+        assertTrue(!plan.copyVideo && !plan.copyAudio)
+        assertEquals(listOf("failed"), plan.reasons)
+    }
+
     @Test fun remuxCopiesWithoutReencoding() {
         val args = Decision.ffmpegArgs(Decision.plan(info(), "mkv", chrome), "in.mkv", 0, 0.0, "/tmp/s", "h264_videotoolbox")
         assertTrue(args.containsAll(listOf("-c:v", "copy", "-c:a", "copy")))

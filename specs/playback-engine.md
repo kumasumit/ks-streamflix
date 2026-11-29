@@ -18,7 +18,11 @@ Owner's decision (2026-11-29): the built-in player on the phone and Google TV ru
 - **HLS:** the module carries `media3-exoplayer-hls` (since JaiPlayer `be62c80`); Media3 picks HLS up from the playlist's `.m3u8` name. StreamFlix declares no Media3 library of its own.
 - **Not built:** StreamFlix has no "next episode" yet; a TV series plays one episode at a time.
 
-**Not used yet (phase 2):** the contract's pinned transport (`MediaRef.serverPins` and `headers`), its finer error codes (every error shows the same message) and its capability report.
+**Phase 2, behind build flag A** ([Phase 2](plan-phase2.md); off in a normal build, where the player works as described above):
+
+- **Pinned transport:** `MediaRef.serverPins` is the paired server’s key (its server ID), so the module sends every request, ranges, playlists and segments included, only to a server holding it, with the sign-in header; no stream link. Subtitle files are fetched through the module’s `PinnedHttp`. Without a stored key nothing is played.
+- **Capabilities:** the device profile sent to the server comes from the engine’s `capabilities()` (the screen still limits the height).
+- **Errors:** an untrusted, refusing or unreachable server has its own message. A decoder, format or open failure asks the server once more with `convert: true`, which always transcodes (nothing copied), from the same position.
 
 ## How it is added
 

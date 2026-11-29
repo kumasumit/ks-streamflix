@@ -7,7 +7,7 @@ tags: [plan, progress, tracker]
 
 # Progress
 
-Updated 2026-11-29. How it is kept: KS-Suite [working method](https://github.com/kumasumit/ks-suite/blob/dev/specs/working-method.md#checkpoints).
+Updated 2026-11-30. How it is kept: KS-Suite [working method](https://github.com/kumasumit/ks-suite/blob/dev/specs/working-method.md#checkpoints).
 
 ## Phase
 
@@ -135,6 +135,24 @@ Passed on the Lumio TV and Pixel 11: resume across devices (TV 11:22 resumed on 
 ## Owner’s instruction (2026-11-30)
 
 "finish the photos test and fix any bugs, dont release start phase 2 on ev" and "dev": finish testing Photos and fix its bugs, release nothing, then start phase 2 on `dev` (train 2A, behind build flags that are off in the tested build). It replaces the earlier condition that phase 2 waits for the phase 1 release.
+
+## Phase 2 started (2026-11-30)
+
+Owner, once the Photos DEV build [46295761840](https://github.com/kumasumit/ks-streamflix/actions/runs/46295761840) (`e361011`) was done: "after photos build is done, start phase 2 dont wait for any testing" and "use streamflix architecture review artifact and build phase 2, also build things skipped in phase 1 after photos is built". The build passed and is installed on the Mac, Pixel and TV; nothing is released. Phase 2 lands on `dev` behind build flags (`streamflix.trains` in `gradle.properties`, empty; `-Pstreamflix.trains=A` switches train A on).
+
+**Skipped in phase 1, and where each is built:**
+
+| Item | Built in |
+|---|---|
+| QR pairing; server key and device credential in Keychain / DPAPI; viewing profiles; several servers; administration from the home network | [train 2B](plan-phase2.md) |
+| Backup and restore | train 2C |
+| Remote access (native and browser) | train 2D |
+| Browser playback from another device on the home network | in no train: the pages answer only on the server computer. **Question for the orchestrator** |
+| Photos: location and “Download original” in the apps; photo date and size when opened from the home screen | not yet built |
+| TMDB logo, same-named series match, hint for episodes in a Movies library | not yet built |
+| TV: Back from “See all” returns to the first card, not to “See all” | not yet fixed |
+
+**Train 2A so far (flag A):** the phone and TV player gets the paired server’s key and checks it on every request (sign-in header in place of a stream link, subtitles included); the device profile comes from the engine’s `capabilities()`; a format the device cannot play is asked for once more, converted (`PlaybackRequest.convert`); untrusted, refused and unreachable servers have their own messages. Checked with the flag off and on (module tests, desktop client tests) and on the TV emulator with the flag on: an AC-3 film direct with both audio tracks, an HEVC HDR file converted after the emulator’s decoder failed. Open in 2A: the Server / Client split, the desktop client, Skip intro and Next episode, Watch Next, media session, Picture-in-Picture, the message for older apps.
 
 ## Pending
 

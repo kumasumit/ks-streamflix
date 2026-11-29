@@ -42,7 +42,7 @@ object Decision {
      * plays the codecs but not the container; transcode (H.264/AAC) otherwise, or to burn in
      * picture subtitles. Audio that the client cannot play is turned into AAC in either case.
      */
-    fun plan(info: MediaInfo, container: String, profile: DeviceProfile, burnSubtitleIndex: Int? = null): Plan {
+    fun plan(info: MediaInfo, container: String, profile: DeviceProfile, burnSubtitleIndex: Int? = null, convert: Boolean = false): Plan {
         val reasons = mutableListOf<String>()
         val video = info.video
         val audio = info.audio.firstOrNull { it.default } ?: info.audio.firstOrNull()
@@ -58,13 +58,15 @@ object Decision {
         if (!bitrateOk) reasons += "bitrate"
         if (!audioOk) reasons += "audio"
         if (burn != null) reasons += "subtitles"
+        if (convert) reasons += "failed"
         val height = video?.height ?: 0
         val targetHeight = if (heightOk) null else profile.maxHeight
         val bitrate = bitrateFor(targetHeight ?: height, profile.maxBitrate)
-        val copyAudio = audioOk && (audio == null || audio.codec in hlsAudio)
+        // After a failure nothing is copied: the picture or the sound may be what failed.
+        val copyAudio = audioOk && !convert && (audio == null || audio.codec in hlsAudio)
         return when {
             reasons.isEmpty() -> Plan(PlayMethod.DIRECT, true, true, audio?.index, null, 0, null, reasons)
-            burn == null && videoCodecOk && heightOk && bitrateOk && (video == null || video.codec in hlsVideo) ->
+            !convert && burn == null && videoCodecOk && heightOk && bitrateOk && (video == null || video.codec in hlsVideo) ->
                 Plan(PlayMethod.REMUX, true, copyAudio, audio?.index, null, 0, null, reasons)
             else -> Plan(PlayMethod.TRANSCODE, false, copyAudio, audio?.index, targetHeight, bitrate, burn, reasons)
         }

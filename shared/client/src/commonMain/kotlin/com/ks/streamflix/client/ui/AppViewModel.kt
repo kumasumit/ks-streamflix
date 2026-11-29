@@ -8,6 +8,7 @@ import com.ks.streamflix.api.Library
 import com.ks.streamflix.client.FoundServer
 import com.ks.streamflix.client.PlatformHost
 import com.ks.streamflix.client.PlayRequest
+import com.ks.streamflix.client.PlaybackProblem
 import com.ks.streamflix.client.net.ApiException
 import com.ks.streamflix.client.net.StreamflixClient
 import com.ks.streamflix.client.net.normaliseServer
@@ -395,16 +396,39 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
     fun play(item: Item, startMs: Long = 0) {
         val c = client ?: return
         if (host.hasPlayer) {
-            work {
-                val url = if (host.playerSendsHeaders) c.streamUrl(item.id) else c.streamLink(item.id)
-                var request = PlayRequest(url, c.authHeaders, item.title, startMs)
-                // A decorator may refuse with a reason the user should see (the server is busy, no FFmpeg).
-                plugins.playDecorators.forEach { d -> request = d(c, item, request) }
-                show(Screen.Playing(item, request))
-            }
+            work { show(Screen.Playing(item, playRequest(c, item, startMs))) }
         } else {
             work { if (!host.openExternally(c.streamLink(item.id))) throw ApiException(0, "client.error.noPlayer") }
         }
+    }
+
+    private suspend fun playRequest(c: StreamflixClient, item: Item, startMs: Long, convert: Boolean = false): PlayRequest {
+        // A pinned player is never given a server it has no key for.
+        val pins = if (host.pinnedPlayback) {
+            setOf(settings.getString(SettingKeys.SERVER_ID) ?: throw ApiException(0, "client.error.unpaired"))
+        } else emptySet()
+        val url = if (host.playerSendsHeaders) c.streamUrl(item.id) else c.streamLink(item.id)
+        var request = PlayRequest(url, c.authHeaders, item.title, startMs, serverPins = pins, convert = convert)
+        // A decorator may refuse with a reason the user should see (the server is busy, no FFmpeg).
+        plugins.playDecorators.forEach { d -> request = d(c, item, request) }
+        return request
+    }
+
+    /**
+     * The player could not play [item]. A format this device cannot play is asked for once more,
+     * converted by the server, from [positionMs]; true when that is being done.
+     */
+    fun playbackFailed(item: Item, positionMs: Long, problem: PlaybackProblem): Boolean {
+        val c = client ?: return false
+        val playing = _state.value.screen as? Screen.Playing ?: return false
+        if (!host.pinnedPlayback || problem != PlaybackProblem.FORMAT || playing.request.convert) return false
+        // Without the transcode plugin's answer the same file would come back, and fail again.
+        if (host.deviceProfile == null) return false
+        work {
+            val request = playRequest(c, item, positionMs.coerceAtLeast(playing.request.startMs), convert = true)
+            if (_state.value.screen === playing) _state.update { it.copy(screen = Screen.Playing(item, request), error = null) }
+        }
+        return true
     }
 
     fun runAction(index: Int, item: Item) {

@@ -35,20 +35,66 @@ class TranscodeFlowTest {
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
     @AfterTest fun tearDown() { Dispatchers.resetMain(); main.close() }
 
-    private class Host(override val settings: SettingsStore, override val deviceProfile: DeviceProfile) : PlatformHost {
+    private class Host(
+        override val settings: SettingsStore, override val deviceProfile: DeviceProfile, override val pinnedPlayback: Boolean = false,
+    ) : PlatformHost {
         override val isTv = false
         override val transport: HttpTransport = UrlConnectionTransport()
         override val preferredLanguages = listOf("en")
         override val appVersion = "test"
         override val hasPlayer = true
         override suspend fun discover() = emptyList<FoundServer>()
-        @Composable override fun Player(request: PlayRequest, onProgress: (Long, Long) -> Unit, onExit: (Long, Long) -> Unit) = Unit
+        @Composable override fun Player(request: PlayRequest, onProgress: (Long, Long) -> Unit, onExit: (Long, Long) -> Unit, onFailure: (PlaybackProblem, Long) -> Boolean) = Unit
         override fun openExternally(url: String) = false
     }
 
     private fun waitFor(what: String, condition: () -> Boolean) {
         val end = System.currentTimeMillis() + 10_000
         while (!condition()) { check(System.currentTimeMillis() < end) { "Timed out waiting for $what" }; Thread.sleep(20) }
+    }
+
+    @Test fun aFormatTheDeviceCannotPlayIsAskedForOnceMoreConverted() {
+        val ff = Ffmpeg.locate()
+        if (ff.ffmpeg == null || ff.ffprobe == null) return
+        val media = Files.createTempDirectory("sf-media")
+        runBlocking {
+            ff.ffmpegOutput(listOf("-f", "lavfi", "-i", "testsrc2=size=640x360:rate=25", "-t", "20",
+                "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-y", media.resolve("Film (2020).mp4").toString()))
+        }
+        val server = TranscodePlugin(ff)
+        TestServer(plugins = listOf(server)).use { s ->
+            s.setupOwner()
+            runBlocking { s.server.ensureLibrary("Films", LibraryKind.MOVIES, media.toString()).also { s.server.libraries.scan(it.id) } }
+            val key = "ab".repeat(32)
+            val settings = MemorySettings().apply {
+                putString(SettingKeys.SERVER, s.base); putString(SettingKeys.TOKEN, s.token); putString(SettingKeys.SERVER_ID, key)
+            }
+            val chromeLike = DeviceProfile(listOf("mp4"), listOf("h264"), listOf("aac"))
+            val vm = AppViewModel(Host(settings, chromeLike, pinnedPlayback = true), listOf(TranscodeClient()))
+            waitFor("home") { vm.state.value.screen == Screen.Home }
+            val film = vm.state.value.rows.single().items.single()
+
+            vm.play(film)
+            waitFor("player") { vm.state.value.screen is Screen.Playing }
+            val direct = (vm.state.value.screen as Screen.Playing).request
+            assertEquals(setOf(key), direct.serverPins)
+            assertFalse(direct.hls)
+            // A refused or unreachable server is not a matter of format.
+            assertFalse(vm.playbackFailed(film, 0, PlaybackProblem.UNTRUSTED))
+            assertFalse(vm.playbackFailed(film, 0, PlaybackProblem.NETWORK))
+
+            assertTrue(vm.playbackFailed(film, 8_000, PlaybackProblem.FORMAT))
+            waitFor("conversion") { (vm.state.value.screen as? Screen.Playing)?.request?.hls == true }
+            val converted = (vm.state.value.screen as Screen.Playing).request
+            assertTrue(converted.convert)
+            assertEquals(8_000, converted.startMs)
+            assertEquals(setOf(key), converted.serverPins)
+            // Once only, and Back leaves the player in one step.
+            assertFalse(vm.playbackFailed(film, 9_000, PlaybackProblem.FORMAT))
+            vm.playbackStopped(film, 9_000, 20_000)
+            waitFor("session stopped") { server.running == 0 }
+            assertEquals(Screen.Home, vm.state.value.screen)
+        }
     }
 
     @Test fun remuxThenRestartThenStop() {

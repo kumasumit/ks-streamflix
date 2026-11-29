@@ -143,11 +143,15 @@ fun StreamflixApp(vm: AppViewModel, header: @Composable () -> Unit = {}) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 val screen = state.screen
                 if (screen is Screen.Playing) {
-                    host.Player(
-                        screen.request,
-                        onProgress = { p, d -> vm.playbackProgress(screen.item, p, d) },
-                        onExit = { p, d -> vm.playbackStopped(screen.item, p, d) },
-                    )
+                    // A new request (the conversion asked for after a failure) gets a new player.
+                    key(screen.request) {
+                        host.Player(
+                            screen.request,
+                            onProgress = { p, d -> vm.playbackProgress(screen.item, p, d) },
+                            onExit = { p, d -> vm.playbackStopped(screen.item, p, d) },
+                            onFailure = { problem, p -> vm.playbackFailed(screen.item, p, problem) },
+                        )
+                    }
                     return@Surface
                 }
                 if (screen is Screen.Page && screen.page.fullScreen) {

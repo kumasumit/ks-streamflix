@@ -17,6 +17,8 @@ import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.view.WindowManager
 import com.ks.streamflix.api.DeviceProfile
+import com.ks.streamflix.api.Trains
+import com.ks.utility.playbackengine.android.ExoPlayerEngine
 import com.ks.streamflix.api.DiscoveryApi
 import com.ks.streamflix.client.net.HttpTransport
 import com.ks.streamflix.client.settings.SettingKeys
@@ -123,8 +125,10 @@ class AndroidHost(private val context: Context, override val isTv: Boolean, over
         (android.provider.Settings.Global.getString(context.contentResolver, android.provider.Settings.Global.DEVICE_NAME)?.trim()?.ifEmpty { null }
             ?: listOfNotNull(android.os.Build.MANUFACTURER?.replaceFirstChar(Char::uppercase), android.os.Build.MODEL).distinct().joinToString(" ")).take(64),
     )
-    // The playback module gets no headers (they need its server pins, phase 2): it plays a stream link.
-    override val playerSendsHeaders = false
+    // Phase 2, train A: the playback module checks the server's key and sends the sign-in header
+    // itself. Without that it gets no headers and plays a stream link.
+    override val pinnedPlayback = Trains.A
+    override val playerSendsHeaders = Trains.A
     override val isDev = context.packageName.endsWith(".dev")
 
     override suspend fun allowLocalNetwork() = LocalNetworkPermission.ensure(context.applicationContext)
@@ -132,12 +136,13 @@ class AndroidHost(private val context: Context, override val isTv: Boolean, over
     override suspend fun discover() = discoverServers(port = if (isDev) DiscoveryApi.DEV_PORT else DiscoveryApi.PORT)
 
     @Composable
-    override fun Player(request: PlayRequest, onProgress: (Long, Long) -> Unit, onExit: (Long, Long) -> Unit) =
+    override fun Player(request: PlayRequest, onProgress: (Long, Long) -> Unit, onExit: (Long, Long) -> Unit, onFailure: (PlaybackProblem, Long) -> Boolean) =
         PlayerScreen(
             request, isTv, { JaiPlayerEngine(context) }, onProgress, onExit,
             // The chosen sound is remembered for the next video.
             sound = Sound.entries.firstOrNull { it.name == settings.getString(SOUND_SETTING) } ?: Sound.Original,
             onSound = { settings.putString(SOUND_SETTING, it.name) },
+            onFailure = onFailure,
         )
 
     @Composable
@@ -152,7 +157,26 @@ class AndroidHost(private val context: Context, override val isTv: Boolean, over
     override fun openExternally(url: String): Boolean = AndroidJaiPlayer.open(context, url, "")
 
     /** What this device decodes (its codecs) and shows (its display), for the server's decision. */
-    override val deviceProfile: DeviceProfile by lazy { androidProfile(context) }
+    // Read on the main thread, at the first play.
+    override val deviceProfile: DeviceProfile by lazy { if (Trains.A) engineProfile(context) else androidProfile(context) }
+}
+
+/** What the playback module says it plays here, in the server's (ffprobe's) names. */
+fun engineProfile(context: Context): DeviceProfile {
+    val engine = ExoPlayerEngine(context)
+    val can = try { engine.capabilities() } finally { engine.release() }
+    // File extensions the server may hold for the module's containers.
+    val also = mapOf("mp4" to listOf("m4v", "mov", "3gp"), "ts" to listOf("m2ts"), "ps" to listOf("mpg", "mpeg"))
+    val containers = can.containers.filter { it != "hls" }.flatMap { listOf(it) + also[it].orEmpty() }
+    val video = can.video.mapNotNull { when (it.codec) { "mpeg2" -> "mpeg2video"; "dolbyvision" -> null; else -> it.codec } }
+    val audio = can.audio.flatMap { if (it.codec == "pcm") listOf("pcm_s16le", "pcm_s24le") else listOf(it.codec) }
+    return DeviceProfile(containers, video, audio, maxHeight = screenHeight(context), maxBitrate = 80_000_000)
+}
+
+private fun screenHeight(context: Context): Int {
+    @Suppress("DEPRECATION")
+    val display = context.getSystemService(WindowManager::class.java)?.defaultDisplay
+    return (display?.supportedModes?.maxOfOrNull { minOf(it.physicalWidth, it.physicalHeight) } ?: 1080).coerceAtLeast(720)
 }
 
 /** The containers Media3 opens, and the codecs this device has decoders for. */
@@ -172,12 +196,9 @@ fun androidProfile(context: Context): DeviceProfile {
         if (has(MediaFormat.MIMETYPE_AUDIO_AC3)) add("ac3")
         if (has(MediaFormat.MIMETYPE_AUDIO_EAC3)) add("eac3")
     }
-    @Suppress("DEPRECATION")
-    val display = context.getSystemService(WindowManager::class.java)?.defaultDisplay
-    val height = display?.supportedModes?.maxOfOrNull { minOf(it.physicalWidth, it.physicalHeight) } ?: 1080
     return DeviceProfile(
         containers = listOf("mp4", "m4v", "mkv", "webm", "mov", "ts", "m2ts", "3gp"),
         videoCodecs = video, audioCodecs = audio,
-        maxHeight = height.coerceAtLeast(720), maxBitrate = 80_000_000,
+        maxHeight = screenHeight(context), maxBitrate = 80_000_000,
     )
 }

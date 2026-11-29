@@ -4,12 +4,16 @@ import android.content.Context
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.ks.streamflix.api.Trains
 import com.ks.utility.playbackengine.android.ExoPlayerEngine
 import com.ks.utility.playbackengine.audio.AudioPreset
 import com.ks.utility.playbackengine.audio.AudioSettings
 import com.ks.utility.playbackengine.audio.MediaKind
+import com.ks.utility.playbackengine.net.PinnedHttp
 import com.ks.utility.playbackengine.player.MediaRef
 import com.ks.utility.playbackengine.player.PlaybackStatus
+import com.ks.utility.playbackengine.player.PlayerError
+import com.ks.utility.playbackengine.player.ServerPin
 import com.ks.utility.playbackengine.ui.VideoSurface
 import java.io.File
 import java.net.HttpURLConnection
@@ -29,12 +33,12 @@ import kotlinx.coroutines.withContext
  * [PlaybackEngine] on ks-utility's playback engine (`com.ks:playback-engine`, from KS JaiPlayer): Media3 with
  * JaiPlayer's decoder fallback, its FFmpeg AC-3 / E-AC-3 decoder and its subtitle drawing.
  *
- * The module sends request headers only to pinned servers, which this app does not pass yet
- * (phase 2), so the stream URL must work without them (a stream link's key, or a transcode
- * session's own URL). Subtitle files are fetched here with the headers and handed over as local
- * files.
+ * With the server's pins (phase 2, train A) the module sends every request, ranges and HLS segments
+ * included, only to the server holding that key, with the sign-in header. Without pins it sends no
+ * headers, so the stream URL must work alone (a stream link's key, or a transcode session's own
+ * URL). Subtitle files are fetched here, the same way, and handed over as local files.
  */
-class JaiPlayerEngine(private val context: Context) : PlaybackEngine {
+class JaiPlayerEngine(private val context: Context, private val detailed: Boolean = Trains.A) : PlaybackEngine {
     private val engine = ExoPlayerEngine(context)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -46,6 +50,7 @@ class JaiPlayerEngine(private val context: Context) : PlaybackEngine {
             buffering = s.buffering,
             ended = s.status == PlaybackStatus.Ended,
             error = s.error?.name,
+            problem = s.error?.takeIf { detailed }?.let(::problemOf),
             speed = s.speed,
             audioTracks = s.audioTracks.map { PlaybackTrack(it.id.toString(), it.name, it.language, it.id == s.audioTrackId) },
             subtitleTracks = s.subtitleTracks.map { PlaybackTrack(it.id.toString(), it.name, it.language, it.id == s.subtitleTrackId) },
@@ -53,14 +58,16 @@ class JaiPlayerEngine(private val context: Context) : PlaybackEngine {
     }.stateIn(scope, SharingStarted.Eagerly, PlaybackState())
 
     override fun open(source: PlaybackSource, startMs: Long) {
-        engine.open(MediaRef(source.url, source.title), startMs)
         headers = source.headers
+        pins = source.serverPins.map(::ServerPin).toSet()
+        engine.open(MediaRef(source.url, source.title, pins, if (pins.isEmpty()) emptyMap() else headers), startMs)
         // No subtitles unless one was chosen (the file's own text tracks stay off).
         val chosen = source.externalSubtitles.firstOrNull { it.selected }
         if (chosen == null) engine.selectSubtitleTrack(null) else showSubtitle(chosen)
     }
 
     private var headers: Map<String, String> = emptyMap()
+    private var pins: Set<ServerPin> = emptySet()
     private var subtitleFiles = 0
 
     override fun showSubtitle(subtitle: ExternalSubtitle) {
@@ -85,11 +92,16 @@ class JaiPlayerEngine(private val context: Context) : PlaybackEngine {
 
     /** The subtitle file, fetched with the sign-in header, in the app's cache (replaced on each play). */
     private fun download(url: String, headers: Map<String, String>, index: Int): File {
-        val connection = URL(url).openConnection() as HttpURLConnection
+        val connection: HttpURLConnection = if (pins.isNotEmpty()) {
+            PinnedHttp(pins).get(url, headers, connectMs = 10_000, readMs = 20_000)
+        } else {
+            (URL(url).openConnection() as HttpURLConnection).also {
+                it.connectTimeout = 10_000
+                it.readTimeout = 20_000
+                headers.forEach(it::setRequestProperty)
+            }
+        }
         try {
-            connection.connectTimeout = 10_000
-            connection.readTimeout = 20_000
-            headers.forEach(connection::setRequestProperty)
             check(connection.responseCode == HttpURLConnection.HTTP_OK) { "subtitle ${connection.responseCode}" }
             val file = File(context.cacheDir, "subtitles/play-$index.vtt").apply { parentFile?.mkdirs() }
             connection.inputStream.use { input -> file.outputStream().use(input::copyTo) }
@@ -97,6 +109,14 @@ class JaiPlayerEngine(private val context: Context) : PlaybackEngine {
         } finally {
             connection.disconnect()
         }
+    }
+
+    private fun problemOf(error: PlayerError) = when (error) {
+        PlayerError.Untrusted -> PlaybackProblem.UNTRUSTED
+        PlayerError.Unauthorized -> PlaybackProblem.UNAUTHORIZED
+        PlayerError.Network -> PlaybackProblem.NETWORK
+        PlayerError.CannotOpen, PlayerError.Decoder, PlayerError.Unsupported -> PlaybackProblem.FORMAT
+        PlayerError.EngineMissing, PlayerError.Playback -> PlaybackProblem.OTHER
     }
 
     override fun play() = engine.play()

@@ -148,6 +148,8 @@ data class PlaybackRequest(
     val startMs: Long = 0,
     /** An image subtitle stream (ffprobe index) to burn into the video; forces transcoding. */
     val burnSubtitleIndex: Int? = null,
+    /** The device could not play what it was given: transcode, whatever [profile] says. */
+    val convert: Boolean = false,
 )
 
 @Serializable

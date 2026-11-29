@@ -54,6 +54,8 @@ data class PlaybackSource(
     /** The server's conversion: an HLS playlist. */
     val hls: Boolean = false,
     val externalSubtitles: List<ExternalSubtitle> = emptyList(),
+    /** The server's keys: every request, subtitles included, goes only to a server holding one. */
+    val serverPins: Set<String> = emptySet(),
 )
 
 /** A subtitle file (WebVTT) beside the stream, fetched with the same headers. */
@@ -69,6 +71,8 @@ data class PlaybackState(
     val ended: Boolean = false,
     /** A playback error's message; the item can't play. */
     val error: String? = null,
+    /** Why, where the engine says. */
+    val problem: PlaybackProblem? = null,
     /** Width / height of the shown picture, 0 until known. */
     val videoAspect: Float = 0f,
     /** The subtitle text shown now, empty when none. */

@@ -18,12 +18,13 @@ class TranscodePlugin : ClientPlugin {
     @Volatile private var session: String? = null
 
     override fun install(context: ClientPluginContext) {
-        val profile = context.host.deviceProfile ?: return
         context.addPlayDecorator { client, item, request ->
+            // Read at the first play: asking the player what it can do takes a moment.
+            val profile = context.host.deviceProfile ?: return@addPlayDecorator request
             session?.let { client.stopSession(it) }
             session = null
             val decision = try {
-                client.playback(item.id, PlaybackRequest(profile, request.startMs, request.burnSubtitleIndex))
+                client.playback(item.id, PlaybackRequest(profile, request.startMs, request.burnSubtitleIndex, request.convert))
             } catch (e: ApiException) {
                 // A server without the plugin answers 404: play the file. Other refusals (busy, no FFmpeg) are shown.
                 if (e.status == 404) return@addPlayDecorator request else throw e

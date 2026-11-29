@@ -47,7 +47,25 @@ data class PlayRequest(
     val hls: Boolean = false,
     /** Every text subtitle of the item, for choosing one while watching. */
     val subtitles: List<PlaySubtitle> = emptyList(),
+    /** The paired server's keys: the player refuses any other server, on every request. Empty: not pinned by the player. */
+    val serverPins: Set<String> = emptySet(),
+    /** The player failed on what it was given: the server is asked to convert it. */
+    val convert: Boolean = false,
 )
+
+/** Why the built-in player could not play. */
+enum class PlaybackProblem {
+    /** The server's key is not the paired one. */
+    UNTRUSTED,
+    /** The server refused the request. */
+    UNAUTHORIZED,
+    /** The server cannot be reached. */
+    NETWORK,
+    /** This device cannot play what it was given; a conversion may help. */
+    FORMAT,
+    /** Anything else. */
+    OTHER,
+}
 
 /** What each platform gives the shared app. */
 interface PlatformHost {
@@ -79,9 +97,20 @@ interface PlatformHost {
     /** False when the built-in player cannot send [PlayRequest.headers]: it then gets a stream link (a key in the URL). */
     val playerSendsHeaders: Boolean get() = true
 
-    /** The full-screen player. Calls [onProgress] about every 10 s and [onExit] with the last position. */
+    /** The built-in player checks the paired server's key itself, and gets [PlayRequest.serverPins] (phase 2, train A). */
+    val pinnedPlayback: Boolean get() = false
+
+    /**
+     * The full-screen player. Calls [onProgress] about every 10 s and [onExit] with the last position.
+     * [onFailure] is told when it cannot play; true means the app is trying another way.
+     */
     @Composable
-    fun Player(request: PlayRequest, onProgress: (positionMs: Long, durationMs: Long) -> Unit, onExit: (positionMs: Long, durationMs: Long) -> Unit)
+    fun Player(
+        request: PlayRequest,
+        onProgress: (positionMs: Long, durationMs: Long) -> Unit,
+        onExit: (positionMs: Long, durationMs: Long) -> Unit,
+        onFailure: (problem: PlaybackProblem, positionMs: Long) -> Boolean,
+    )
 
     /** Keeps the screen on while this is composed (a slideshow). */
     @Composable
