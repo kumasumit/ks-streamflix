@@ -214,7 +214,8 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
         val c = client ?: return
         if (host.hasPlayer) {
             work {
-                var request = PlayRequest(c.streamUrl(item.id), c.authHeaders, item.title, startMs)
+                val url = if (host.playerSendsHeaders) c.streamUrl(item.id) else c.streamLink(item.id)
+                var request = PlayRequest(url, c.authHeaders, item.title, startMs)
                 // A decorator may refuse with a reason the user should see (the server is busy, no FFmpeg).
                 plugins.playDecorators.forEach { d -> request = d(c, item, request) }
                 show(Screen.Playing(item, request))

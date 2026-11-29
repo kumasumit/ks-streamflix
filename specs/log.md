@@ -1,4 +1,5 @@
 # 2026-11-29
+* **Added**: [Playback engine on the phone and Google TV](playback-engine.md): the built-in player runs on KS JaiPlayer's playback module (new first-party dependency `com.ks.jaiplayer:playback`, submodule `ks-jaiplayer/` at `a926a89`; no new third-party library; FFmpeg AC-3 / E-AC-3 decoder, LGPL-2.1; APK +1.2 MB). [Dependencies](dependencies.md) lists it.
 - [JaiPlayer plan](plan-jaiplayer-default.md): on hold for good (owner): the built-in player runs on JaiPlayer’s playback module; no hand-off.
 
 # 2026-11-28

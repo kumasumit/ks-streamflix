@@ -48,6 +48,9 @@ interface PlatformHost {
     /** True when the app has its own player screen (Android); otherwise [openExternally] plays. */
     val hasPlayer: Boolean
 
+    /** False when the built-in player cannot send [PlayRequest.headers]: it then gets a stream link (a key in the URL). */
+    val playerSendsHeaders: Boolean get() = true
+
     /** The full-screen player. Calls [onProgress] about every 10 s and [onExit] with the last position. */
     @Composable
     fun Player(request: PlayRequest, onProgress: (positionMs: Long, durationMs: Long) -> Unit, onExit: (positionMs: Long, durationMs: Long) -> Unit)

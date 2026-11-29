@@ -1,0 +1,98 @@
+package com.ks.streamflix.client
+
+import android.content.Context
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import com.ks.jaiplayer.android.ExoPlayerEngine
+import com.ks.jaiplayer.player.MediaRef
+import com.ks.jaiplayer.player.PlaybackStatus
+import com.ks.jaiplayer.ui.VideoSurface
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * [PlaybackEngine] on KS JaiPlayer's playback module (`com.ks.jaiplayer:playback`): Media3 with
+ * JaiPlayer's decoder fallback, its FFmpeg AC-3 / E-AC-3 decoder and its subtitle drawing.
+ *
+ * The module sends no request headers, so the stream URL must work without them (a stream link's
+ * key, or a transcode session's own URL). Subtitle files are fetched here with the headers and
+ * handed over as local files.
+ */
+class JaiPlayerEngine(private val context: Context) : PlaybackEngine {
+    private val engine = ExoPlayerEngine(context)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    override val state: StateFlow<PlaybackState> = engine.state.map { s ->
+        PlaybackState(
+            positionMs = s.positionMs,
+            durationMs = s.durationMs,
+            playing = s.isPlaying,
+            buffering = s.buffering,
+            ended = s.status == PlaybackStatus.Ended,
+            error = s.error?.name,
+            speed = s.speed,
+            audioTracks = s.audioTracks.map { PlaybackTrack(it.id.toString(), it.name, it.language, it.id == s.audioTrackId) },
+            subtitleTracks = s.subtitleTracks.map { PlaybackTrack(it.id.toString(), it.name, it.language, it.id == s.subtitleTrackId) },
+        )
+    }.stateIn(scope, SharingStarted.Eagerly, PlaybackState())
+
+    override fun open(source: PlaybackSource, startMs: Long) {
+        engine.open(MediaRef(source.url, source.title), startMs)
+        // No subtitles unless one was chosen (the file's own text tracks stay off).
+        if (source.externalSubtitles.none { it.selected }) engine.selectSubtitleTrack(null)
+        source.externalSubtitles.filter { it.selected }.forEachIndexed { i, sub ->
+            scope.launch {
+                val file = withContext(Dispatchers.IO) { runCatching { download(sub.url, source.headers, i) }.getOrNull() } ?: return@launch
+                engine.addSubtitle(file.toURI().toString())
+            }
+        }
+    }
+
+    /** The subtitle file, fetched with the sign-in header, in the app's cache (replaced on each play). */
+    private fun download(url: String, headers: Map<String, String>, index: Int): File {
+        val connection = URL(url).openConnection() as HttpURLConnection
+        try {
+            connection.connectTimeout = 10_000
+            connection.readTimeout = 20_000
+            headers.forEach(connection::setRequestProperty)
+            check(connection.responseCode == HttpURLConnection.HTTP_OK) { "subtitle ${connection.responseCode}" }
+            val file = File(context.cacheDir, "subtitles/play-$index.vtt").apply { parentFile?.mkdirs() }
+            connection.inputStream.use { input -> file.outputStream().use(input::copyTo) }
+            return file
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    override fun play() = engine.play()
+    override fun pause() = engine.pause()
+    override fun seekTo(positionMs: Long) {
+        val duration = engine.state.value.durationMs
+        engine.seekTo(if (duration > 0) positionMs.coerceIn(0, duration) else positionMs.coerceAtLeast(0))
+    }
+    override fun setSpeed(speed: Float) = engine.setSpeed(speed)
+    override fun selectAudioTrack(id: String) { id.toIntOrNull()?.let(engine::selectAudioTrack) }
+    override fun selectSubtitleTrack(id: String?) = engine.selectSubtitleTrack(id?.toIntOrNull())
+    override val positionMs: Long get() = engine.player.currentPosition.coerceAtLeast(0)
+
+    /** The module fits the picture to its own aspect ratio and draws the subtitles over it. */
+    @Composable
+    override fun VideoSurface(modifier: Modifier) = VideoSurface(engine, modifier.fillMaxSize())
+
+    override fun release() {
+        scope.cancel()
+        engine.release()
+    }
+}

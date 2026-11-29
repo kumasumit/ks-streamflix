@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 /**
  * The engine under the built-in player on the phone and Google TV. StreamFlix's player screen
- * ([PlayerScreen]) drives it; resume, watch progress, subtitles, next episode and the server's
+ * ([PlayerScreen]) drives it; resume, watch progress, the choice of subtitles and the server's
  * direct / remux / transcode decision stay in StreamFlix. One engine plays one item and is
  * [release]d when the screen closes.
  */
@@ -39,6 +39,8 @@ interface PlaybackEngine {
 /** What to play: a URL with the sign-in headers, and any subtitle files from the server. */
 data class PlaybackSource(
     val url: String,
+    /** Shown in the media session (the TV's now-playing card, Bluetooth). */
+    val title: String = "",
     val headers: Map<String, String> = emptyMap(),
     /** The server's conversion: an HLS playlist. */
     val hls: Boolean = false,

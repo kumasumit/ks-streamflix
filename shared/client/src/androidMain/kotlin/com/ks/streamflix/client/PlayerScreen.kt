@@ -56,7 +56,7 @@ fun PlayerScreen(request: PlayRequest, isTv: Boolean, newEngine: () -> PlaybackE
     val engine = remember {
         newEngine().apply {
             open(PlaybackSource(
-                url = request.url, headers = request.headers, hls = request.hls,
+                url = request.url, title = request.title, headers = request.headers, hls = request.hls,
                 externalSubtitles = listOfNotNull(request.subtitle?.let { ExternalSubtitle(it.url, it.language, it.label) }),
             ), request.startMs)
         }
@@ -99,6 +99,12 @@ fun PlayerScreen(request: PlayRequest, isTv: Boolean, newEngine: () -> PlaybackE
     fun showControls() { controlsShownAt = System.currentTimeMillis() }
     fun togglePlay() { if (engine.state.value.playing) engine.pause() else engine.play(); showControls() }
     fun seek(by: Long) { engine.seekTo(engine.positionMs + by); showControls() }
+    /** The next audio track (films with several languages or a commentary), shown in the controls. */
+    fun nextAudio() {
+        val tracks = engine.state.value.audioTracks
+        if (tracks.size > 1) engine.selectAudioTrack(tracks[(tracks.indexOfFirst { it.selected } + 1) % tracks.size].id)
+        showControls()
+    }
 
 
     Box(
@@ -110,7 +116,8 @@ fun PlayerScreen(request: PlayRequest, isTv: Boolean, newEngine: () -> PlaybackE
                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.Spacebar, Key.MediaPlayPause -> { togglePlay(); true }
                     Key.DirectionLeft, Key.MediaRewind -> { seek(-SEEK_MS); true }
                     Key.DirectionRight, Key.MediaFastForward -> { seek(SEEK_MS); true }
-                    Key.DirectionUp, Key.DirectionDown -> { showControls(); true }
+                    Key.DirectionUp -> { showControls(); true }
+                    Key.DirectionDown -> { nextAudio(); true }
                     else -> false
                 }
             }
@@ -144,6 +151,12 @@ fun PlayerScreen(request: PlayRequest, isTv: Boolean, newEngine: () -> PlaybackE
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text((if (playing) "▶ " else "❚❚ ") + formatTime(position), color = Color.White)
                     Text(formatTime(duration), color = Color.White)
+                }
+                if (state.audioTracks.size > 1) {
+                    val audio = state.audioTracks.firstOrNull { it.selected }
+                    // Down on the remote, or a tap here, picks the next audio track.
+                    Text("♪ " + (audio?.label ?: audio?.language ?: "–") + "  (${state.audioTracks.indexOf(audio) + 1}/${state.audioTracks.size})",
+                        color = Color.White, modifier = Modifier.clickable { nextAudio() })
                 }
             }
         }

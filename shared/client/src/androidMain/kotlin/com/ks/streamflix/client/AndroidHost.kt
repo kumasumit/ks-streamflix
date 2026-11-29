@@ -64,19 +64,21 @@ object AndroidJaiPlayer {
     }
 }
 
-/** The Android and Google TV app: the built-in Media3 player. */
+/** The Android and Google TV app: the built-in player on KS JaiPlayer's playback module. */
 class AndroidHost(private val context: Context, override val isTv: Boolean, override val appVersion: String) : PlatformHost {
     override val settings: SettingsStore = AndroidSettings(context)
     override val transport: HttpTransport = UrlConnectionTransport()
     override val preferredLanguages: List<String> = LocaleList.getDefault().toLanguageTags().split(',')
     override val hasPlayer = true
+    // JaiPlayer's playback module sends no headers: it plays a stream link.
+    override val playerSendsHeaders = false
     override val isDev = context.packageName.endsWith(".dev")
 
     override suspend fun discover() = discoverServers(port = if (isDev) DiscoveryApi.DEV_PORT else DiscoveryApi.PORT)
 
     @Composable
     override fun Player(request: PlayRequest, onProgress: (Long, Long) -> Unit, onExit: (Long, Long) -> Unit) =
-        PlayerScreen(request, isTv, { Media3Engine(context) }, onProgress, onExit)
+        PlayerScreen(request, isTv, { JaiPlayerEngine(context) }, onProgress, onExit)
 
     override fun openExternally(url: String): Boolean = AndroidJaiPlayer.open(context, url, "")
 
