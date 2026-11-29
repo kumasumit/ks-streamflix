@@ -35,7 +35,8 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * Decoded images, kept to a fixed number so a long library does not fill a low-memory TV.
- * Images are fetched at the size they are shown (the server resizes them).
+ * Images are fetched at the size they are shown (the server resizes them). An answer is kept,
+ * "no picture" too; a load that fails or is cancelled (a card scrolled away) is not.
  */
 object ImageCache {
     private const val MAX = 60

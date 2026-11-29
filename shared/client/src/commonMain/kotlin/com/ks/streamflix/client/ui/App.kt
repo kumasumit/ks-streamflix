@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import com.ks.streamflix.client.resources.client_series_episodes
 import com.ks.streamflix.client.resources.client_series_season
 import com.ks.streamflix.client.resources.client_library_unavailable
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.pluralStringResource
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.ui.platform.LocalFocusManager
@@ -488,6 +489,8 @@ fun ChoiceButton(label: String, selected: Boolean, modifier: Modifier = Modifier
     ) { Text(label) }
 }
 
+private const val POSTER_RETRY_MILLIS = 8_000L
+
 /** One width and one picture shape (a poster's, 2:3) for every card, with or without a picture. */
 private val CARD_WIDTH = 128.dp
 private val CARD_PICTURE_WIDTH = 104.dp
@@ -535,14 +538,18 @@ private fun PosterCard(picture: Item, initial: String, title: String, detail: St
         // The poster from the metadata plugins, loaded at the card's size; the initial until then, or without one.
         val load = LocalCardImage.current
         val widthPx = with(LocalDensity.current) { CARD_PICTURE_WIDTH.roundToPx() }
-        val poster by produceState<ImageBitmap?>(null, picture.id) { value = load(picture, widthPx) }
+        val poster by produceState<ImageBitmap?>(null, picture.id) {
+            value = load(picture, widthPx)
+            // Asked once more: a first picture can take the server longer than a request waits.
+            if (value == null) { delay(POSTER_RETRY_MILLIS); value = load(picture, widthPx) }
+        }
         Box(Modifier.fillMaxWidth().height(CARD_PICTURE_HEIGHT).clip(CardShape).background(MaterialTheme.colorScheme.secondary), contentAlignment = Alignment.Center) {
             val image = poster
             if (image != null) Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             else Text(initial.take(1).uppercase(), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
     LaunchedEffect(focus) { if (focus) runCatching { requester.requestFocus() } }
 }

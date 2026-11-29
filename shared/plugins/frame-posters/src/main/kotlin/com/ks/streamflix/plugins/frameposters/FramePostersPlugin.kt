@@ -20,8 +20,8 @@ import kotlinx.coroutines.sync.withLock
 
 /**
  * Plugin `frame-posters`: when neither a file beside the video nor TMDB has a poster, one is made
- * from a frame of the video's first two minutes, the shape of a poster (2:3, from the middle of the
- * picture). A dark frame (a fade, a black leader) is passed over for a later or earlier one. Made
+ * from the frame two minutes into the video, the shape of a poster (2:3, from the middle of the
+ * picture). A dark frame (a fade, a black leader) is passed over for an earlier one. Made
  * the first time it is asked for, one at a time, and kept until the file changes.
  */
 class FramePostersPlugin(private val ffmpeg: Ffmpeg = Ffmpeg.locate()) : ServerPlugin {
@@ -43,7 +43,8 @@ class FramePostersPlugin(private val ffmpeg: Ffmpeg = Ffmpeg.locate()) : ServerP
 
     internal suspend fun poster(file: Path, dir: Path): Path? {
         if (ffmpeg.ffmpeg == null || !file.isRegularFile()) return null
-        val key = sha("${file.toAbsolutePath()}|${file.fileSize()}|${file.getLastModifiedTime().toMillis()}")
+        // The first part changes with [SECONDS], so pictures from other moments are made again.
+        val key = sha("2m|${file.toAbsolutePath()}|${file.fileSize()}|${file.getLastModifiedTime().toMillis()}")
         val poster = dir.resolve("$key.jpg")
         val none = dir.resolve("$key.none")
         if (poster.isRegularFile()) return poster
@@ -102,8 +103,8 @@ class FramePostersPlugin(private val ffmpeg: Ffmpeg = Ffmpeg.locate()) : ServerP
     private fun sha(s: String) = MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
 
     private companion object {
-        /** Seconds tried, in order, all within the first two minutes; short videos reach the last ones. */
-        val SECONDS = listOf(45, 75, 105, 20, 8, 1, 0)
+        /** Seconds tried, in order: two minutes in (owner), else earlier; short videos reach the last ones. */
+        val SECONDS = listOf(120, 105, 75, 45, 20, 8, 1, 0)
         const val BRIGHT_ENOUGH = 40.0
     }
 }

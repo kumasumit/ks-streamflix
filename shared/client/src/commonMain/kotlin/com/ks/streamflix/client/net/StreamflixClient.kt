@@ -28,6 +28,7 @@ import com.ks.streamflix.api.StreamLink
 import com.ks.streamflix.api.WatchProgress
 import com.ks.streamflix.api.WatchStateApi
 import com.ks.streamflix.api.WatchedUpdate
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.serialization.encodeToString
 
 /** One HTTP exchange; each platform provides it ([HttpTransport]). */
@@ -88,7 +89,12 @@ class StreamflixClient(private val transport: HttpTransport, val server: String,
     suspend fun details(id: Long): ItemDetails = get(DetailsApi.details(id))
     /** The image bytes, or null when the item has none. */
     suspend fun image(id: Long, kind: ImageKind, width: Int): ByteArray? =
-        runCatching { bytes("GET", DetailsApi.image(id, kind, width)) }.getOrNull()
+        try {
+            bytes("GET", DetailsApi.image(id, kind, width))
+        } catch (e: ApiException) {
+            // Only "not found" means there is no picture; anything else may work the next time.
+            if (e.status == 404) null else throw e
+        }
 
     // Plugins `media-info` and `subtitles` on the server.
     suspend fun mediaInfo(id: Long): MediaInfo = get(MediaInfoApi.item(id))
@@ -114,6 +120,8 @@ class StreamflixClient(private val transport: HttpTransport, val server: String,
         }
         val response = try {
             transport.request(method, server + path, headers, body)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             throw ApiException(0, "client.error.unreachable")
         }
