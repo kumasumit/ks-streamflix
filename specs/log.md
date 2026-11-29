@@ -1,4 +1,5 @@
 # 2026-11-29
+* **Update**: [Progress](progress.md) and [Dependencies](dependencies.md): macOS is Apple silicon only; the playback engine move and what a production release still needs.
 * **Update**: [Playback engine](playback-engine.md) and [Dependencies](dependencies.md): the player engine comes from ks-utility (`com.ks:playback-engine`); the `ks-jaiplayer` submodule is removed (owner: "switch first").
 * **Update**: [Progress](progress.md): test round on `0568abf`, its fixes and the phase 2 list.
 * **Update**: [Progress](progress.md), [Media server plan](media-server-plan.md) and [Playback engine](playback-engine.md): the next build from the owner's device tests (series cards, player controls, revocation, the `frame-posters` plugin, six-month TMDB cache).

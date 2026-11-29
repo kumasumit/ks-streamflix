@@ -114,10 +114,11 @@ Owner's rule (relayed 2026-11-29): delete none while JaiPlayer or StreamFlix dev
 | Pixel 11 | `/sdcard/ui.xml` (screen dump of the test script) | 2026-11-29 |
 | Lumio TV | `/sdcard/ui.xml` (screen dump of the test script) | 2026-11-29 |
 
-## Next round (not pushed yet)
+## Playback engine and Apple silicon (2026-11-29)
 
-- **macOS Apple Silicon only** (KS-Suite release cycle): the `0568abf` app carries Intel code in `skiko-awt-runtime-macos-arm64` (`libskiko-macos-x64.dylib`, 22.2 MB), `sqlite-jdbc` (`Mac/x86_64`, 1.3 MB) and the `netty-codec-native-quic` `osx-x86_64` jar (6.8 MB); remove them, fail the build on any x86_64 code, record the size saved.
-- **Playback engine** (orchestrator's relay of the owner's "switch first"; to be confirmed with the owner): move to ks-utility's playback-engine module when it is on ks-utility's `dev`, drop the `ks-jaiplayer` submodule, then retest playback.
+- The player engine moved to ks-utility's `playback-engine` (owner: "Yes, switch first"), pinned at `0a3adb7` (untagged, DEV only); `ks-jaiplayer` removed; no behaviour change. The release workflow is called at `@dev` with the FFmpeg caches: **before a production release** ks-utility is tagged, the pin moves to the tag and the caller back to `@main` without the cache inputs.
+- The macOS app is Apple silicon only: about 30 MB (uncompressed) of Intel libraries removed (`skiko` 22.2 MB, netty QUIC 6.8 MB, `sqlite-jdbc` 1.3 MB); the build fails on any Intel code before the `.dmg` is made.
+- Playback tests on a build with the old player (audio switch, subtitles, resume) are repeated on the new one. **Windows:** the owner has no Windows PC; how phase 1 is accepted without the two Windows checks is the owner's decision.
 
 ## Pending
 
