@@ -624,13 +624,14 @@ fun resourceName(key: String): String = buildString {
 fun displayTitle(item: Item): String = when (item.kind) {
     ItemKind.MOVIE -> item.title
     ItemKind.EPISODE -> "S${item.season ?: 0} E${item.episode ?: 0} · ${item.title}"
-    ItemKind.PHOTO -> item.title
+    ItemKind.PHOTO, ItemKind.VIDEO -> item.title
 }
 
 private fun subtitle(item: Item): String = when (item.kind) {
     ItemKind.MOVIE -> item.year?.toString() ?: item.container.uppercase()
     ItemKind.EPISODE -> item.series.orEmpty()
     ItemKind.PHOTO -> item.container.uppercase()
+    ItemKind.VIDEO -> "▶ " + item.container.uppercase()
 }
 
 /** `1:02:03` or `2:03`. */

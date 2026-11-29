@@ -72,6 +72,8 @@ class PhotoCollectionPage(val title: String, val photos: PhotoList) : PluginPage
     override fun Content(vm: AppViewModel, state: UiState) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             BackRow(vm, title)
+            // A video that could not be played.
+            ErrorText(state.error)
             PhotoGrid(vm, photos, grid, open = { open(vm, it) })
         }
     }
@@ -198,7 +200,7 @@ class PhotoLibraryPage(val library: Library, private val pageSize: Int) : Plugin
                     PhotoTab.Albums to Res.string.client_photos_tab_albums,
                 )) ChoiceButton(stringResource(label), tab == one) { choose(vm, one) }
             }
-            ErrorText(error)
+            ErrorText(error ?: state.error)
             when (tab) {
                 PhotoTab.Timeline -> {
                     if (months.size > 1) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(2.dp)) {

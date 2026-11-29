@@ -36,7 +36,7 @@ internal class PhotoService(
                 val listed = runCatching { core.libraries.library(libraryId) }.getOrNull()
                     ?.takeIf { it.kind == LibraryKind.PHOTOS && core.access.allows(user, it) }
                 val found = if (listed == null) emptyMap()
-                else core.libraries.items(libraryId).filter { it.kind == ItemKind.PHOTO && it.available }.associateBy { it.id }
+                else core.libraries.items(libraryId).filter { it.kind in SHOWN && it.available }.associateBy { it.id }
                 found.also { items[libraryId] = it }
             }
             return library[itemId]?.takeIf { core.access.allows(user, it) }
@@ -80,7 +80,7 @@ internal class PhotoService(
 
     /** [item] with what the index knows about it, reading the file when the index has not reached it. */
     suspend fun entry(item: Item): PhotoEntry {
-        if (item.kind != ItemKind.PHOTO || !index.ensure(item)) throw notFound("item.error.notFound")
+        if (item.kind !in SHOWN || !index.ensure(item)) throw notFound("item.error.notFound")
         return entry(item, store.run { forItem(item.id).executeAsOne() })
     }
 
@@ -189,7 +189,7 @@ internal class PhotoService(
         // All are checked before any is added.
         val items = itemIds.map { core.access.item(user, it) }
         for (item in items) {
-            if (item.kind != ItemKind.PHOTO) throw notFound("item.error.notFound")
+            if (item.kind !in SHOWN) throw notFound("item.error.notFound")
             if (!index.ensure(item)) throw notFound("item.error.missing")
         }
         store.run { transaction { items.forEach { addToAlbum(id, it.id) } } }

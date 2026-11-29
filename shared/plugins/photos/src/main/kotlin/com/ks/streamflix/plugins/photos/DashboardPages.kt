@@ -1,5 +1,6 @@
 package com.ks.streamflix.plugins.photos
 
+import com.ks.streamflix.api.ItemKind
 import com.ks.streamflix.api.PhotoEntry
 import com.ks.streamflix.api.PhotosApi
 import com.ks.streamflix.api.User
@@ -197,8 +198,11 @@ internal class DashboardPages(private val core: Core, private val strings: Strin
             val id = e.item.id
             val image = "<img loading=lazy src=\"/api/v1/items/$id/image/poster?width=240\" alt=\"${esc(e.item.title)}\">"
             append("<li>")
-            if (choose) append("<label>$image<input type=checkbox name=item value=$id aria-label=\"${esc(e.item.title)}\"></label>")
-            else append("<a href=\"/api/v1/items/$id/image/poster?width=1920\">$image</a>")
+            val video = e.item.kind == ItemKind.VIDEO
+            val mark = if (video) "<span class=play aria-hidden=true>▶</span>" else ""
+            if (choose) append("<label>$image$mark<input type=checkbox name=item value=$id aria-label=\"${esc(e.item.title)}\"></label>")
+            // A video opens the player page; a photo its picture.
+            else append("<a href=\"${if (video) "/watch/$id" else "/api/v1/items/$id/image/poster?width=1920"}\">$image$mark</a>")
             append("</li>")
         }
         append("</ul>")
@@ -240,7 +244,7 @@ a{color:inherit}nav{display:flex;flex-wrap:wrap;gap:.75rem}.line{display:flex;fl
 input:not([type=checkbox]){height:2.25rem;padding:0 .75rem;border:1px solid var(--b);border-radius:8px;background:transparent;color:inherit;font:inherit}
 button{height:2.25rem;border:0;border-radius:8px;background:#18181b;color:#fafafa;font:inherit;font-weight:500;padding:0 1rem;margin:.5rem 0}
 @media(prefers-color-scheme:dark){button{background:#fafafa;color:#18181b}}button.ghost{background:transparent;color:inherit;border:1px solid var(--b)}
-.grid{list-style:none;padding:0;display:grid;gap:.75rem;grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}.grid label{display:block;position:relative}
+.grid{list-style:none;padding:0;display:grid;gap:.75rem;grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}.grid label,.grid a{display:block;position:relative}.play{position:absolute;right:.5rem;bottom:.5rem;background:#000a;color:#fff;border-radius:6px;padding:0 .5rem;font-size:13px}
 .grid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;display:block}.grid input{position:absolute;top:.5rem;left:.5rem;width:1.25rem;height:1.25rem}
 table{border-collapse:collapse}td{padding:.25rem 1rem .25rem 0;border-bottom:1px solid var(--b)}.m{color:var(--m);font-size:13px}.e{color:#dc2626}
 """.trimIndent().replace("\n", "")

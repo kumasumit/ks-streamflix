@@ -1,6 +1,7 @@
 package com.ks.streamflix.plugins.watchstate
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import com.ks.streamflix.api.ItemKind
 import com.ks.streamflix.api.ContinueItem
 import com.ks.streamflix.api.ContinueList
 import com.ks.streamflix.api.ProgressList
@@ -78,7 +79,8 @@ class WatchStatePlugin(private val clock: () -> Long = System::currentTimeMillis
                             val item = runCatching { libraries.item(row.item_id) }
                                 .onFailure { db { q.deleteItem(row.item_id) } }.getOrNull()
                             // Items this user may no longer see are left out (and kept, in case that changes).
-                            item?.takeIf { context.core.access.allows(call.principal<SessionPrincipal>()!!.user, it) }?.let { ContinueItem(it, row.toApi()) }
+                            // Videos among photos are not films to go on with (and older apps do not know their kind).
+                            item?.takeIf { it.kind != ItemKind.VIDEO && context.core.access.allows(call.principal<SessionPrincipal>()!!.user, it) }?.let { ContinueItem(it, row.toApi()) }
                         }.take(20)
                         call.respond(ContinueList(items))
                     }

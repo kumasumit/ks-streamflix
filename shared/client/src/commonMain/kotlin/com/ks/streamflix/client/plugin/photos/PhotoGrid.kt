@@ -2,6 +2,12 @@ package com.ks.streamflix.client.plugin.photos
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import com.ks.streamflix.client.resources.client_photos_video
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -66,6 +72,8 @@ class GridMemory {
     val scroll = LazyGridState()
     /** The item to scroll to and (on a TV) focus, once; [FIRST] is the first photo; null: leave both alone. */
     var target by mutableStateOf<Long?>(FIRST)
+    /** The video being played from the grid: the one to come back to. */
+    var away: Long? = null
 
     companion object { const val FIRST = -1L }
 }
@@ -120,6 +128,8 @@ fun PhotoGrid(vm: AppViewModel, list: PhotoList, memory: GridMemory, open: (inde
     var chosen by remember { mutableIntStateOf(savedColumns(vm.host.settings)) }
     val cells = remember(list.entries) { groupByMonth(list.entries) }
     LaunchedEffect(list) { if (list.entries.isEmpty()) list.more(vm, refused) }
+    // The player takes the grid's place only once the server answers, so the place is set on leaving.
+    DisposableEffect(memory) { onDispose { memory.away?.let { memory.target = it; memory.away = null } } }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         list.error?.let {
             ErrorText(it)
@@ -158,13 +168,29 @@ fun PhotoGrid(vm: AppViewModel, list: PhotoList, memory: GridMemory, open: (inde
                             val id = cell.entry.item.id
                             val wanted = memory.target == id || (memory.target == GridMemory.FIRST && cell.index == 0)
                             val focus = remember { FocusRequester() }
-                            Thumbnail(
-                                vm, id, widthPx, cell.entry.item.title,
+                            val video = cell.entry.isVideo
+                            Box(
                                 Modifier.aspectRatio(1f).focusRequester(focus).focusRing(CellShape).clip(CellShape).clickable {
-                                    memory.target = id
-                                    open(cell.index)
+                                    if (video) {
+                                        memory.away = id
+                                        vm.play(cell.entry.item)
+                                    } else {
+                                        memory.target = id
+                                        open(cell.index)
+                                    }
                                 },
-                            )
+                            ) {
+                                Thumbnail(vm, id, widthPx, cell.entry.item.title, Modifier.fillMaxSize())
+                                if (video) {
+                                    val label = stringResource(Res.string.client_photos_video)
+                                    Text(
+                                        "▶", color = Color.White, style = MaterialTheme.typography.labelLarge,
+                                        modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp)
+                                            .background(Color.Black.copy(alpha = 0.6f), CellShape).padding(horizontal = 6.dp, vertical = 2.dp)
+                                            .semantics { contentDescription = label },
+                                    )
+                                }
+                            }
                             if (wanted) LaunchedEffect(Unit) {
                                 if (tv) runCatching { focus.requestFocus() }
                                 memory.target = null

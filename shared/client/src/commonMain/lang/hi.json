@@ -99,6 +99,8 @@
   "client.photos.details": "जानकारी",
   "client.photos.taken": "ली गई: {date}",
   "client.photos.size": "साइज़: {size}",
+  "client.photos.video": "वीडियो",
+  "client.photos.playVideo": "वीडियो चलाएँ",
   "client.photos.slideshow": "स्लाइड शो",
   "client.photos.tvHint": "OK: ज़ूम · ऊपर: जानकारी · नीचे: स्लाइड शो",
   "client.photos.tvZoomHint": "तीर: खिसकाएँ · OK: ज़ूम · वापस: पूरी फ़ोटो",

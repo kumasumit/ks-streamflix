@@ -10,6 +10,7 @@ import com.ks.streamflix.server.details.PartialDetails
 import com.ks.streamflix.server.details.PictureCache
 import com.ks.streamflix.server.details.PictureWork
 import com.ks.streamflix.server.domain.NameParser
+import com.ks.streamflix.server.plugin.PhotoVideoContent
 import com.ks.streamflix.server.plugin.PluginContext
 import com.ks.streamflix.server.plugin.ServerPlugin
 import java.awt.RenderingHints
@@ -33,7 +34,10 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
- * Plugin `photos`: a photo's own file is its picture. A JPEG that a camera or phone saved on its side
+ * Plugin `photos`: a photo's own file is its picture, a frame is a phone video's. Videos are played
+ * without what their files say about themselves ([CleanVideos]).
+ *
+ * A photo's own file is its picture. A JPEG that a camera or phone saved on its side
  * (EXIF orientation) is turned upright once, at most [MAX_SIDE] pixels; HEIC and WebP, which Java
  * cannot read, are made into JPEG by FFmpeg. Both are kept until the file changes.
  *
@@ -69,6 +73,8 @@ class PhotosPlugin(
         index = PhotoIndex(core.libraries, store)
         val photos = PhotoService(core, store, index, clock)
         core.auth.onDevicesRevoked { ids -> runBlocking { photos.forgetDevices(ids) } }
+        val videos = CleanVideos()
+        core.photoVideos = PhotoVideoContent(videos::content)
         context.addAdminPage("photos.page.title", "/plugins/photos")
         context.addPage("photos.page.timeline", "/plugins/photos/timeline")
         core.libraries.onScanned { library, _ -> index.request(library.id) }
@@ -91,7 +97,12 @@ class PhotosPlugin(
             override val priority = -10
             override suspend fun details(item: Item, file: Path): PartialDetails? = null
             override suspend fun image(item: Item, file: Path, kind: ImageKind): Path? =
-                if (item.kind == ItemKind.PHOTO && kind == ImageKind.POSTER) upright(file, cacheDir) else null
+                when {
+                    kind != ImageKind.POSTER -> null
+                    item.kind == ItemKind.PHOTO -> upright(file, cacheDir)
+                    item.kind == ItemKind.VIDEO -> frame(file, cacheDir)
+                    else -> null
+                }
         })
     }
 
@@ -107,6 +118,25 @@ class PhotosPlugin(
             val source = ImageIO.read(file.toFile())
             if (source != null) ImageIO.write(turned(source, turn), "jpg", temp.toFile())
         } ?: file
+    }
+
+    /** A video's picture: the frame one second in (the first of a shorter one), turned upright by FFmpeg. */
+    internal suspend fun frame(file: Path, dir: Path): Path? = withContext(Dispatchers.IO) {
+        if (!file.isRegularFile() || ffmpeg.ffmpeg == null) return@withContext null
+        made(file, dir) { temp ->
+            for (second in listOf("1", "0")) {
+                ffmpeg.ffmpegOutput(
+                    listOf(
+                        "-ss", second, "-i", Ffmpeg.path(file.toString()), "-an", "-sn", "-dn", "-frames:v", "1",
+                        "-vf", "scale=w='min($MAX_SIDE,iw)':h=-2:out_range=pc,format=yuvj420p", "-map_metadata", "-1",
+                        "-c:v", "mjpeg", "-q:v", "3", "-f", "image2", "-update", "1", "-y", Ffmpeg.path(temp.toString()),
+                    ),
+                    timeoutSeconds = 60,
+                    lowPriority = true,
+                )
+                if (temp.isRegularFile() && temp.fileSize() > 0) break
+            }
+        }
     }
 
     /**

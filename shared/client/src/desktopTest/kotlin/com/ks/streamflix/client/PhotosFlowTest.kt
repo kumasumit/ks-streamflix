@@ -171,6 +171,52 @@ class PhotosFlowTest {
         assertEquals(item.id, single.entry?.item?.id)
     }
 
+    @Test fun videosPlayAndTheSlideshowPassesThem() = TestServer(plugins = listOf(PhotosPlugin())).use { s ->
+        s.setupOwner()
+        val root = photos()
+        // Between "c" and "b" by date.
+        Files.write(root.resolve("v.mp4"), ByteArray(300)).also {
+            Files.setLastModifiedTime(it, FileTime.from(LocalDateTime.of(2024, 1, 1, 8, 0).atZone(ZoneId.systemDefault()).toInstant()))
+        }
+        runBlocking { s.server.ensureLibrary("Photos", LibraryKind.PHOTOS, root.toString()).also { s.server.libraries.scan(it.id) } }
+        waitFor("indexed") { s.send("${com.ks.streamflix.api.PhotosApi.TIMELINE}?limit=10").body().split("\"takenAt\"").size == 7 }
+        val vm = s.app()
+        vm.openLibrary(vm.state.value.rows.single().library)
+        val library = vm.page() as PhotoLibraryPage
+        waitFor("first page") { library.timeline.entries.size == 2 }
+        library.timeline.more(vm)
+        waitFor("second page") { library.timeline.entries.size == 4 }
+
+        library.open(vm, 2)
+        val viewer = vm.page() as PhotoViewerPage
+        viewer.step(vm, 1)
+        waitFor("on the video") { viewer.entry?.item?.title == "v" }
+        // OK plays it in the app's player; Back returns to the viewer, on the video.
+        viewer.key(vm, Key.DirectionCenter)
+        waitFor("playing") { vm.state.value.screen is Screen.Playing }
+        assertEquals(1f, viewer.zoom)
+        vm.back()
+        assertEquals(viewer, vm.page())
+        assertEquals("v", viewer.entry?.item?.title)
+
+        // A slideshow goes over it, forwards.
+        viewer.step(vm, -1)
+        viewer.startSlideshow(vm)
+        viewer.step(vm, 1)
+        waitFor("past the video") { viewer.entry?.item?.title == "b" }
+        assertTrue(viewer.playing)
+
+        // Opened from the home row, a video plays at once.
+        vm.back()
+        vm.back()
+        vm.back()
+        assertEquals(Screen.Home, vm.state.value.screen)
+        vm.openItem(vm.state.value.rows.single().items.single { it.title == "v" })
+        waitFor("playing from home") { vm.state.value.screen is Screen.Playing }
+        vm.back()
+        assertEquals("v", (vm.page() as PhotoViewerPage).entry?.item?.title)
+    }
+
     @Test fun aServerWithoutTheTimelineShowsThePlainGrid() = TestServer().use { s ->
         s.setupOwner()
         val root = photos()

@@ -46,11 +46,15 @@ object NameParser {
     fun isVideo(fileName: String): Boolean =
         !fileName.startsWith(".") && fileName.substringAfterLast('.', "").lowercase() in videoExtensions
 
-    /** Whether a file belongs in a library of [kind]: pictures in a photo library, videos in the others. */
+    /** The phone videos a photo library lists among its pictures. */
+    val photoVideoExtensions = setOf("mov", "mp4")
+
+    /** Whether a file belongs in a library of [kind]: pictures and phone videos in a photo library, videos in the others. */
     fun belongs(segments: List<String>, kind: LibraryKind): Boolean {
         val name = segments.last()
         if (kind != LibraryKind.PHOTOS) return isVideo(name) && !isExtra(segments)
-        return !name.startsWith(".") && name.substringAfterLast('.', "").lowercase() in imageExtensions
+        val extension = name.substringAfterLast('.', "").lowercase()
+        return !name.startsWith(".") && (extension in imageExtensions || extension in photoVideoExtensions)
     }
 
     /** A sample or trailer next to the real file, skipped by the scanner. */
@@ -69,8 +73,11 @@ object NameParser {
         return when (kind) {
             LibraryKind.MOVIES -> movie(segments)
             LibraryKind.SHOWS -> episode(segments) ?: movie(segments).copy(kind = ItemKind.EPISODE)
-            // A photo keeps its file name.
-            LibraryKind.PHOTOS -> ParsedName(ItemKind.PHOTO, segments.last().substringBeforeLast('.'), null)
+            // A photo, and a video among photos, keeps its file name.
+            LibraryKind.PHOTOS -> {
+                val video = segments.last().substringAfterLast('.', "").lowercase() in photoVideoExtensions
+                ParsedName(if (video) ItemKind.VIDEO else ItemKind.PHOTO, segments.last().substringBeforeLast('.'), null)
+            }
         }
     }
 

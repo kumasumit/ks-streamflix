@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
+import com.ks.streamflix.api.ItemKind
 import com.ks.streamflix.api.PhotoEntry
 import com.ks.streamflix.api.PhotoPage
 import com.ks.streamflix.client.net.ApiException
@@ -62,6 +63,9 @@ class PhotoList(
         }.also { job = it }
     }
 }
+
+/** A video among the photos: played, not zoomed, and passed over by the slideshow. */
+val PhotoEntry.isVideo: Boolean get() = item.kind == ItemKind.VIDEO
 
 /** A cell of the grid: a month's heading, or a photo ([index] in the list). */
 sealed interface PhotoCell {

@@ -241,12 +241,16 @@ private fun Route.apiRoutes(core: Core) {
         get("${ApiV1.ITEMS}/{id}/stream") {
             val id = call.longParam("id")
             val viewer = call.streamViewer(core, id)
-            noOriginalPhoto(core.libraries.item(id))
+            val item = core.libraries.item(id).also(::noOriginalPhoto)
             val file = core.libraries.fileOf(id)
+            val type = contentTypeOf(file.fileName.toString())
+            // A video among photos goes out without what its file says about itself (SP6).
+            val content = if (item.kind != ItemKind.VIDEO) LocalPathContent(file, type)
+            else core.photoVideos?.of(file, type) ?: throw DomainException("item.error.notFound", DomainException.Kind.NOT_FOUND)
             call.response.header(HttpHeaders.CacheControl, "private, max-age=3600")
             // Byte ranges (seeking) come from the PartialContent plugin; revoking the device closes it.
             core.openStreams.track(viewer.deviceId) {
-                core.streaming.serving { call.respond(LocalPathContent(file, contentTypeOf(file.fileName.toString()))) }
+                core.streaming.serving { call.respond(content) }
             }
         }
     }

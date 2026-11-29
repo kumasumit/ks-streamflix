@@ -120,12 +120,14 @@ class ServerApiTest {
         val library = s.server.run { kotlinx.coroutines.runBlocking { ensureLibrary("Photos", LibraryKind.PHOTOS, media.toString()) } }
         s.send(ApiV1.libraryScan(library.id), "POST")
         val items = s.send("${ApiV1.ITEMS}?library=${library.id}").body().decode<ItemList>().items
-        assertEquals(listOf("beach" to ItemKind.PHOTO, "sample" to ItemKind.PHOTO), items.map { it.title to it.kind })
+        assertEquals(listOf("beach" to ItemKind.PHOTO, "clip" to ItemKind.VIDEO, "sample" to ItemKind.PHOTO), items.map { it.title to it.kind })
         assertEquals(emptyList(), s.send(ApiV1.LIBRARIES).body().decode<LibraryList>().libraries, "an older app does not see it")
         assertEquals(listOf("Photos"), s.send("${ApiV1.LIBRARIES}?${ApiV1.WITH_PHOTOS}").body().decode<LibraryList>().libraries.map { it.name })
         // The file itself, with its location data, is never sent.
         assertEquals(404, s.send(ApiV1.stream(items.first().id)).statusCode())
         assertEquals(404, s.send(ApiV1.link(items.first().id), "POST").statusCode())
+        // Nor is a video among them, with no plugin to leave that out of it.
+        assertEquals(404, s.send(ApiV1.stream(items[1].id)).statusCode())
     }
 
     @Test fun seriesLibrary() = TestServer().use { s ->

@@ -99,6 +99,8 @@
   "client.photos.details": "Details",
   "client.photos.taken": "Taken: {date}",
   "client.photos.size": "Size: {size}",
+  "client.photos.video": "Video",
+  "client.photos.playVideo": "Play video",
   "client.photos.slideshow": "Slideshow",
   "client.photos.tvHint": "OK: zoom · Up: details · Down: slideshow",
   "client.photos.tvZoomHint": "Arrows: move · OK: zoom · Back: whole photo",

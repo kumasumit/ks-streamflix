@@ -229,7 +229,9 @@ private class Pages(private val core: Core, private val strings: Strings) {
                     } else if (library.kind == LibraryKind.PHOTOS) {
                         append("<ul class=photos>")
                         items.filter { it.available }.forEach {
-                            append("<li><a href=\"/watch/${it.id}\"><img loading=lazy src=\"/api/v1/items/${it.id}/image/poster?width=320\" alt=\"").esc(it.title).append("\"></a></li>")
+                            append("<li id=i${it.id}><a href=\"/watch/${it.id}\"><img loading=lazy src=\"/api/v1/items/${it.id}/image/poster?width=320\" alt=\"").esc(it.title).append("\">")
+                            if (it.kind == ItemKind.VIDEO) append("<span class=play aria-hidden=true>▶</span>")
+                            append("</a></li>")
                         }
                         append("</ul>")
                     } else {
@@ -251,13 +253,15 @@ private class Pages(private val core: Core, private val strings: Strings) {
                 val src = ApiV1.stream(item.id)
                 if (item.kind == ItemKind.PHOTO) {
                     call.page(item.title) {
-                        append("<p><a href=\"/library/${item.libraryId}\">← ").esc(t(lang, "web.libraries.heading")).append("</a></p><h1>").esc(item.title).append("</h1>")
+                        append("<p><a href=\"/library/${item.libraryId}#i${item.id}\">← ").esc(t(lang, "web.libraries.heading")).append("</a></p><h1>").esc(item.title).append("</h1>")
                         append("<img class=photo src=\"/api/v1/items/${item.id}/image/poster?width=1920\" alt=\"").esc(item.title).append("\">")
                     }
                     return@get
                 }
+                // Back from a video among photos returns to its place in the grid.
+                val place = if (item.kind == ItemKind.VIDEO) "#i${item.id}" else ""
                 call.page(displayTitle(lang, item)) {
-                    append("<p><a href=\"/library/${item.libraryId}\">← ").esc(t(lang, "web.libraries.heading")).append("</a></p>")
+                    append("<p><a href=\"/library/${item.libraryId}$place\">← ").esc(t(lang, "web.libraries.heading")).append("</a></p>")
                     append("<h1>").esc(displayTitle(lang, item)).append("</h1>")
                     // The source is chosen by the script below: the file, or the server's HLS conversion.
                     append("<video controls autoplay preload=metadata data-src=\"$src\" ")
@@ -496,7 +500,7 @@ private class Pages(private val core: Core, private val strings: Strings) {
             val code = t(lang, "web.episode", mapOf("season" to (item.season ?: 0).toString(), "episode" to (item.episode ?: 0).toString()))
             "$code · ${item.title}"
         }
-        ItemKind.PHOTO -> item.title
+        ItemKind.PHOTO, ItemKind.VIDEO -> item.title
     }
 
     private fun scannedText(lang: Language, r: com.ks.streamflix.api.ScanResult): String {
@@ -572,7 +576,7 @@ background:var(--primary);color:var(--primary-fg);font:inherit;font-weight:500;c
 color:var(--fg)}button.ghost{background:transparent;color:var(--fg)}button:hover{opacity:.9}
 :focus-visible{outline:2px solid var(--ring);outline-offset:2px}.cards{list-style:none;padding:0;display:grid;gap:1rem;
 grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}.card{min-width:0;overflow-wrap:anywhere;display:grid;grid-template-columns:minmax(0,1fr);gap:.35rem;padding:1.25rem;border:1px solid var(--border);
-border-radius:20px;background:var(--card);box-shadow:0 1px 2px rgb(0 0 0/.05)}.photos{list-style:none;padding:0;display:grid;gap:.75rem;grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}.photos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:14px;display:block}.photo{max-width:100%;max-height:80vh;border-radius:14px}.cards>.card{display:flex;flex-wrap:wrap;align-content:flex-start;gap:.35rem .5rem}.cards>.card>*{flex:0 0 100%;min-width:0}.card .title{font-weight:600;text-decoration:none}
+border-radius:20px;background:var(--card);box-shadow:0 1px 2px rgb(0 0 0/.05)}.photos{list-style:none;padding:0;display:grid;gap:.75rem;grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}.photos li{position:relative}.photos .play{position:absolute;right:.5rem;bottom:.5rem;background:#000a;color:#fff;border-radius:6px;padding:0 .5rem;font-size:13px;pointer-events:none}.photos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:14px;display:block}.photo{max-width:100%;max-height:80vh;border-radius:14px}.cards>.card{display:flex;flex-wrap:wrap;align-content:flex-start;gap:.35rem .5rem}.cards>.card>*{flex:0 0 100%;min-width:0}.card .title{font-weight:600;text-decoration:none}
 .card form{margin-top:.5rem}.cards>.card>form{flex:0 0 auto}.cant{display:grid;gap:.35rem;margin-top:.35rem}.cant code{font-size:12px;background:var(--secondary);padding:.2rem .4rem;border-radius:6px}.notice,.error{overflow-wrap:anywhere}.list{list-style:none;padding:0;margin:0;border:1px solid var(--border);border-radius:var(--radius)}
 .list li{display:flex;justify-content:space-between;gap:1rem;padding:.6rem 1rem;border-bottom:1px solid var(--border)}
 .list li:last-child{border-bottom:0}.devices{border-collapse:collapse;border:1px solid var(--border);margin-bottom:1rem;min-width:min(100%,420px)}

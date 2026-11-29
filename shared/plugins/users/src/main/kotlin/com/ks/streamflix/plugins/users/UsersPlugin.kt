@@ -96,8 +96,8 @@ class UsersPlugin : ServerPlugin {
                 rules[user.id]?.libraries?.contains(library.id) ?: true
 
             override suspend fun allowsItem(user: User, item: Item): Boolean {
-                // Photos have no age rating: only access to their library decides (specs/plan-songs-photos.md, SP5a).
-                if (item.kind == ItemKind.PHOTO) return true
+                // Photos and phone videos have no age rating: only access to their library decides (specs/plan-songs-photos.md, SP5a).
+                if (item.kind == ItemKind.PHOTO || item.kind == ItemKind.VIDEO) return true
                 val r = rules[user.id] ?: return true
                 val max = r.maxAge ?: return true
                 val age = ages.getOrPut(item.id) { Certifications.age(runCatching { core.itemDetails(item).certification }.getOrNull()) ?: unknown }

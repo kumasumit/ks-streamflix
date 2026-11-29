@@ -75,12 +75,13 @@ internal fun Route.photoRoutes(core: Core, photos: PhotoService) {
                 val item = call.visibleItem(core, call.number("item", "item.error.notFound"))
                 val entry = photos.entry(item)
                 // Read from the file only while the owner shows locations; never stored (SP6).
-                val location = if (!photos.showLocation()) null else {
+                val location = if (item.kind != ItemKind.PHOTO || !photos.showLocation()) null else {
                     val file = core.libraries.fileOf(item.id)
                     withContext(Dispatchers.IO) { PhotoFacts.read(file, withLocation = true).location }
                 }
                 call.response.header(HttpHeaders.CacheControl, "no-store")
-                call.respond(PhotoDetails(entry, location, call.mayDownload()))
+                // A video's own file is never handed out, only played.
+                call.respond(PhotoDetails(entry, location, item.kind == ItemKind.PHOTO && call.mayDownload()))
             }
             // The one way a photo's own file leaves the server: to a paired device the owner allowed (SP9).
             get("items/{item}/original") {

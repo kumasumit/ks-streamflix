@@ -151,12 +151,12 @@ class TmdbPlugin(
     /** What TMDB says about [item], from the cache or from TMDB (one lookup at a time). */
     private suspend fun lookup(item: Item, settings: Settings, dir: Path): Found? {
         val key = settings.apiKey
-        // Photos are never looked up: their names are the owner's own.
-        if (!settings.enabled || key == null || item.kind == ItemKind.PHOTO) return null
+        // Photos and phone videos are never looked up: their names are the owner's own.
+        if (!settings.enabled || key == null || item.kind == ItemKind.PHOTO || item.kind == ItemKind.VIDEO) return null
         val query = when (item.kind) {
             ItemKind.MOVIE -> "movie|${item.title}|${item.year}"
             ItemKind.EPISODE -> "episode|${item.series}|${item.season}|${item.episode}"
-            ItemKind.PHOTO -> return null
+            ItemKind.PHOTO, ItemKind.VIDEO -> return null
         } + "|${settings.language}"
         val cache = dir.resolve("cache/${sha(query)}.json")
         if (fresh(cache)) return runCatching { ApiV1.json.decodeFromString<Found>(cache.readText()) }.getOrNull()
@@ -180,7 +180,7 @@ class TmdbPlugin(
                     hit.str("poster_path"), hit.str("backdrop_path"),
                 )
             }
-            ItemKind.PHOTO -> Found()
+            ItemKind.PHOTO, ItemKind.VIDEO -> Found()
             ItemKind.EPISODE -> {
                 val show = get("/search/tv?query=${enc(item.series ?: item.title)}&language=$language", key)?.firstResult()
                     ?: return@withContext Found()

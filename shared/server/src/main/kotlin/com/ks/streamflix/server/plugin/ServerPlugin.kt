@@ -9,6 +9,8 @@ import com.ks.streamflix.server.domain.AuthService
 import com.ks.streamflix.server.domain.LibraryService
 import com.ks.streamflix.server.domain.StreamKeys
 import com.ks.streamflix.server.lang.Strings
+import io.ktor.http.ContentType
+import io.ktor.http.content.OutgoingContent
 import io.ktor.server.routing.Route
 import java.nio.file.Path
 
@@ -22,6 +24,14 @@ interface ServerPlugin {
 
     /** Called once, before the server starts listening. */
     fun install(context: PluginContext)
+}
+
+/**
+ * What the stream route sends for a video of a photo library. Such a file says where it was filmed,
+ * so the core never sends it as it is: without a plugin that gives a clean copy, it is not sent.
+ */
+fun interface PhotoVideoContent {
+    suspend fun of(file: Path, type: ContentType): OutgoingContent
 }
 
 /** The core's services, as plugins see them. */
@@ -54,6 +64,9 @@ class Core(
 
     /** What the metadata plugins know about [item] (merged), for plugins such as `users` (age ratings). */
     suspend fun itemDetails(item: com.ks.streamflix.api.Item): com.ks.streamflix.api.ItemDetails = details.details(item, libraries.fileOf(item.id))
+
+    /** Set by the plugin that serves a photo library's videos. */
+    @Volatile var photoVideos: PhotoVideoContent? = null
 
     /** Whether a stream is being watched; plugins that serve video wrap their answers in [StreamActivity.serving]. */
     val streaming = com.ks.streamflix.server.domain.StreamActivity()

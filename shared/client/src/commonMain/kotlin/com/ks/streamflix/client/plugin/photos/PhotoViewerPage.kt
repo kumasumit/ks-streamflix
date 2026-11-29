@@ -57,6 +57,7 @@ import com.ks.streamflix.client.net.ApiException
 import com.ks.streamflix.client.plugin.PluginPage
 import com.ks.streamflix.client.resources.Res
 import com.ks.streamflix.client.resources.client_photos_details
+import com.ks.streamflix.client.resources.client_photos_play_video
 import com.ks.streamflix.client.resources.client_photos_size
 import com.ks.streamflix.client.resources.client_photos_slideshow
 import com.ks.streamflix.client.resources.client_photos_taken
@@ -65,6 +66,7 @@ import com.ks.streamflix.client.resources.client_photos_tv_zoom_hint
 import com.ks.streamflix.client.resources.common_back
 import com.ks.streamflix.client.ui.AppViewModel
 import com.ks.streamflix.client.ui.ErrorText
+import com.ks.streamflix.client.ui.PillShape
 import com.ks.streamflix.client.ui.UiState
 import com.ks.streamflix.client.ui.formatSize
 import kotlin.coroutines.cancellation.CancellationException
@@ -105,8 +107,17 @@ fun panLimit(view: Size, image: Size, zoom: Float): Offset {
  * Phone: swipe for the next or the one before, pinch or double-tap to zoom, drag to move, tap for
  * the buttons. Remote: Left and Right step, OK zooms (the arrows then move the picture), Up shows
  * the details, Down or Play starts the slideshow. Any key or tap stops a slideshow.
+ *
+ * A video shows its picture with a play button: OK, Play or the button plays it in the app's player,
+ * and Back returns here. The slideshow passes over videos.
  */
-class PhotoViewerPage(val photos: PhotoList, start: Int, private val grid: GridMemory? = null) : PluginPage {
+class PhotoViewerPage(
+    val photos: PhotoList,
+    start: Int,
+    private val grid: GridMemory? = null,
+    /** Plays the video at [start] as soon as the page opens. */
+    private val playFirst: Boolean = false,
+) : PluginPage {
     override val fullScreen = true
 
     var index by mutableIntStateOf(start)
@@ -128,7 +139,17 @@ class PhotoViewerPage(val photos: PhotoList, start: Int, private val grid: GridM
 
     val entry: PhotoEntry? get() = photos.entries.getOrNull(index)
 
-    override fun onOpen(vm: AppViewModel) = prefetch(vm)
+    override fun onOpen(vm: AppViewModel) {
+        prefetch(vm)
+        if (playFirst) playVideo(vm)
+    }
+
+    /** Plays the shown video; false when a photo is shown. */
+    fun playVideo(vm: AppViewModel): Boolean {
+        val video = entry?.takeIf { it.isVideo } ?: return false
+        vm.play(video.item)
+        return true
+    }
 
     /** Back stops a slideshow, then undoes the zoom, then closes the details; after that it leaves. */
     override fun onBack(): Boolean = when {
@@ -148,6 +169,13 @@ class PhotoViewerPage(val photos: PhotoList, start: Int, private val grid: GridM
         // The grid behind comes back at the photo last looked at.
         entry?.let { grid?.target = it.item.id }
         prefetch(vm)
+        if (playing) passVideo(vm)
+    }
+
+    /** In a slideshow, goes on from a video to the next photo; stops when there are only videos. */
+    private fun passVideo(vm: AppViewModel) {
+        if (entry?.isVideo != true) return
+        if (photos.done && photos.entries.all { it.isVideo }) playing = false else step(vm, 1)
     }
 
     /**
@@ -207,11 +235,12 @@ class PhotoViewerPage(val photos: PhotoList, start: Int, private val grid: GridM
         move(moved)
     }
 
-    fun startSlideshow() {
+    fun startSlideshow(vm: AppViewModel) {
         resetZoom()
         details = false
         controls = false
         playing = true
+        passVideo(vm)
     }
 
     /** A remote's or keyboard's key; true when used. Back is left to [onBack]. */
@@ -228,12 +257,12 @@ class PhotoViewerPage(val photos: PhotoList, start: Int, private val grid: GridM
             Key.DirectionLeft -> if (zoomed) move(Offset(stepX, 0f)) else step(vm, -1)
             Key.DirectionRight -> if (zoomed) move(Offset(-stepX, 0f)) else step(vm, 1)
             Key.DirectionUp -> if (zoomed) move(Offset(0f, stepY)) else details = !details
-            Key.DirectionDown -> if (zoomed) move(Offset(0f, -stepY)) else startSlideshow()
-            Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
+            Key.DirectionDown -> if (zoomed) move(Offset(0f, -stepY)) else startSlideshow(vm)
+            Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> if (!playVideo(vm)) {
                 val next = TV_ZOOMS.firstOrNull { it > zoom }
                 if (next == null) resetZoom() else zoomTo(next)
             }
-            Key.MediaPlayPause, Key.MediaPlay -> startSlideshow()
+            Key.MediaPlayPause, Key.MediaPlay -> if (!playVideo(vm)) startSlideshow(vm)
             Key.MediaNext -> step(vm, 1)
             Key.MediaPrevious -> step(vm, -1)
             Key.Menu, Key.Info -> details = !details
@@ -280,7 +309,8 @@ class PhotoViewerPage(val photos: PhotoList, start: Int, private val grid: GridM
         ) {
             when {
                 current == null -> CircularProgressIndicator()
-                current.second == null -> ErrorText("common.error.generic")
+                // A video the server has no picture of keeps its play button.
+                current.second == null -> if (shown?.isVideo != true) ErrorText("common.error.generic")
                 else -> {
                     val image = current.second!!
                     measured(picture = Size(image.width.toFloat(), image.height.toFloat()))
@@ -298,7 +328,7 @@ class PhotoViewerPage(val photos: PhotoList, start: Int, private val grid: GridM
                     .pointerInput(Unit) {
                         detectTapGestures(
                             onDoubleTap = { at ->
-                                if (playing) playing = false else if (zoom > 1f) resetZoom() else zoomTo(DOUBLE_TAP_ZOOM, at)
+                                if (playing) playing = false else if (zoom > 1f) resetZoom() else if (entry?.isVideo != true) zoomTo(DOUBLE_TAP_ZOOM, at)
                             },
                             onTap = { if (playing) playing = false else controls = !controls },
                         )
@@ -321,7 +351,7 @@ class PhotoViewerPage(val photos: PhotoList, start: Int, private val grid: GridM
                                     playing = false
                                 }
                                 if (dragging && fingers > 0) {
-                                    if (fingers > 1) zoomTo(zoom * event.calculateZoom(), event.calculateCentroid(useCurrent = false))
+                                    if (fingers > 1 && entry?.isVideo != true) zoomTo(zoom * event.calculateZoom(), event.calculateCentroid(useCurrent = false))
                                     if (zoom > 1f) move(pan)
                                     event.changes.forEach { it.consume() }
                                 }
@@ -333,6 +363,13 @@ class PhotoViewerPage(val photos: PhotoList, start: Int, private val grid: GridM
                         }
                     },
             )
+            if (shown?.isVideo == true && !playing) {
+                TextButton(onClick = { playVideo(vm) }, modifier = Modifier.background(Color.Black.copy(alpha = 0.6f), PillShape)) {
+                    Text("▶ " + stringResource(Res.string.client_photos_play_video), color = Color.White, style = MaterialTheme.typography.titleMedium)
+                }
+                // An error from asking to play it.
+                state.error?.let { Box(Modifier.align(Alignment.Center).padding(top = 96.dp)) { ErrorText(it) } }
+            }
             // Overscan-safe margins on a TV: 48 dp sideways, 27 dp top and bottom.
             val margins = if (tv) PaddingValues(horizontal = 48.dp, vertical = 27.dp) else PaddingValues(12.dp)
             val shade = Modifier.background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 12.dp, vertical = 6.dp)
@@ -340,7 +377,7 @@ class PhotoViewerPage(val photos: PhotoList, start: Int, private val grid: GridM
                 if (!tv && controls && !playing) Row(Modifier.align(Alignment.TopCenter).then(shade), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = { resetZoom(); details = false; vm.back() }) { Text("← " + stringResource(Res.string.common_back), color = Color.White) }
                     TextButton(onClick = { details = !details }) { Text(stringResource(Res.string.client_photos_details), color = Color.White) }
-                    TextButton(onClick = ::startSlideshow) { Text(stringResource(Res.string.client_photos_slideshow), color = Color.White) }
+                    TextButton(onClick = { startSlideshow(vm) }) { Text(stringResource(Res.string.client_photos_slideshow), color = Color.White) }
                 }
                 if (details && shown != null) Column(
                     Modifier.align(Alignment.CenterEnd).widthIn(max = 360.dp).then(shade),

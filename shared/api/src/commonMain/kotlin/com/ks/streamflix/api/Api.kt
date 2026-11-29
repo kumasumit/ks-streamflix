@@ -91,6 +91,8 @@ enum class ItemKind {
     @SerialName("movie") MOVIE,
     @SerialName("episode") EPISODE,
     @SerialName("photo") PHOTO,
+    /** A phone video in a photo library: shown among the photos, played like any video. */
+    @SerialName("video") VIDEO,
 }
 
 @Serializable

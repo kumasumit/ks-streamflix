@@ -1,5 +1,6 @@
 package com.ks.streamflix.plugins.subtitles
 
+import com.ks.streamflix.api.ItemKind
 import com.ks.streamflix.api.SubtitleList
 import com.ks.streamflix.api.SubtitleTrack
 import com.ks.streamflix.api.SubtitlesApi
@@ -116,12 +117,13 @@ class SubtitlesPlugin(private val ffmpeg: Ffmpeg = Ffmpeg.locate()) : ServerPlug
                 route(SubtitlesApi.BASE) {
                     get("items/{id}") {
                         val id = call.parameters["id"]?.toLongOrNull() ?: throw DomainException("item.error.notFound", DomainException.Kind.NOT_FOUND)
-                        call.visibleItem(context.core, id)
+                        // A video among photos has no subtitles; a text track there can hold where it was filmed.
+                        if (call.visibleItem(context.core, id).kind == ItemKind.VIDEO) return@get call.respond(SubtitleList(emptyList()))
                         call.respond(SubtitleList(tracks(id, libraries.fileOf(id)).map { it.first }))
                     }
                     get("items/{id}/tracks/{track}.vtt") {
                         val id = call.parameters["id"]?.toLongOrNull() ?: throw DomainException("item.error.notFound", DomainException.Kind.NOT_FOUND)
-                        call.visibleItem(context.core, id)
+                        if (call.visibleItem(context.core, id).kind == ItemKind.VIDEO) throw DomainException("subtitles.error.notFound", DomainException.Kind.NOT_FOUND)
                         val wanted = call.parameters["track"]
                         val loader = tracks(id, libraries.fileOf(id)).firstOrNull { it.first.id == wanted }?.second
                             ?: throw DomainException("subtitles.error.notFound", DomainException.Kind.NOT_FOUND)

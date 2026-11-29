@@ -26,6 +26,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+/** What a photo library shows: its photos, and the videos among them. */
+internal val SHOWN = setOf(ItemKind.PHOTO, ItemKind.VIDEO)
+
 /**
  * Keeps the `photo` table in step with the photo libraries, in the background and one library at a
  * time. Only new and changed files are read.
@@ -56,7 +59,7 @@ internal class PhotoIndex(private val libraries: LibraryService, private val sto
     private suspend fun update(library: Library) {
         forgetRemovedLibraries()
         if (library.kind != LibraryKind.PHOTOS) return
-        val items = libraries.items(library.id).filter { it.kind == ItemKind.PHOTO }
+        val items = libraries.items(library.id).filter { it.kind in SHOWN }
         val known = store.run { inLibrary(library.id).executeAsList() }.associateBy { it.item_id }
         val present = items.mapTo(HashSet()) { it.id }
         forget(known.keys.filter { it !in present })
@@ -91,7 +94,7 @@ internal class PhotoIndex(private val libraries: LibraryService, private val sto
             if (old != null && old.size == attributes.size() && old.modified == modified) {
                 old.copy(path = path, folder = folder, root = root)
             } else {
-                val facts = PhotoFacts.read(file)
+                val facts = if (item.kind == ItemKind.VIDEO) Mp4.facts(file) else PhotoFacts.read(file)
                 filesRead++
                 val taken = facts.taken ?: LocalDateTime.ofInstant(attributes.lastModifiedTime().toInstant(), ZoneId.systemDefault())
                 val (width, height) = facts.shown

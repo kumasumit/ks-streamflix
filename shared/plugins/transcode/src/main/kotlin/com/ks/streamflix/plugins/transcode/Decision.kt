@@ -134,6 +134,8 @@ object Decision {
             if (plan.copyAudio) addAll(listOf("-c:a", "copy")) else addAll(listOf("-c:a", "aac", "-ac", "2", "-b:a", "192k"))
         }
         addAll(listOf("-sn", "-dn", "-max_muxing_queue_size", "1024"))
+        // Only picture and sound go out: nothing the file says about itself (where it was filmed).
+        addAll(listOf("-map_metadata", "-1", "-map_chapters", "-1"))
         if (startSeconds > 0) addAll(listOf("-output_ts_offset", start))
         addAll(listOf(
             "-f", "hls", "-hls_time", "${SEGMENT.toInt()}", "-hls_playlist_type", "event", "-hls_segment_type", "fmp4",
