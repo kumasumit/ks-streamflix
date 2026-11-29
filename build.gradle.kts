@@ -207,6 +207,8 @@ abstract class VerifyReleaseVersions : DefaultTask() {
     @TaskAction
     fun verify() {
         val want = expected.get()
+        // A build from source (CI without tags) has no release version: nothing to check, nothing is published.
+        if (want == "0.0.0") { logger.lifecycle("A build from source (version 0.0.0): release versions not checked."); return }
         // The file each packaging task just wrote: the newest of each kind in each folder (older builds stay behind).
         val fresh = built.files.filter { it.isFile }.groupBy { it.parentFile to it.extension }.values.map { group -> group.maxBy { it.lastModified() } }
         val rows = fresh.sortedBy { it.name }.map { file -> file to reportedVersion(file) }
