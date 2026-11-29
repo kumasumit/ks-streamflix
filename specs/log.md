@@ -1,4 +1,5 @@
 # 2026-11-30
+* **Update**: [Progress](progress.md): the TV home screen’s focus return is fixed.
 * **Update**: [Progress](progress.md) and [Playback engine](playback-engine.md): phase 2 starts (owner); build flags, pinned playback, capabilities and the conversion retry; what phase 1 skipped and where it is built.
 * **Added**: [Skip intro and Next episode](plan-skip-intro-next.md), approved for phase 2 train 2A; [Phase 2](plan-phase2.md) includes it.
 * **Update**: [Songs and Photos libraries](plan-songs-photos.md) (SP4a, SP6a, SP9, SP9a, SP9b); [Progress](progress.md): phone videos, the download rule, and the owner’s order to start phase 2 on `dev` without releasing.

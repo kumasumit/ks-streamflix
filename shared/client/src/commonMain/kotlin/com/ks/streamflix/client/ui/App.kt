@@ -40,6 +40,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -321,7 +322,20 @@ private fun HomeScreen(vm: AppViewModel, state: UiState) {
         vm.openItem(item)
     }
     val onFocused = { focusTaken = true }
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+    val list = rememberLazyListState()
+    // Back on this screen, the row left behind is scrolled to: a row off screen cannot take the focus.
+    LaunchedEffect(state.rows.size, sectionsLoaded) {
+        if (!vm.host.isTv || focusTaken || lastRow == null) return@LaunchedEffect
+        val sections = vm.plugins.homeSections.size
+        // Items before the library rows: the heading, the sections, and the note shown when there are no rows.
+        val index = if (lastRow < LIBRARY_ROWS) 1 + lastRow.toInt() else {
+            val at = state.rows.indexOfFirst { LIBRARY_ROWS + it.library.id == lastRow }
+            if (at < 0) return@LaunchedEffect
+            1 + sections + at
+        }
+        if (list.layoutInfo.visibleItemsInfo.none { it.index == index }) list.scrollToItem(index)
+    }
+    LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(20.dp)) {
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Heading(state.serverName ?: "KS StreamFlix", Modifier.weight(1f))
@@ -339,16 +353,25 @@ private fun HomeScreen(vm: AppViewModel, state: UiState) {
         if (state.rows.isEmpty() && !state.busy) item { Muted(stringResource(Res.string.client_home_empty)) }
         items(state.rows, key = { it.library.id }) { row ->
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val rowKey = LIBRARY_ROWS + row.library.id
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(row.library.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { vm.openLibrary(row.library) }, modifier = Modifier.focusRing(PillShape)) {
+                    val seeAll = remember { FocusRequester() }
+                    if (restoreIn(rowKey) == SEE_ALL) LaunchedEffect(Unit) { runCatching { seeAll.requestFocus() } }
+                    TextButton(
+                        onClick = {
+                            vm.rememberFocus("home", SEE_ALL)
+                            vm.rememberFocus(HOME_ROW, rowKey)
+                            vm.openLibrary(row.library)
+                        },
+                        modifier = Modifier.focusRequester(seeAll).onFocusChanged { if (it.isFocused) onFocused() }.focusRing(PillShape),
+                    ) {
                         Text(stringResource(Res.string.client_home_see_all))
                     }
                 }
                 if (row.items.isEmpty()) {
                     Muted(stringResource(if (row.unavailable > 0) Res.string.client_library_unavailable else Res.string.client_library_empty))
                 }
-                val rowKey = LIBRARY_ROWS + row.library.id
                 if (row.library.kind == LibraryKind.SHOWS) {
                     SeriesRow(groupSeries(row.items).take(30), restoreIn(rowKey), onFocused) { series ->
                         vm.rememberFocus("home", series.episodes.first().id)
@@ -367,6 +390,8 @@ private fun HomeScreen(vm: AppViewModel, state: UiState) {
 /** Which home row a card was opened from: the plugins' sections by index, libraries after [LIBRARY_ROWS]. */
 private const val HOME_ROW = "home-row"
 private const val LIBRARY_ROWS = 1_000_000L
+/** In place of an item's ID: the row's "See all" had the focus. */
+private const val SEE_ALL = -1L
 
 /**
  * A horizontal row of item cards; [restoreId] gets the focus (back after returning to this screen),

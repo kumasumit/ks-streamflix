@@ -150,7 +150,7 @@ Owner, once the Photos DEV build [46295761840](https://github.com/kumasumit/ks-s
 | Browser playback from another device on the home network | in no train: the pages answer only on the server computer. **Question for the orchestrator** |
 | Photos: location and “Download original” in the apps; photo date and size when opened from the home screen | not yet built |
 | TMDB logo, same-named series match, hint for episodes in a Movies library | not yet built |
-| TV: Back from “See all” returns to the first card, not to “See all” | not yet fixed |
+| TV: Back returns to the row and button left, “See all” and far rows included | fixed 2026-11-30, checked on the TV emulator |
 
 **Train 2A so far (flag A):** the phone and TV player gets the paired server’s key and checks it on every request (sign-in header in place of a stream link, subtitles included); the device profile comes from the engine’s `capabilities()`; a format the device cannot play is asked for once more, converted (`PlaybackRequest.convert`); untrusted, refused and unreachable servers have their own messages. Checked with the flag off and on (module tests, desktop client tests) and on the TV emulator with the flag on: an AC-3 film direct with both audio tracks, an HEVC HDR file converted after the emulator’s decoder failed. Open in 2A: the Server / Client split, the desktop client, Skip intro and Next episode, Watch Next, media session, Picture-in-Picture, the message for older apps.
 
