@@ -30,9 +30,11 @@ object Measurement {
 class TestServer(val dataDir: Path = Files.createTempDirectory("sf-data"), plugins: List<ServerPlugin> = emptyList(), dev: Boolean = false, secureStore: com.ks.streamflix.secrets.SecureStore? = null,
     trainD: Boolean = com.ks.streamflix.api.Trains.D,
     remoteLimits: com.ks.streamflix.server.http.RemoteLimits = com.ks.streamflix.server.http.RemoteLimits(),
+    /** The loopback address the TLS listeners bind; the remote tests also use `::1`. */
+    host: String = "127.0.0.1",
 ) : AutoCloseable {
     val server = StreamflixServer(
-        ServerConfig(dataDir = dataDir, port = 0, host = "127.0.0.1", name = "test", passwordIterations = 1_000, dev = dev, secureStore = secureStore, trainD = trainD, remoteLimits = remoteLimits),
+        ServerConfig(dataDir = dataDir, port = 0, host = host, name = "test", passwordIterations = 1_000, dev = dev, secureStore = secureStore, trainD = trainD, remoteLimits = remoteLimits),
         plugins,
     )
     val ports = server.start()

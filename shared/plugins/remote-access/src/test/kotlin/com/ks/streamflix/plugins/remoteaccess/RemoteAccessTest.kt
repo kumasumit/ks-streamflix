@@ -6,6 +6,9 @@ import com.ks.streamflix.api.DevicePermissions
 import com.ks.streamflix.api.DeviceProfile
 import com.ks.streamflix.api.DiscoveryAnswer
 import com.ks.streamflix.api.DiscoveryApi
+import com.ks.streamflix.api.EndpointList
+import com.ks.streamflix.api.EndpointsApi
+import com.ks.streamflix.api.SignedEndpoints
 import com.ks.streamflix.api.ItemList
 import com.ks.streamflix.api.LibraryKind
 import com.ks.streamflix.api.MediaInfoApi
@@ -38,6 +41,8 @@ import com.ks.streamflix.plugins.watchstate.WatchStatePlugin
 import com.ks.streamflix.plugins.web.WebPlugin
 import com.ks.streamflix.server.Measurement
 import com.ks.streamflix.server.TestServer
+import com.ks.streamflix.server.domain.internetAddress
+import com.ks.streamflix.server.domain.sharedAddress
 import com.ks.streamflix.server.http.RemoteLimits
 import com.ks.streamflix.server.mediaFolder
 import com.ks.streamflix.server.pinnedContext
@@ -59,6 +64,11 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.nio.file.Files
 import java.nio.file.Path
+import java.security.Signature
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Base64
 import javax.net.ssl.SSLSocket
 import kotlin.io.path.exists
 import kotlin.io.path.readText
@@ -76,7 +86,11 @@ class RemoteAccessTest {
     private inline fun <reified T> String.decode(): T = ApiV1.json.decodeFromString(this)
     private inline fun <reified T> T.json(): String = ApiV1.json.encodeToString(this)
 
-    private val remote = RemoteAccessPlugin(true, true, addresses = { listOf("192.168.1.20") })
+    private var now = 1_800_000_000_000L
+    private var ipv6 = emptyList<InetAddress>()
+    private val remote = RemoteAccessPlugin(
+        true, true, addresses = { listOf("192.168.1.20") }, ipv6 = { ipv6 }, interfaces = { emptyList() }, clock = { now },
+    )
 
     private fun plugins(ffmpeg: Ffmpeg = Ffmpeg.locate(), transcode: TranscodePlugin = TranscodePlugin(ffmpeg)): List<ServerPlugin> = listOf(
         WebPlugin(trainA = true), WatchStatePlugin(), MediaInfoPlugin(ffmpeg), SubtitlesPlugin(ffmpeg), transcode, PhotosPlugin(ffmpeg),
@@ -140,8 +154,11 @@ class RemoteAccessTest {
 
     private fun HttpResponse<String>.code() = body().decode<ApiError>().code
 
-    /** Reads on until the stream ends or breaks; returns the bytes read and the time taken. */
-    private fun drain(body: InputStream): Pair<Long, Long> {
+    /**
+     * Reads on until the stream ends or breaks, no faster than [bytesPerSecond] when given; returns
+     * the bytes read and the time taken.
+     */
+    private fun drain(body: InputStream, bytesPerSecond: Long? = null): Pair<Long, Long> {
         val started = System.nanoTime()
         var read = 0L
         val buffer = ByteArray(64 * 1024)
@@ -150,6 +167,10 @@ class RemoteAccessTest {
                 val n = body.read(buffer)
                 if (n < 0) break
                 read += n
+                if (bytesPerSecond != null) {
+                    val early = read * 1_000 / bytesPerSecond - (System.nanoTime() - started) / 1_000_000
+                    if (early > 0) Thread.sleep(early)
+                }
                 check(System.nanoTime() - started < 20_000_000_000L) { "still streaming" }
             }
         }
@@ -326,6 +347,184 @@ class RemoteAccessTest {
         assertEquals(401, allowed.send("$far${ApiV1.LIBRARIES}").statusCode())
     }
 
+    // ---- Signed addresses, the checks and the test from outside (specs/endpoints.md) ---------------
+
+    private fun HttpResponse<String>.signed(s: TestServer): EndpointList {
+        assertEquals(200, statusCode(), body())
+        val signed = body().decode<SignedEndpoints>()
+        val base64 = Base64.getDecoder()
+        assertTrue(base64.decode(signed.publicKey).contentEquals(s.server.identity.certificate.publicKey.encoded))
+        val holds = Signature.getInstance("SHA256withECDSA").run {
+            initVerify(s.server.identity.certificate.publicKey)
+            update((EndpointsApi.SIGNED_PREFIX + signed.payload).toByteArray())
+            verify(base64.decode(signed.signature))
+        }
+        assertTrue(holds, "signed with the server's key")
+        return signed.payload.decode()
+    }
+
+    @Test fun theSignedListNamesAddressesFromOutsideOnlyWhileOnAndForAllowedDevices() = server().use { s ->
+        s.setupOwner()
+        val allowed = s.device()
+        val homeOnly = s.device(allowed = false, name = "Home only")
+        val at = "${s.networkBase}${EndpointsApi.BASE}"
+        val off = allowed.send(at).signed(s)
+        assertEquals(s.server.identity.id, off.serverId)
+        assertEquals(listOf("192.168.1.20:${s.ports.network}"), off.home)
+        assertEquals(emptyList(), off.remote)
+        assertEquals(now, off.issuedAt)
+        assertEquals(now + EndpointsApi.LIFETIME_MILLIS, off.expiresAt)
+
+        ipv6 = listOf(InetAddress.getByName("2400:1111::5"))
+        assertEquals("remote.error.address", remote.service!!.setAddresses("https://home.example.org/", ""))
+        assertNull(remote.service!!.setAddresses("home.example.org:9000", ""))
+        // Still off: a typed address is not given out.
+        assertEquals(emptyList(), allowed.send(at).signed(s).remote)
+        val port = open()
+        val on = allowed.send(at).signed(s)
+        assertTrue(on.sequence > off.sequence, "every later list is higher, even at the same time")
+        // IPv6 only where the port is open for it, which on 127.0.0.1 it is not.
+        assertEquals(listOf("home.example.org:9000"), on.remote)
+        assertEquals(emptyList(), homeOnly.send(at).signed(s).remote)
+        // Asked from outside: the same, and only for an allowed device.
+        assertEquals(on.remote, allowed.send("https://127.0.0.1:$port${EndpointsApi.BASE}").signed(s).remote)
+        assertEquals(403, homeOnly.send("https://127.0.0.1:$port${EndpointsApi.BASE}").statusCode())
+        assertNull(remote.service!!.setAddresses("", ""))
+        assertEquals(emptyList(), allowed.send(at).signed(s).remote)
+        remote.service!!.turnOff()
+        assertEquals(emptyList(), allowed.send(at).signed(s).remote)
+    }
+
+    @Test fun noBrowserGetsTheAddresses() = server().use { s ->
+        s.setupOwner()
+        val device = s.device()
+        val port = open()
+        for (base in listOf(s.networkBase, "https://127.0.0.1:$port")) {
+            val cookies = listOf(mapOf("Cookie" to "sf_session=${s.token}"), mapOf("Cookie" to "sf_session=${device.credential}"), mapOf("Authorization" to "Bearer ${s.token}"), emptyMap())
+            for (headers in cookies) {
+                val answer = device.send("$base${EndpointsApi.BASE}", signed = false, headers = headers)
+                assertEquals(401, answer.statusCode(), "$headers: ${answer.body()}")
+                assertFalse("192.168.1.20" in answer.body())
+            }
+        }
+        // Nor on this computer, as its signed-in owner.
+        assertEquals(401, s.send(EndpointsApi.BASE).statusCode())
+    }
+
+    @Test fun verifiedOnlyOnceAnAllowedDeviceCameInFromTheInternet() {
+        val data = Files.createTempDirectory("sf-data")
+        server(data).use { s ->
+            s.setupOwner()
+            val device = s.device()
+            val homeOnly = s.device(allowed = false, name = "Home only")
+            // A reverse proxy on this computer stands in for the router: it names the caller.
+            assertNull(remote.service!!.turnOn(0, "127.0.0.1"))
+            assertNull(remote.service!!.setAddresses("93.184.216.34", "93.184.216.34"))
+            val port = remote.service!!.listeningOn!!
+            fun from(who: Device, address: String?) = who.send(
+                "https://127.0.0.1:$port${ApiV1.LIBRARIES}", headers = address?.let { mapOf("X-Forwarded-For" to it) }.orEmpty(),
+            ).statusCode()
+            fun page() = s.page(RemotePages.HOME).body()
+            // This computer, the home network, a provider's shared range, and the home's own public address (a router looping back).
+            for (address in listOf(null, "192.168.1.30", "100.72.0.9", "fd00::9", "93.184.216.34")) {
+                assertEquals(200, from(device, address))
+                assertNull(remote.service!!.verifiedAt, "$address")
+            }
+            // From the internet, but refused: not allowed, no credential, an unlisted route.
+            assertEquals(403, from(homeOnly, "151.101.1.69"))
+            assertEquals(401, device.send("https://127.0.0.1:$port${ApiV1.LIBRARIES}", signed = false, headers = mapOf("X-Forwarded-For" to "151.101.1.69")).statusCode())
+            assertEquals(404, device.send("https://127.0.0.1:$port${ApiV1.SETUP}", headers = mapOf("X-Forwarded-For" to "151.101.1.69")).statusCode())
+            assertNull(remote.service!!.verifiedAt)
+            assertContains(page(), "Not verified yet")
+
+            assertEquals(200, from(device, "151.101.1.69"))
+            assertEquals(now, remote.service!!.verifiedAt)
+            val verified = page()
+            assertContains(verified, "Verified on ${DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").format(Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()))}")
+            assertFalse("Not verified yet" in verified)
+            // Where the caller came from is not kept.
+            assertFalse("151.101.1.69" in data.resolve("plugins/remote-access/settings.json").readText())
+
+            // Stopped, the page claims nothing; on again with the same port and address, the date is back.
+            remote.service!!.turnOff()
+            assertContains(page(), "Not verified yet")
+            assertNull(remote.service!!.turnOn(port, "127.0.0.1"))
+            assertEquals(now, remote.service!!.verifiedAt)
+            // Another public address, or another port, has to be verified again.
+            assertNull(remote.service!!.setAddresses("93.184.216.35", ""))
+            assertNull(remote.service!!.verifiedAt)
+            now += 1_000
+            assertEquals(200, from(device, "151.101.1.69"))
+            assertNotNull(remote.service!!.verifiedAt)
+            assertNull(remote.service!!.turnOn(0, "127.0.0.1"))
+            assertNull(remote.service!!.verifiedAt)
+        }
+    }
+
+    @Test fun theWizardSavesTheAddressAndWarnsWithoutClaimingItWorks() = server().use { s ->
+        s.setupOwner()
+        s.device()
+        fun save(address: String, router: String) = s.page("${RemotePages.HOME}/address", mapOf("address" to address, "router" to router))
+        assertContains(s.page(RemotePages.HOME).body(), "UPnP")
+        assertContains(save("home example", "").body(), "Enter a name or an IP address")
+        assertContains(save("home.example.org", "router").body(), "address as numbers")
+        assertEquals(302, save("home.example.org", "100.80.1.2").statusCode())
+        val page = s.page(RemotePages.HOME).body()
+        assertContains(page, "home.example.org")
+        assertContains(page, "CGNAT (the router")
+        assertContains(page, "Not verified yet")
+        assertContains(page, "can’t tell from here")
+        assertEquals(302, save("home.example.org", "10.0.0.2").statusCode())
+        assertContains(s.page(RemotePages.HOME).body(), "address is private")
+    }
+
+    @Test fun thePublicAddressIsANameOrAnAddressWithAnOptionalPort() {
+        for ((typed, endpoint) in listOf(
+            "home.example.org" to "home.example.org:8744", " Home.Example.org. " to "Home.Example.org:8744", "home.example.org:443" to "home.example.org:443",
+            "203.0.113.7" to "203.0.113.7:8744", "203.0.113.7:9000" to "203.0.113.7:9000", "2400:1::5" to "[2400:1::5]:8744", "[2400:1::5]:443" to "[2400:1::5]:443",
+        )) assertEquals(endpoint, PublicAddress.parse(typed)?.endpoint(8744), typed)
+        for (typed in listOf("", "https://home.example.org", "home.example.org/path", "user@home.example.org", "home example", "300.1.1.1", "1.2.3", "host:", "host:0", "host:70000", "host:x", "[203.0.113.7]:1", "-a.example", "2400::zz")) {
+            assertNull(PublicAddress.parse(typed), typed)
+        }
+    }
+
+    @Test fun theChecksUseOnlyWhatIsTypedAndThisComputersAdapters() {
+        fun at(text: String) = InetAddress.getByName(text)
+        fun keys(public: String?, router: String?, interfaces: List<String> = emptyList(), six: List<String> = emptyList(), open: Boolean = false) =
+            reachFindings(public?.let(PublicAddress::parse), router?.let(::at), interfaces.map(::at), six.map(::at), open).map { it.key.removePrefix("remote.check.") }
+        assertEquals(listOf("noAddress", "noRouter", "noIpv6"), keys(null, null))
+        assertEquals(listOf("name", "cgnat", "noIpv6"), keys("home.example.org", "100.64.0.1"))
+        assertEquals(listOf("publicShared", "doubleNat", "computerShared", "noIpv6"), keys("100.127.0.1", "192.168.0.2", listOf("100.100.1.1")))
+        assertEquals(listOf("publicPrivate", "routerPublic", "noIpv6"), keys("192.168.1.2", "93.184.216.34"))
+        assertEquals(listOf("differs", "ipv6Closed"), keys("93.184.216.34", "93.184.216.35", six = listOf("2400:1::5")))
+        assertEquals(listOf("routerPublic", "ipv6"), keys("93.184.216.34", "93.184.216.34", six = listOf("2400:1::5"), open = true))
+        // Just outside the shared range.
+        assertFalse(sharedAddress(at("100.128.0.1")) || sharedAddress(at("100.63.255.255")))
+        for (home in listOf("127.0.0.1", "10.1.1.1", "172.16.0.1", "192.168.1.1", "169.254.1.1", "100.64.0.1", "0.0.0.0", "255.255.255.255", "::1", "fe80::1", "fd00::1", "2001:db8::1", "2002:c000:204::1")) {
+            assertFalse(internetAddress(at(home)), home)
+        }
+        // This computer's own IPv6 network is home.
+        assertFalse(fromInternet(at("2400:1::99"), emptyList(), listOf(at("2400:1::5"))))
+        assertTrue(fromInternet(at("2400:2::99"), emptyList(), listOf(at("2400:1::5"))))
+    }
+
+    @Test fun thePortAlsoAnswersOnIpv6() {
+        val loopback = runCatching { ServerSocket(0, 1, InetAddress.getByName("::1")).use { } }
+        if (loopback.isFailure) return println("IPv6 loopback not available: not tested")
+        ipv6 = listOf(InetAddress.getByName("2400:1::5"))
+        TestServer(plugins = plugins(), trainD = true, host = "::1").use { s ->
+            s.setupOwner()
+            val (_, credential) = runBlocking { s.server.auth.addDevice(1, "Phone") }
+            val id = runBlocking { s.server.auth.devices() }.single().id
+            assertEquals(204, s.send(ProfilesApi.devicePermissions(id), "PUT", DevicePermissions(null, true).json()).statusCode())
+            val port = open()
+            val client = s.pinnedClient()
+            val request = HttpRequest.newBuilder(URI("https://[::1]:$port${EndpointsApi.BASE}")).header("Authorization", "Bearer $credential").build()
+            val answer = client.send(request, HttpResponse.BodyHandlers.ofString())
+            assertEquals(listOf("[2400:1:0:0:0:0:0:5]:$port"), answer.signed(s).remote)
+        }
+    }
+
     private fun cutWhileHomePlaysOn(name: String, cut: (TestServer, Device) -> Unit) {
         server().use { s ->
             s.setupOwner()
@@ -340,7 +539,9 @@ class RemoteAccessTest {
             val started = System.nanoTime()
             cut(s, device)
             away.forEach {
-                val (read, _) = drain(it)
+                // Slowly, so the whole film would take longer than the limit: a fast loopback must
+                // not finish the transfer before the permission is checked again.
+                val (read, _) = drain(it, bytesPerSecond = size / 18L)
                 assertTrue(read < size - 1024 * 1024, "the remote stream was cut, not finished (read $read bytes)")
             }
             val millis = (System.nanoTime() - started) / 1_000_000

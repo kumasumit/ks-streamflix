@@ -1,4 +1,5 @@
 # 2026-11-30
+* **Added**: [Home and away](endpoints.md) and [Reaching the server through a VPN](vpn-guide.md), the second part of train 2D built behind flag D with no new dependency; [Remote access, the server side](remote-listener.md) (now on IPv6 too), [Several servers](several-servers.md) and [Progress](progress.md) follow.
 * **Added**: [Remote access, the server side](remote-listener.md), the first part of train 2D built behind flag D (needs B) with no new dependency; [Device names and permissions](device-permissions.md) and [Progress](progress.md) follow.
 * **Added**: [Drives, moved servers and network shares](drives.md), the rest of train 2C built behind flag C with no new dependency, except the Windows firewall rule, which is not built; [Backup, restore and moving a server](backup-restore.md) and [Progress](progress.md) follow.
 * **Added**: [Backup, restore and moving a server](backup-restore.md), the first two items of train 2C, built behind flag C with no new dependency; [Keys and credentials in the secure store](secure-storage.md) and [Progress](progress.md) follow.

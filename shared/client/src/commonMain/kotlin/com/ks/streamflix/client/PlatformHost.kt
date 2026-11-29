@@ -31,6 +31,9 @@ interface DevicePairing {
     /** The app's requests to the server whose key hashes to [serverId], which reach no other (several servers). */
     fun transport(serverId: String): HttpTransport
 
+    /** [transport], giving up as asked, for trying an address (phase 2, train D). */
+    fun probe(serverId: String, connectMillis: Int, readMillis: Int): HttpTransport = transport(serverId)
+
     /** The device's own name, suggested when pairing. */
     val deviceName: String
 
@@ -78,6 +81,8 @@ data class PlayRequest(
     val convert: Boolean = false,
     /** Skip buttons and Next episode (phase 2, train A: plugin `playback-marks`); null: none. */
     val guide: PlayGuide? = null,
+    /** Which try this is after the server was lost and found again (train D): each gets a new player. */
+    val attempt: Int = 0,
 )
 
 /** Why the built-in player could not play. */

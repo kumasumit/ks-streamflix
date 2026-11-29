@@ -248,7 +248,8 @@ class SeveralServersTest {
     }
 
     private fun app(settings: SettingsStore, row: Row = Row(), trainB: Boolean = true, tv: Boolean = false) =
-        AppViewModel(Host(settings, Pairing(), tv), listOf(WatchNextPlugin(row, enabled = true)), trainB = trainB)
+        // Train B on its own: finding a server at home or away (train D) is HomeAwayTest's.
+        AppViewModel(Host(settings, Pairing(), tv), listOf(WatchNextPlugin(row, enabled = true)), trainB = trainB, trainD = false)
 
     private fun AppViewModel.home(film: String) = waitFor("home with $film", { "${state.value.screen}, ${state.value.error}" }) {
         state.value.screen == Screen.Home && !state.value.busy && state.value.rows.singleOrNull()?.items?.singleOrNull()?.title == film

@@ -56,6 +56,7 @@ import com.ks.streamflix.client.resources.Res
 import com.ks.streamflix.client.resources.client_item_episode
 import com.ks.streamflix.client.resources.client_player_audio
 import com.ks.streamflix.client.resources.client_player_converting
+import com.ks.streamflix.client.resources.client_remote_searching
 import com.ks.streamflix.client.resources.client_player_engine_missing
 import com.ks.streamflix.client.resources.client_player_error
 import com.ks.streamflix.client.resources.client_player_forward
@@ -141,6 +142,8 @@ fun DesktopPlayerScreen(controller: PlayerController, engine: PlayerEngine) {
         if (problem != null || missing) {
             val message = when {
                 missing -> Res.string.client_player_engine_missing
+                // The server is being found again, perhaps away from home (phase 2, train D).
+                controller.retrying && problem == PlaybackProblem.NETWORK -> Res.string.client_remote_searching
                 controller.retrying -> Res.string.client_player_converting
                 problem == PlaybackProblem.UNTRUSTED -> Res.string.client_player_untrusted
                 problem == PlaybackProblem.UNAUTHORIZED -> Res.string.client_player_unauthorized

@@ -67,6 +67,8 @@ kotlin {
                 implementation(project(":shared:plugins:users"))
                 // A server moved to another computer (phase 2, train C).
                 implementation(project(":shared:plugins:backup"))
+                // Finding the server at home or away (phase 2, train D).
+                implementation(project(":shared:plugins:remote-access"))
                 // Pairing by QR code or link: the plugin and the device's side of the protocol.
                 implementation(project(":shared:plugins:qr-pairing"))
                 implementation(project(":shared:pairing"))

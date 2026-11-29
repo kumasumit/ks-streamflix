@@ -73,6 +73,7 @@ class PinPairing(override val deviceName: String, private val keys: PairingKeys)
     override fun trust(serverId: String) = keys.pin(serverId)
     override fun trustOnly(serverId: String?) = keys.trustOnly(serverId)
     override fun transport(serverId: String) = pinnedTransport(serverId)
+    override fun probe(serverId: String, connectMillis: Int, readMillis: Int) = pinnedTransport(serverId, connectMillis, readMillis)
 
     // By QR code or link: its own connection, which accepts only the key the link names (shared/pairing).
     override suspend fun pairLink(link: PairingLink, name: String, accept: (QrChallenge) -> Unit): LinkedServer = try {

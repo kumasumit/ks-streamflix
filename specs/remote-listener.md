@@ -7,11 +7,11 @@ tags: [remote-access, security, phase-2, flag-d]
 
 # Remote access, the server side
 
-First part of [train 2D](plan-phase2.md), behind `Trains.D`. **D needs B** ([Device permissions](device-permissions.md) say who may connect): with D on and B off, or B on and D off, no port opens, no page or menu item appears and no file is read or written. With D off nothing changes. With D on and B off, the lockouts and the redacted output below still apply.
+First part of [train 2D](plan-phase2.md) (the second: [Home and away](endpoints.md)), behind `Trains.D`. **D needs B** ([Device permissions](device-permissions.md) say who may connect): with D on and B off, or B on and D off, no port opens, no page or menu item appears and no file is read or written. With D off nothing changes. With D on and B off, the lockouts and the redacted output below still apply.
 
 ## The listener
 
-A server of its own (core `RemoteListener`, opened only by plugin `shared/plugins/remote-access`), so closing it leaves the loopback and home listeners running. IPv4, its own port (default: home port + 2, so 8744, DEV 8754), TLS with the server's key, HTTP/1.1 only, bound to the same address as the home listener (`--bind`). StreamFlix never opens a router port; UPnP is not built.
+A server of its own (core `RemoteListener`, opened only by plugin `shared/plugins/remote-access`), so closing it leaves the loopback and home listeners running. Its own port (default: home port + 2, so 8744, DEV 8754), TLS with the server's key, HTTP/1.1 only, bound to the same address as the home listener (`--bind`); where that is every IPv4 address (the default), it listens on IPv6 too, and on IPv4 alone if IPv6 cannot be opened. StreamFlix never opens a router port; UPnP is not built.
 
 ## What answers
 
@@ -24,6 +24,7 @@ Deny by default. A request passes only when **all** of these hold, checked on ev
 | Listed | Routes |
 |---|---|
 | Core | `GET` info, libraries, items, details, images, stream; `POST` item link |
+| Remote access | `GET` the [signed addresses](endpoints.md) |
 | Profiles | list, choose (with PIN), leave |
 | Watch state | progress, continue watching, save, watched |
 | Playing | subtitles, media details, skip marks, conversions (start, files, stop) |
@@ -31,7 +32,7 @@ Deny by default. A request passes only when **all** of these hold, checked on ev
 
 Everything else answers "not found": setup, password sign-in and sign-out, password change, pairing (PIN and QR), every browser page, administration (libraries, users, devices, permissions, online details, albums), network administration, `/folders`, status routes. Pairing routes are not even registered there. Discovery is UDP and names only the home port. A plugin opens a route with `openToRemote`, only under its own API path; anything new is closed until listed.
 
-**`/api/v1/info` needs a credential here**, and its `port` is the home port. The apps (part 2) must allow for both.
+**`/api/v1/info` needs a credential here**, and its `port` is the home port. The apps allow for both: they send the credential over the pinned connection and never take an address from that port.
 
 Refusals: 404 not listed, 401 no good credential, 403 `remote.error.notAllowed`, 413 body too large or chunked, 429 locked out or too many.
 
@@ -40,9 +41,11 @@ Refusals: 404 not listed, 401 no good credential, 403 `remote.error.notAllowed`,
 - Dashboard page `/plugins/remote-access`, administrator on the server computer only: port (1024 to 65535), trusted proxies, on, stop. Off until turned on; left on, it opens again at the next start. If the port cannot open then, the page says so.
 - **Stop remote access:** that page, the dashboard's first page, and the macOS menu bar / Windows tray. The port and every connection on it close at once, conversions made from outside stop, and the choice is saved. Home playback goes on.
 - Taking remote access from a device closes its remote connections at the next check (every 5 s; limit 15 s); revoking it closes them at once. Home connections stay.
-- The page never says it is reachable: only a test from another network shows that.
+- The page never says it is reachable by itself: it says "Verified" only after [an allowed device came in from the internet](endpoints.md).
 
 ## Limits on the port
+
+An IPv6 caller is counted by the first 64 bits of its address.
 
 | What | Limit |
 |---|---|
@@ -66,7 +69,7 @@ A device that is merely not allowed, or asks for a home-only route with its good
 
 ## Data
 
-`plugins/remote-access/settings.json`, owner-only: on or off, port, proxies. Unreadable means off. Never in a backup; a restore sets it aside, so remote access is off after one.
+`plugins/remote-access/settings.json`, owner-only: on or off, port, proxies, the public and router addresses as typed, and the date last verified. Unreadable means off. Never in a backup; a restore sets it aside, so remote access is off after one.
 
 ## Dependency watch
 
@@ -76,6 +79,6 @@ A device that is merely not allowed, or asks for a home-only route with its good
 
 - Anyone on the internet can fill the 48 waiting places for 15 s at a time, or lock out an address they share (carrier NAT).
 - A request admitted in the instant before a change may still be answered.
-- IPv6 is not listened on.
-- **Not built yet (the rest of train 2D):** apps using the remote address and switching, signed endpoints, the wizard and its checks, browser remote (acme4j), the VPN guide.
+- IPv6 beside IPv4 is tested on loopback only (`::1`), not bound to every address.
+- **Not built yet (the rest of train 2D):** browser remote (acme4j).
 - Not checked: from another network, through a router or a real proxy, the menu bar and tray items by hand.

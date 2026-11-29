@@ -72,7 +72,8 @@ class ServersTest {
                 val engine = VlcPlayerEngine.create(listOf(VlcLocation(File(vlc, "lib"), File(vlc, "plugins")), VlcLocation(vlc)), listOf("--aout=dummy"))
                 try {
                     val host = DesktopClientHost("test", settings, engine, "Test computer")
-                    val vm = AppViewModel(host, clientPlugins(), trainB = true)
+                    // Train B on its own: with train D a refused address starts a search instead (HomeAwayTest).
+                    val vm = AppViewModel(host, clientPlugins(), trainB = true, trainD = false)
                     vm.pairWith(first, at.base)
                     vm.changeServer()
                     vm.addServer()

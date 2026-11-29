@@ -19,6 +19,7 @@ import java.net.URI
 /** HTTP on java.net, the same on desktop and Android: no HTTP library in the apps. */
 class UrlConnectionTransport(
     private val timeoutMs: Int = 10_000,
+    private val connectMs: Int = timeoutMs,
     /** Sets up each connection before anything is sent (the desktop client pins the server's key); it may refuse by throwing. */
     private val prepare: (HttpURLConnection) -> Unit = {},
 ) : HttpTransport {
@@ -28,7 +29,7 @@ class UrlConnectionTransport(
             try {
                 prepare(c)
                 c.requestMethod = method
-                c.connectTimeout = timeoutMs
+                c.connectTimeout = connectMs
                 c.readTimeout = timeoutMs
                 c.instanceFollowRedirects = false
                 headers.forEach(c::setRequestProperty)

@@ -29,6 +29,8 @@
   "client.settings.signOut": "Sign out",
   "client.settings.changeServer": "Change server",
   "client.settings.version": "Version {version}",
+  "client.remote.searching": "Looking for your server, at home and away…",
+  "client.remote.gaveUp": "Couldn’t reach your server, at home or away. Check your connection, then try again.",
   "client.error.unreachable": "Can’t reach the server. Check the address and that the server is running.",
   "client.error.address": "Enter a server address.",
   "client.error.version": "This server needs a different version of the app.",

@@ -98,6 +98,7 @@ import com.ks.streamflix.client.resources.client_player_watch_credits
 import com.ks.streamflix.client.resources.client_player_audio
 import com.ks.streamflix.client.resources.client_player_error
 import com.ks.streamflix.client.resources.client_player_converting
+import com.ks.streamflix.client.resources.client_remote_searching
 import com.ks.streamflix.client.resources.client_player_untrusted
 import com.ks.streamflix.client.resources.client_player_unauthorized
 import com.ks.streamflix.client.resources.client_player_network
@@ -405,6 +406,8 @@ fun PlayerScreen(
         engine.VideoSurface(Modifier.padding(bottom = lift), fill)
         if (state.error != null && !small) {
             val message = when {
+                // The server is being found again, perhaps away from home (phase 2, train D).
+                retrying && state.problem == PlaybackProblem.NETWORK -> Res.string.client_remote_searching
                 retrying -> Res.string.client_player_converting
                 state.problem == PlaybackProblem.UNTRUSTED -> Res.string.client_player_untrusted
                 state.problem == PlaybackProblem.UNAUTHORIZED -> Res.string.client_player_unauthorized

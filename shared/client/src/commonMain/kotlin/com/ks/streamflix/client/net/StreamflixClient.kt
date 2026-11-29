@@ -26,6 +26,8 @@ import com.ks.streamflix.api.SubtitleList
 import com.ks.streamflix.api.SubtitleTrack
 import com.ks.streamflix.api.SubtitlesApi
 import com.ks.streamflix.api.DiscoveryApi
+import com.ks.streamflix.api.EndpointsApi
+import com.ks.streamflix.api.SignedEndpoints
 import com.ks.streamflix.api.Item
 import com.ks.streamflix.api.ItemList
 import com.ks.streamflix.api.Library
@@ -87,11 +89,15 @@ internal fun percentEncode(text: String): String = buildString {
 /** The StreamFlix API, for the apps. */
 class StreamflixClient(
     val transport: HttpTransport,
-    val server: String,
+    server: String,
     var token: String? = null,
     /** The saved server this speaks to, with several servers (phase 2, train B); else null. */
     val serverKey: String? = null,
 ) {
+    /** Where the server is asked. It moves between the home and away addresses of the one server (train D). */
+    var server: String = server
+        internal set
+
     /** What tells this server's pictures from another's in a cache. */
     val cacheKey: String get() = serverKey?.let { "$it|$server" } ?: server
 
@@ -125,6 +131,8 @@ class StreamflixClient(
     }
 
     suspend fun info(): ServerInfo = get(ApiV1.INFO)
+    /** The server's signed addresses (plugin `remote-access`, phase 2 train D), for a paired device. */
+    suspend fun endpoints(): SignedEndpoints = get(EndpointsApi.BASE)
     suspend fun signIn(name: String, password: String): Session =
         send<Session>("POST", ApiV1.LOGIN, ApiV1.json.encodeToString(Credentials(name, password))).also { token = it.token }
     suspend fun signOut() {

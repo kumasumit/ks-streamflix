@@ -98,6 +98,7 @@ class SavedServers(private val settings: SettingsStore, private val credentials:
         putAddresses(key, listOf(address) + others)
         settings.putString(field(key, NAME), name)
         // A new pairing is a new device there.
+        settings.putString(field(key, ENDPOINTS), null)
         settings.putString(field(key, USER), null)
         settings.putString(field(key, PROFILE), null)
         credentials.write(key, credential)
@@ -125,6 +126,13 @@ class SavedServers(private val settings: SettingsStore, private val credentials:
         if (get(key) == null) return
         putAddresses(key, listOf(address))
         if (key == current) settings.putString(SettingKeys.SERVER, address)
+    }
+
+    /** The signed address list last kept for [key] (phase 2, train D), as the server sent it. */
+    fun endpoints(key: String): String? = settings.getString(field(key, ENDPOINTS))
+
+    fun putEndpoints(key: String, signed: String) {
+        if (get(key) != null) settings.putString(field(key, ENDPOINTS), signed)
     }
 
     fun rename(key: String, name: String) {
@@ -155,7 +163,7 @@ class SavedServers(private val settings: SettingsStore, private val credentials:
         }
         credentials.write(key, null)
         settings.putString(LIST, (keys() - key).joinToString(",").ifEmpty { null })
-        listOf(ID, ADDRESSES, NAME, USER, PROFILE).forEach { settings.putString(field(key, it), null) }
+        listOf(ID, ADDRESSES, NAME, USER, PROFILE, ENDPOINTS).forEach { settings.putString(field(key, it), null) }
     }
 
     private fun keys(): List<String> = settings.getString(LIST)?.split(',')?.filter { it.isNotEmpty() }.orEmpty()
@@ -190,6 +198,7 @@ class SavedServers(private val settings: SettingsStore, private val credentials:
         const val NAME = "name"
         const val USER = "user"
         const val PROFILE = "profile"
+        const val ENDPOINTS = "endpoints"
         const val MAX_ADDRESSES = 6
     }
 }

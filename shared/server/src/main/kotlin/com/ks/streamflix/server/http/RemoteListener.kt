@@ -87,6 +87,16 @@ internal class RemoteRoute(spec: String, val device: (suspend (ApplicationCall, 
     }
 }
 
+/** The addresses to try for the remote port, given the home listener's [host]. */
+internal fun bindHosts(host: String): List<String> = if (host == "0.0.0.0") listOf("::", host) else listOf(host)
+
+/**
+ * What the limits count a caller as: an IPv4 address, or the first 64 bits of an IPv6 one, since
+ * one caller usually has all the addresses behind them.
+ */
+internal fun countedAs(address: InetAddress): String =
+    if (address is java.net.Inet6Address) address.address.take(8).joinToString("") { "%02x".format(it) } + "/64" else address.hostAddress
+
 /** An address written as numbers (never a name, so nothing is looked up), or null. */
 fun literalAddress(text: String): InetAddress? {
     val t = text.trim().removePrefix("[").removeSuffix("]")
@@ -121,7 +131,7 @@ class RemoteListener internal constructor(
 
     private class Window(var start: Long, var count: Int = 0)
 
-    private class Running(val engine: EmbeddedServer<*, *>, val port: Int, val scope: CoroutineScope)
+    private class Running(val engine: EmbeddedServer<*, *>, val port: Int, val scope: CoroutineScope, val ipv6: Boolean)
 
     @Volatile private var running: Running? = null
     /** Set while [stop] runs, and until the next [start]: no connection is taken. */
@@ -132,12 +142,16 @@ class RemoteListener internal constructor(
     private val failures = AttemptLimit(clock, limits.failures, limits.lockMillis, limits.longestLockMillis)
     private val requests = LinkedHashMap<String, Window>()
     private val endListeners = CopyOnWriteArrayList<(Set<Long>?) -> Unit>()
+    private val acceptListeners = CopyOnWriteArrayList<(InetAddress) -> Unit>()
 
     /** Reverse proxies whose `X-Forwarded-For` names the caller. Empty (the default): the header is ignored. */
     @Volatile var trustedProxies: Set<InetAddress> = emptySet()
 
     /** The port it listens on, or null. */
     val port: Int? get() = running?.port
+
+    /** True while the port is open to IPv6 too. */
+    val listensIpv6: Boolean get() = running?.ipv6 == true
 
     /** Open connections, for tests and the dashboard. */
     val openConnections: Int get() = connections.size
@@ -169,6 +183,14 @@ class RemoteListener internal constructor(
     }
 
     /**
+     * Told the caller's address of every accepted request (a device allowed to connect remotely),
+     * as the limits see it: behind a trusted proxy, the one the proxy names.
+     */
+    fun onAccepted(listener: (InetAddress) -> Unit) {
+        acceptListeners += listener
+    }
+
+    /**
      * Opens the port (0: any free one) and returns it. Fails when it is a port of another listener
      * or in use, or when nothing says which devices may connect (viewing profiles are off).
      */
@@ -178,9 +200,30 @@ class RemoteListener internal constructor(
         require(port == 0 || port !in homePorts()) { "The port of another listener" }
         stop()
         val routes = pluginRoutes()
+        // Every IPv4 address also means every IPv6 one; where IPv6 cannot be opened, IPv4 alone.
+        var failure: Throwable? = null
+        val (engine, bound, ipv6) = bindHosts(host).firstNotNullOfOrNull { address ->
+            runCatching { open(address, port, routes) }.onFailure { failure = it }.getOrNull()
+        } ?: throw failure!!
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        scope.launch {
+            while (isActive) {
+                delay(limits.checkMillis)
+                // A check that fails closes the connection: when in doubt, not allowed.
+                val gone = seen.filter { runCatching { core.mayConnectRemotely(it) }.getOrDefault(false).not() }.toSet()
+                if (gone.isNotEmpty()) disconnect(gone)
+            }
+        }
+        running = Running(engine, bound, scope, ipv6)
+        return bound
+    }
+
+    private data class Opened(val engine: EmbeddedServer<*, *>, val port: Int, val ipv6: Boolean)
+
+    private fun open(address: String, port: Int, routes: List<Route.() -> Unit>): Opened {
         val engine = embeddedServer(Netty, configure = {
             sslConnector(identity.keyStore, ServerIdentity.ALIAS, { identity.keyStorePassword.copyOf() }, { identity.keyStorePassword.copyOf() }) {
-                host = this@RemoteListener.host
+                host = address
                 this.port = port
             }
             enableHttp2 = false
@@ -199,17 +242,7 @@ class RemoteListener internal constructor(
             runCatching { engine.stop(0, 1_000) }
             throw e
         }
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        scope.launch {
-            while (isActive) {
-                delay(limits.checkMillis)
-                // A check that fails closes the connection: when in doubt, not allowed.
-                val gone = seen.filter { runCatching { core.mayConnectRemotely(it) }.getOrDefault(false).not() }.toSet()
-                if (gone.isNotEmpty()) disconnect(gone)
-            }
-        }
-        running = Running(engine, bound, scope)
-        return bound
+        return Opened(engine, bound, ':' in address)
     }
 
     /** Closes the port and every connection on it at once. */
@@ -244,7 +277,7 @@ class RemoteListener internal constructor(
         if (open.size >= limits.connections || open.count { !it.admitted } >= limits.unadmitted) return false
         // A trusted proxy carries many callers on its connections; they are limited by their requests.
         if (peer in trustedProxies) return true
-        return !failures.locked(peer.hostAddress) && open.count { it.peer == peer } < limits.perAddress
+        return !failures.locked(countedAs(peer)) && open.count { countedAs(it.peer) == countedAs(peer) } < limits.perAddress
     }
 
     /** Sees each connection as it is accepted, before TLS: a refused one is closed there and then. */
@@ -321,7 +354,8 @@ class RemoteListener internal constructor(
             call.respond(HttpStatusCode.NotFound, ApiError("common.error.notFound"))
             return false
         }
-        val caller = callerOf(connection.peer, call.request.headers.getAll(HttpHeaders.XForwardedFor).orEmpty()).hostAddress
+        val from = callerOf(connection.peer, call.request.headers.getAll(HttpHeaders.XForwardedFor).orEmpty())
+        val caller = countedAs(from)
         suspend fun refuse(status: HttpStatusCode, code: String, counts: Boolean): Boolean {
             if (counts) failures.failed(caller)
             call.response.headers.append(HttpHeaders.Connection, "close")
@@ -349,6 +383,7 @@ class RemoteListener internal constructor(
         connection.devices += devices
         connection.admitted = true
         seen += devices
+        acceptListeners.forEach { runCatching { it(from) } }
         return true
     }
 }

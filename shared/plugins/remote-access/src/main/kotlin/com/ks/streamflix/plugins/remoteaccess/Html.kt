@@ -19,4 +19,4 @@ private const val CSS = ":root{color-scheme:light dark}body{font:15px/1.5 ui-san
     "max-width:640px;margin:0 auto;padding:1.5rem;overflow-wrap:anywhere}.m{opacity:.7;font-size:13px}.e{color:#dc2626}.n{color:#16a34a}code{font-size:13px}" +
     "form{margin:.75rem 0}label{display:block;margin:.5rem 0}button,input{height:2.25rem;padding:0 .75rem;font:inherit;max-width:100%;box-sizing:border-box}" +
     "input[type=password],input[type=text]{width:100%}ul{padding:0}li{display:flex;justify-content:space-between;align-items:center;gap:1rem;list-style:none}li form{margin:.25rem 0}" +
-    "nav a{margin-right:.75rem}"
+    "nav a{margin-right:.75rem}h2{font-size:1.05rem;margin:1.5rem 0 .25rem}ul.l{padding-left:1.2rem}ul.l li{display:list-item;list-style:disc}"

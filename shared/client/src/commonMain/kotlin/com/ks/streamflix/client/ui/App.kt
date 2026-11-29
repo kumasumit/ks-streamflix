@@ -147,6 +147,8 @@ import com.ks.streamflix.client.resources.common_language
 import com.ks.streamflix.client.resources.common_language_english
 import com.ks.streamflix.client.resources.common_language_hindi
 import com.ks.streamflix.client.resources.common_language_system
+import com.ks.streamflix.client.resources.client_remote_gave_up
+import com.ks.streamflix.client.resources.client_remote_searching
 import com.ks.streamflix.client.resources.common_retry
 import com.ks.streamflix.client.resources.common_settings
 import com.ks.streamflix.client.settings.LanguageChoice
@@ -195,6 +197,7 @@ fun StreamflixApp(vm: AppViewModel, header: @Composable () -> Unit = {}) {
                 val padding = if (host.isTv) PaddingValues(horizontal = 48.dp, vertical = 27.dp) else PaddingValues(16.dp)
                 Column(Modifier.fillMaxSize().padding(padding)) {
                     header()
+                    ServerSearch(vm, state)
                     when (screen) {
                         Screen.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                         Screen.Connect -> ConnectScreen(vm, state)
@@ -485,12 +488,13 @@ private fun HomeScreen(vm: AppViewModel, state: UiState) {
             }
             section.Content(open = { open(i.toLong(), it) }, focusId = restoreIn(i.toLong()), onFocused = onFocused)
         }
-        if (state.rows.isEmpty() && !state.busy) item {
+        // While the server is searched for, or was given up, the top of the screen says so.
+        if (state.rows.isEmpty() && !state.busy && state.link == ServerLink.OK) item {
             // Nothing could be read (the server is off, or the network is): offered again, still paired.
             if (state.error != null) {
                 val retry = remember { FocusRequester() }
                 if (vm.host.isTv) LaunchedEffect(Unit) { runCatching { retry.requestFocus() } }
-                OutlinedButton(onClick = vm::refreshHome, modifier = Modifier.focusRequester(retry).focusRing(PillShape)) { Text(stringResource(Res.string.common_retry)) }
+                OutlinedButton(onClick = vm::retry, modifier = Modifier.focusRequester(retry).focusRing(PillShape)) { Text(stringResource(Res.string.common_retry)) }
             } else Muted(stringResource(Res.string.client_home_empty))
         }
         items(state.rows, key = { it.library.id }) { row ->
@@ -842,10 +846,38 @@ private fun PrimaryButton(text: String, modifier: Modifier = Modifier, busy: Boo
     }
 }
 
+/**
+ * The search for the server at home and away (phase 2, train D): that it goes on, and once it was
+ * given up, why, with "Try again".
+ */
+@Composable
+private fun ServerSearch(vm: AppViewModel, state: UiState) {
+    if (state.link == ServerLink.OK) return
+    Column(Modifier.widthIn(max = 520.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (state.link == ServerLink.SEARCHING) {
+            Muted(stringResource(Res.string.client_remote_searching))
+        } else {
+            Text(stringResource(Res.string.client_remote_gave_up), color = MaterialTheme.colorScheme.error)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (state.link == ServerLink.LOST) {
+                val again = remember { FocusRequester() }
+                OutlinedButton(onClick = vm::retry, modifier = Modifier.focusRequester(again).focusRing(PillShape)) { Text(stringResource(Res.string.common_retry)) }
+                if (vm.host.isTv) LaunchedEffect(Unit) { runCatching { again.requestFocus() } }
+            }
+            // The loading screen has no other way on.
+            if (state.screen == Screen.Loading) {
+                TextButton(onClick = vm::changeServer, modifier = Modifier.focusRing(PillShape)) { Text(stringResource(Res.string.client_settings_change_server)) }
+            }
+        }
+    }
+}
+
 /** An error from a language-file key (a server error code or `client.*`). */
 @Composable
 fun ErrorText(code: String?) {
-    if (code == null) return
+    // A server given up is told at the top, with its "Try again".
+    if (code == null || code == "client.remote.gaveUp") return
     val resource = Res.allStringResources[resourceName(code)] ?: Res.allStringResources["common_error_generic"]
     Text(resource?.let { stringResource(it) } ?: code, color = MaterialTheme.colorScheme.error)
 }

@@ -37,7 +37,12 @@ class DiskImageDriveTest {
         run("/usr/bin/hdiutil", "attach", "-quiet", "-nobrowse", "-mountpoint", mount.toString(), image.toString()).also { if (it) mounted.add(mount) }
 
     private fun detach(mount: Path) {
-        check(run("/usr/bin/hdiutil", "detach", "-quiet", mount.toString()) || run("/usr/bin/hdiutil", "detach", "-quiet", "-force", mount.toString())) { "$mount stays mounted" }
+        // Something on a busy machine (Spotlight, a scanner) may hold the volume for a moment.
+        val detached = (1..DETACH_TRIES).any { attempt ->
+            if (attempt > 1) Thread.sleep(1_000)
+            run("/usr/bin/hdiutil", "detach", "-quiet", mount.toString()) || run("/usr/bin/hdiutil", "detach", "-quiet", "-force", mount.toString())
+        }
+        check(detached) { "$mount stays mounted" }
         mounted.remove(mount)
     }
 
@@ -57,6 +62,10 @@ class DiskImageDriveTest {
     }
 
     private fun unavailable(reason: String) = println("Disk image test not run: $reason")
+
+    private companion object {
+        const val DETACH_TRIES = 5
+    }
 
     @Test
     fun `a drive unplugged, plugged in again and mounted elsewhere keeps its items`() = withImages {

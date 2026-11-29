@@ -58,6 +58,40 @@ data class DiscoveryAnswer(
     val instance: Long? = null,
 )
 
+/**
+ * Plugin `remote-access` (phase 2, train D; specs/endpoints.md): where the server answers, signed
+ * with its identity key. Only for a paired device, by its credential.
+ */
+object EndpointsApi {
+    const val BASE = "${ApiV1.BASE}/plugins/remote-access/endpoints"
+
+    /** Signed before the payload, so the signature stands for nothing else this key signs. */
+    const val SIGNED_PREFIX = "KS-STREAMFLIX-ENDPOINTS/1\n"
+
+    /** How long a list may be used; a longer one is refused. */
+    const val LIFETIME_MILLIS = 30L * 24 * 3600 * 1000
+
+    const val MAX_HOME = 8
+    const val MAX_REMOTE = 4
+}
+
+/** The addresses (`host:port`, an IPv6 host in brackets) of the server [serverId], all over TLS with its key. */
+@Serializable
+data class EndpointList(
+    val serverId: String,
+    /** Higher in every later list: an app never goes back to an earlier one. */
+    val sequence: Long,
+    val issuedAt: Long,
+    val expiresAt: Long,
+    val home: List<String>,
+    /** From outside the home: empty while remote access is off or this device may not use it. */
+    val remote: List<String> = emptyList(),
+)
+
+/** An [EndpointList] as JSON ([payload]) with the server's public key (DER, Base64) and its ECDSA signature (Base64). */
+@Serializable
+data class SignedEndpoints(val payload: String, val publicKey: String, val signature: String)
+
 /** Plugin `media-info`: what ffprobe reads from a file. */
 object MediaInfoApi {
     const val BASE = "${ApiV1.BASE}/plugins/media-info"
