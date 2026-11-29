@@ -139,9 +139,26 @@ jobs:
         run: >-
           ./gradlew --no-daemon -Pstreamflix.trains=$TRAINS
           :desktop:windows:createReleaseDistributable :desktop:windows:client:vlcPluginCacheRelease
+      # A full FFmpeg only to make the test films; kept, as the package feed is not always there.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/test-ffmpeg
+          key: test-ffmpeg-${{ runner.os }}-1
       - name: FFmpeg, to make the test films
-        timeout-minutes: 10
-        run: command -v ffmpeg || choco install ffmpeg -y --no-progress
+        timeout-minutes: 15
+        run: |
+          dir="$(cygpath -u "$RUNNER_TEMP")/test-ffmpeg"
+          if [ ! -x "$dir/ffmpeg.exe" ]; then
+            for try in 1 2 3 4 5; do
+              choco install ffmpeg -y --no-progress && break
+              if [ "$try" = 5 ]; then echo "FFmpeg could not be installed"; exit 1; fi
+              sleep 45
+            done
+            mkdir -p "$dir"
+            cp /c/ProgramData/chocolatey/lib/ffmpeg/tools/ffmpeg/bin/{ffmpeg,ffprobe}.exe "$dir/"
+          fi
+          "$dir/ffmpeg.exe" -hide_banner -version | head -1
+          cygpath -w "$dir" >> "$GITHUB_PATH"
       - name: Tests, flags on, playback included
         env:
           STREAMFLIX_FFMPEG_CACHE: ${{ runner.temp }}/ffmpeg-cache
