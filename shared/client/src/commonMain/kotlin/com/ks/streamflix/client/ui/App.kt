@@ -3,6 +3,8 @@ package com.ks.streamflix.client.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -310,8 +312,9 @@ private fun DetailScreen(vm: AppViewModel, state: UiState, item: Item) {
             item.year != null -> Muted(item.year.toString())
         }
         Muted("${item.container.uppercase()} · ${formatSize(item.size)}")
-        vm.plugins.detailSections.forEach { it.Content(item) }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Play and Resume come first, so a long section below (subtitles, details) never hides them;
+        // the row scrolls sideways rather than squeezing a button's label.
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val resume = state.resumeMs
             if (resume != null) {
                 PrimaryButton(stringResource(Res.string.client_item_resume, formatTime(resume)), Modifier.focusRequester(play)) { vm.play(item, resume) }
@@ -323,6 +326,7 @@ private fun DetailScreen(vm: AppViewModel, state: UiState, item: Item) {
                 if (action.isAvailable()) OutlinedButton(onClick = { vm.runAction(i, item) }, modifier = Modifier.focusRing()) { Text(action.label()) }
             }
         }
+        vm.plugins.detailSections.forEach { it.Content(item) }
         ErrorText(state.error)
     }
     LaunchedEffect(state.resumeMs) { if (vm.host.isTv) runCatching { play.requestFocus() } }

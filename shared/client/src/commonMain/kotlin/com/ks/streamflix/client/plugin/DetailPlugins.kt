@@ -1,8 +1,9 @@
 package com.ks.streamflix.client.plugin
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -142,9 +143,10 @@ class SubtitlesPlugin : ClientPlugin {
                 if (forItem != item.id || tracks.isEmpty()) return
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(stringResource(Res.string.client_subtitles_heading), style = MaterialTheme.typography.titleSmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        val choices = listOf<Pair<String?, String>>(null to stringResource(Res.string.client_subtitles_off)) + tracks.map { it.id to it.label }
-                        choices.forEach { (id, label) -> ChoiceButton(label, chosen == id) { chosen = id } }
+                    // One row however many tracks a file has (some have 50): it scrolls sideways and follows the remote's focus.
+                    val choices = listOf<Pair<String?, String>>(null to stringResource(Res.string.client_subtitles_off)) + tracks.map { it.id to it.label }
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(choices) { (id, label) -> ChoiceButton(label, chosen == id) { chosen = id } }
                     }
                 }
             }

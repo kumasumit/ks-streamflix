@@ -62,11 +62,9 @@ kotlin {
         }
         androidMain.get().dependsOn(jvmSharedMain)
         androidMain.dependencies {
-            // The player engine: KS JaiPlayer's playback module (Media3, its audio fallback and FFmpeg decoder).
+            // The player engine: KS JaiPlayer's playback module (specs/playback-engine.md).
+            // It brings Media3, HLS for the server's remux and transcode streams (plugin `transcode`), and its FFmpeg decoder.
             implementation(libs.jaiplayer.playback)
-            // The server's remux and transcode streams (plugin `transcode`): Media3 picks HLS up from the
-            // playlist's .m3u8 name; the module does not carry it.
-            implementation(libs.media3.exoplayer.hls)
             implementation(libs.androidx.activity.compose)
             // The activity of both apps lives here; app updates use ks-utility's rules.
             implementation(libs.ks.utility)
