@@ -106,7 +106,8 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
                 if (pairing != null && serverId == null) pairing.begin(server)
                 val info = c.info()
                 _state.update { it.copy(serverName = info.name) }
-                if (token != null && runCatching { c.libraries() }.isSuccess) openHome() else show(signInScreen(), root = true)
+                // A failure is shown on the pairing screen; a refused token says this device was revoked.
+                if (token != null) { c.libraries(); openHome() } else show(signInScreen(), root = true)
             }.also { j ->
                 j.invokeOnCompletion {
                     if (_state.value.screen == Screen.Loading) {

@@ -99,6 +99,10 @@ Built on `dev`: series show as one card each with the episode count and open to 
 - **Tests:** `./gradlew check` passes (78 tests on this Mac, where the Windows-only ones return early; budgets, since removed, within limits); `ks-suite-check` passes. The DEV and production Android manifests were checked.
 - **Not yet checked:** DEV installers and APKs (first DEV build), side-by-side install on the emulators and the Mac, and on a real phone, TV and Windows PC (the owner).
 
+## Tests on `0568abf` without playback (2026-11-29, owner: "do all remaining tests")
+
+Passed on the owner's Mac, Pixel and Lumio TV: dashboard from the menu bar without a password; Scan; Downloads access off (both libraries named, nothing removed) and on again (a Scan of each library brings the videos back); both devices revoked and paired again under their names, the TV with remote keys. Found and fixed: a device revoked while the app was closed got no explanation, and a phone held sideways could not scroll to Change server. Owner's request: wider, shorter, rounder cards in the apps (square picture, so tall posters are cropped) and on the dashboard. **Open:** the two Windows checks (no Windows PC) and playback (Dolby, HDR, a converted file).
+
 ## Test files on the devices
 
 Owner's rule (relayed 2026-11-29): delete none while JaiPlayer or StreamFlix development is going on; afterwards delete only what is listed here, and leave anything unsure.

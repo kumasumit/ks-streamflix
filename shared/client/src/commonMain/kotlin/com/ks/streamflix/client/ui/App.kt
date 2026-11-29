@@ -18,6 +18,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -212,7 +214,8 @@ private fun PairScreen(vm: AppViewModel, state: UiState) {
     var pin by remember { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf(vm.deviceName) }
     val first = remember { FocusRequester() }
-    Column(Modifier.widthIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // Scrolls: a phone held sideways is too low for all of it, and Change server is at the end.
+    Column(Modifier.widthIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Heading(stringResource(Res.string.client_pair_heading, state.serverName ?: state.server.orEmpty()))
         Text(stringResource(Res.string.client_pair_intro))
         // Above the fields, where the keyboard that opens on a TV does not cover it.
@@ -492,9 +495,11 @@ fun ChoiceButton(label: String, selected: Boolean, modifier: Modifier = Modifier
 private const val POSTER_RETRY_MILLIS = 8_000L
 
 /** One width and one picture shape (a poster's, 2:3) for every card, with or without a picture. */
-private val CARD_WIDTH = 128.dp
-private val CARD_PICTURE_WIDTH = 104.dp
-private val CARD_PICTURE_HEIGHT = 156.dp
+private val CARD_WIDTH = 168.dp
+private val CARD_PICTURE_WIDTH = 144.dp
+private val CARD_PICTURE_HEIGHT = 144.dp
+private val PosterShape = RoundedCornerShape(20.dp)
+private val PictureShape = RoundedCornerShape(14.dp)
 
 @Composable
 fun ItemCard(item: Item, modifier: Modifier = Modifier, focus: Boolean = false, onFocused: () -> Unit = {}, onClick: () -> Unit) {
@@ -529,8 +534,9 @@ private fun PosterCard(picture: Item, initial: String, title: String, detail: St
         modifier
             .focusRequester(requester)
             .onFocusChanged { focused = it.isFocused; if (it.isFocused) onFocused() }
-            .border(if (focused) 2.dp else 1.dp, if (focused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CardShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant, CardShape)
+            .border(if (focused) 2.dp else 1.dp, if (focused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, PosterShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant, PosterShape)
+            .clip(PosterShape)
             .clickable(onClick = onClick)
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -543,7 +549,7 @@ private fun PosterCard(picture: Item, initial: String, title: String, detail: St
             // Asked once more: a first picture can take the server longer than a request waits.
             if (value == null) { delay(POSTER_RETRY_MILLIS); value = load(picture, widthPx) }
         }
-        Box(Modifier.fillMaxWidth().height(CARD_PICTURE_HEIGHT).clip(CardShape).background(MaterialTheme.colorScheme.secondary), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().height(CARD_PICTURE_HEIGHT).clip(PictureShape).background(MaterialTheme.colorScheme.secondary), contentAlignment = Alignment.Center) {
             val image = poster
             if (image != null) Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             else Text(initial.take(1).uppercase(), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

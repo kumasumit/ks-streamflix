@@ -253,4 +253,13 @@ class AppFlowTest {
         waitFor("back to sign-in") { vm.state.value.screen == Screen.SignIn }
         assertEquals(null, settings.getString(SettingKeys.TOKEN))
     }
+
+    @Test fun aRefusedSavedTokenIsForgottenAtStartAndExplained() = TestServer().use { s ->
+        s.setupOwner()
+        runBlocking { s.server.auth.signOut(s.token!!) } // revoked while the app was closed
+        val settings = MemorySettings().apply { putString(SettingKeys.SERVER, s.base); putString(SettingKeys.TOKEN, s.token) }
+        val vm = AppViewModel(TestHost(settings), emptyList())
+        waitFor("sign-in with the reason") { vm.state.value.screen == Screen.SignIn && vm.state.value.error != null }
+        assertEquals(null, settings.getString(SettingKeys.TOKEN))
+    }
 }
