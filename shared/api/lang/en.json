@@ -13,6 +13,7 @@
   "library.error.folder": "This folder doesn’t exist on the server.",
   "library.error.noAccess": "StreamFlix may not open this folder. On a Mac, open System Settings › Privacy & Security › Files and Folders and allow it for StreamFlix, then try again. Otherwise check the folder’s permissions.",
   "library.error.exists": "A library with this name already exists.",
+  "library.error.folderPresent": "This folder is there now, so it needs no new place.",
   "library.error.folderUsed": "This folder is already in a library, or contains one’s folder.",
   "item.error.notFound": "This video doesn’t exist.",
   "item.error.missing": "The video file is missing. Scan the library again.",

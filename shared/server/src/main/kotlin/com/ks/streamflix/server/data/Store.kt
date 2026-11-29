@@ -178,6 +178,16 @@ class Store private constructor(url: String) : AutoCloseable {
     fun setFolderVolume(libraryId: Long, path: String, volumeId: String, volumePath: String) =
         db.libraryQueries.setFolderVolume(volumeId, volumePath, libraryId, path)
 
+    /**
+     * The folder is in a new place, perhaps written by another system: its path, volume and the
+     * paths of its items ([paths], item ID to path) change together.
+     */
+    fun relocateFolder(libraryId: Long, from: String, to: String, paths: Map<Long, String>, volume: Pair<String, String>?) = db.transaction {
+        db.libraryQueries.moveFolder(to, libraryId, from)
+        db.libraryQueries.setFolderVolume(volume?.first, volume?.second, libraryId, to)
+        paths.forEach { (id, path) -> db.itemQueries.setPath(path, id) }
+    }
+
     /** The folder moved (another drive letter or mount point): its path and its items' paths follow. */
     fun moveFolder(libraryId: Long, from: String, to: String, separator: String) = db.transaction {
         db.libraryQueries.moveFolder(to, libraryId, from)

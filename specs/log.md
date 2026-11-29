@@ -1,4 +1,5 @@
 # 2026-11-30
+* **Added**: [Drives, moved servers and network shares](drives.md), the rest of train 2C built behind flag C with no new dependency, except the Windows firewall rule, which is not built; [Backup, restore and moving a server](backup-restore.md) and [Progress](progress.md) follow.
 * **Added**: [Backup, restore and moving a server](backup-restore.md), the first two items of train 2C, built behind flag C with no new dependency; [Keys and credentials in the secure store](secure-storage.md) and [Progress](progress.md) follow.
 * **Added**: [Administration from the home network](network-admin.md), the last item of train 2B, built behind flag B with no new dependency; [Keys and credentials in the secure store](secure-storage.md) and [Progress](progress.md) follow.
 * **Added**: [Keys and credentials in the secure store](secure-storage.md), the fifth item of train 2B (Keychain, DPAPI, Android Keystore), built behind flag B with no new dependency; [Desktop client](desktop-client.md), [Several servers](several-servers.md) and [Progress](progress.md) follow.

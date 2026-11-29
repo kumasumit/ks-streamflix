@@ -38,7 +38,7 @@
   "backup.pending.title": "Restore waiting",
   "backup.pending": "Quit KS StreamFlix and open it again to finish the restore. What you change before then is replaced too.",
   "backup.restored": "The backup is restored.",
-  "backup.after": "If a drive or folder is in another place now, its items stay listed as unavailable. If this backup held no server key, pair every device again and set passwords and profile PINs again.",
+  "backup.after": "If a drive or folder is in another place now, its items stay listed as unavailable: choose “Locate Drive” beside that folder on the first page. If this backup held no server key, pair every device again and set passwords and profile PINs again.",
   "backup.undone": "The server did not start with the restored data, so the data from before is back.",
   "backup.notApplied": "The restore could not be put in place, so nothing was changed.",
   "backup.error.notBackup": "This is not a StreamFlix backup.",

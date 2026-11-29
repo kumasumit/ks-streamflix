@@ -7,7 +7,7 @@ tags: [backup, restore, security, identity, phase-2, flag-c]
 
 # Backup, restore and moving a server
 
-The first two items of [train 2C](plan-phase2.md), behind `Trains.C` (`-Pstreamflix.trains=C`, off by default; `BackupPlugin(enabled = …)` and `AppViewModel(trainC = …)` take it as a default). With the flag off no file is read or written and nothing is added. Code: plugin `shared/plugins/backup`; clients `ServerCopies`.
+The first two items of [train 2C](plan-phase2.md) (the rest: [drives](drives.md)), behind `Trains.C` (`-Pstreamflix.trains=C`, off by default; `BackupPlugin(enabled = …)` and `AppViewModel(trainC = …)` take it as a default). With the flag off no file is read or written and nothing is added. Code: plugin `shared/plugins/backup`; clients `ServerCopies`.
 
 ## What is backed up
 
@@ -62,6 +62,6 @@ References (`*.sealed`) are never copied. A restore sets the old ones aside and 
 - Two restores of one export are two copies with different numbers.
 - A restore needs Quit and open; changes made in between are replaced (they are in the `before-restore` backup).
 - On a new computer an owner account is created first (setup), then replaced by the restore.
-- Library folders keep their paths; "Locate Drive" is the next 2C item.
+- Library folders keep their paths; one that is not found is pointed at its new place with [Locate Drive](drives.md).
 - For the orchestrator: restoring a kept backup on the same computer also changes the identity (as the plan says); PIN-protected profiles stay closed rather than open without a PIN.
 - Not tried on a real second computer, on Windows or with a real secure store.

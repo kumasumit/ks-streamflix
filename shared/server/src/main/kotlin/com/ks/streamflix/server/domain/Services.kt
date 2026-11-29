@@ -7,6 +7,7 @@ import com.ks.streamflix.api.Item
 import com.ks.streamflix.api.Library
 import com.ks.streamflix.api.LibraryKind
 import com.ks.streamflix.api.ScanResult
+import com.ks.streamflix.api.Trains
 import com.ks.streamflix.api.User
 import com.ks.streamflix.server.data.Store
 import com.ks.streamflix.server.data.StoredItem
@@ -229,8 +230,22 @@ class AuthService(
     private val dummyHash by lazy { Passwords.hash("not a password", iterations) }
 }
 
-/** Libraries, their items, and scanning. */
-class LibraryService(private val store: Store, private val volumes: Volumes = Volumes.system()) {
+/**
+ * How a new place for a library folder matched ([LibraryService.locateFolder]): [files] items were
+ * found, [renamed] of them under another name. With any in [notFound] (paths inside the folder)
+ * the folder was refused and nothing changed.
+ */
+data class FolderMatch(val files: Int, val renamed: Int, val notFound: List<String>, val scan: ScanResult? = null) {
+    val accepted: Boolean get() = notFound.isEmpty()
+}
+
+/** Libraries, their items, and scanning. [movedServers] (phase 2, train C): folders written by another system are understood. */
+class LibraryService(
+    private val store: Store,
+    private val volumes: Volumes = Volumes.system(),
+    private val movedServers: Boolean = Trains.C,
+    private val windows: Boolean = System.getProperty("os.name").startsWith("Windows"),
+) {
     private val scanLock = Mutex()
     private val scanListeners = CopyOnWriteArrayList<suspend (Library, ScanResult) -> Unit>()
 
@@ -251,22 +266,104 @@ class LibraryService(private val store: Store, private val volumes: Volumes = Vo
         val clean = name.trim()
         if (clean.isEmpty() || clean.length > 100) throw DomainException("library.error.name", DomainException.Kind.BAD_REQUEST)
         if (folders.isEmpty()) throw DomainException("library.error.noFolder", DomainException.Kind.BAD_REQUEST)
-        val paths = io { folders.map { folder ->
-            val path = runCatching { Paths.get(folder.trim()).toAbsolutePath().normalize() }.getOrNull()
-            if (path == null || !path.isDirectory()) throw DomainException("library.error.folder", DomainException.Kind.BAD_REQUEST)
-            // Opening it now also makes macOS ask for its permission, the first time.
-            if (!readable(path)) throw DomainException("library.error.noAccess", DomainException.Kind.BAD_REQUEST)
-            path.toRealPath().toString()
-        } }
+        val paths = io { folders.map(::checkedFolder) }
         return store.run {
             if (libraryByName(clean) != null) throw DomainException("library.error.exists", DomainException.Kind.CONFLICT)
             // A video belongs to one library, so folders of two libraries never overlap.
-            val used = libraries().flatMap { it.folders }.map { Paths.get(it) }
-            if (paths.map { Paths.get(it) }.any { new -> used.any { new.startsWith(it) || it.startsWith(new) } }) {
-                throw DomainException("library.error.folderUsed", DomainException.Kind.CONFLICT)
-            }
+            refuseOverlap(paths, libraries().flatMap { it.folders })
             addLibrary(clean, kind, paths)
         }
+    }
+
+    /** The real path of a folder typed for a library, if it is one the server can open. */
+    private fun checkedFolder(typed: String): String {
+        val path = runCatching { Paths.get(typed.trim()).toAbsolutePath().normalize() }.getOrNull()
+        if (path == null || !path.isDirectory()) throw DomainException("library.error.folder", DomainException.Kind.BAD_REQUEST)
+        // Opening it now also makes macOS ask for its permission, the first time.
+        if (!readable(path)) throw DomainException("library.error.noAccess", DomainException.Kind.BAD_REQUEST)
+        return path.toRealPath().toString()
+    }
+
+    private fun refuseOverlap(new: List<String>, used: List<String>) {
+        val taken = used.map { Paths.get(it) }
+        if (new.map { Paths.get(it) }.any { path -> taken.any { path.startsWith(it) || it.startsWith(path) } }) {
+            throw DomainException("library.error.folderUsed", DomainException.Kind.CONFLICT)
+        }
+    }
+
+    // ---- A folder in a new place (phase 2, train C; specs/drives.md) -------------------------------
+
+    private fun there(folder: String): Boolean = !(isWindowsPath(folder) && !windows) && Paths.get(folder).isDirectory()
+
+    /** The folders of [library] that cannot be found now: those [locateFolder] can point elsewhere. */
+    suspend fun missingFolders(library: Library): List<String> = io { library.folders.filterNot(::there) }
+
+    /** Folders on the mounted volumes at the same path inside the volume as [folder] had on its own. */
+    suspend fun suggestedFolders(libraryId: Long, folder: String): List<String> {
+        val inside = store.run { foldersWithVolume() }.firstOrNull { it.libraryId == libraryId && it.path == folder }?.volumePath ?: return emptyList()
+        return io {
+            val names = inside.split(*if (isWindowsPath(folder)) charArrayOf('\\', '/') else charArrayOf('/')).filter { it.isNotEmpty() }
+            volumes.mounts().mapNotNull { mount -> runCatching { names.fold(mount) { path, name -> path.resolve(name) }.takeIf { it.isDirectory() }?.toString() }.getOrNull() }
+        }
+    }
+
+    /**
+     * Points the missing folder [from] of a library at [to]. Every item of the folder must be there:
+     * at the same path inside it with the same size and first and last megabyte, or the same size and
+     * contents under another name. Then the items keep their IDs (and so history and marks) and the
+     * library is scanned; otherwise nothing changes. Nothing is ever removed, and files are only read.
+     */
+    suspend fun locateFolder(libraryId: Long, from: String, to: String): FolderMatch {
+        val match = scanLock.withLock {
+            val library = library(libraryId)
+            if (from !in library.folders) throw DomainException("library.error.notFound", DomainException.Kind.NOT_FOUND)
+            if (io { there(from) }) throw DomainException("library.error.folderPresent", DomainException.Kind.CONFLICT)
+            val new = io { checkedFolder(to) }
+            val others = libraries().flatMap { l -> l.folders.filter { l.id != libraryId || it != from } }
+            refuseOverlap(listOf(new), others)
+            // A folder of this library inside the missing one keeps its own items.
+            val nested = library.folders.filter { it != from && it.length > from.length }
+            val items = store.run { items(libraryId) }.mapNotNull { item ->
+                namesInside(item.path, from)?.takeIf { nested.none { namesInside(item.path, it) != null } }?.let { item to relativeKey(it) }
+            }
+            val (match, paths) = io { match(items, new, walk(library.copy(folders = listOf(new))).found) }
+            if (match.accepted) {
+                val volume = io { volumes.identify(Paths.get(new)) }
+                store.run { relocateFolder(libraryId, from, new, paths, volume) }
+            }
+            match
+        }
+        return if (match.accepted) match.copy(scan = scan(libraryId)) else match
+    }
+
+    private fun match(items: List<Pair<StoredItem, String>>, folder: String, found: Map<String, Found>): Pair<FolderMatch, Map<Long, String>> {
+        val byPlace = found.values.associateBy { relativeKey(namesInside(it.path, folder).orEmpty()) }
+        val prints = HashMap<String, String?>()
+        fun print(path: String) = prints.getOrPut(path) { fingerprintOf(Paths.get(path)) }
+        // An item never fingerprinted is known by its place and size only.
+        fun same(item: StoredItem, file: Found) = file.size == item.item.size && (item.fingerprint == null || print(file.path) == item.fingerprint)
+        val paths = LinkedHashMap<Long, String>()
+        val taken = HashSet<String>()
+        for ((item, place) in items) {
+            val file = byPlace[place]?.takeIf { it.path !in taken && same(item, it) } ?: continue
+            paths[item.item.id] = file.path
+            taken += file.path
+        }
+        var renamed = 0
+        val bySize = found.values.groupBy { it.size }
+        val notFound = mutableListOf<String>()
+        for ((item, place) in items) {
+            if (item.item.id in paths) continue
+            val file = item.fingerprint?.let { bySize[item.item.size]?.firstOrNull { it.path !in taken && same(item, it) } }
+            if (file == null) {
+                notFound += place
+                continue
+            }
+            paths[item.item.id] = file.path
+            taken += file.path
+            renamed++
+        }
+        return FolderMatch(paths.size, renamed, notFound) to paths
     }
 
     /** Removes a library and what the server knows about its items; the files stay where they are. */
@@ -351,7 +448,10 @@ class LibraryService(private val store: Store, private val volumes: Volumes = Vo
         return library(library.id)
     }
 
-    private fun under(path: String, folder: String): Boolean = Paths.get(path).startsWith(Paths.get(folder))
+    private fun under(path: String, folder: String): Boolean =
+        // On macOS a Windows path is one long name: without this, a moved server's items would be removed.
+        if (movedServers && !windows && isWindowsPath(folder)) namesInside(path, folder) != null
+        else Paths.get(path).startsWith(Paths.get(folder))
 
     /**
      * Items whose file vanished from a present folder, matched to where the same file is now: same

@@ -14,6 +14,7 @@ okf_version: "0.2"
 * [Administration from the home network](network-admin.md) - Phase 2, build flag B: a few administration tasks from a browser on the home network, off until a passphrase is set and it is turned on at the server computer.
 * [Several servers per client](several-servers.md) - Phase 2, build flag B: the phone, TV and desktop client apps keep several paired servers, each with its own pinned key, credential, addresses, profile choice and focus, and switch between them without pairing again.
 * [Backup, restore and moving a server](backup-restore.md) - Phase 2, build flag C: daily and before-update backups of the server's data, restore from the dashboard, and a passphrase-encrypted export that moves the server to another computer, with clients refusing a second copy.
+* [Drives, moved servers and network shares](drives.md) - Phase 2, build flag C: Locate Drive on the dashboard, the note about network shares, what the Windows firewall rule still needs, and how drives are validated.
 * [App updates](app-updates.md) - How KS StreamFlix finds a newer version of itself on GitHub, shows it in Settings and installs it, using the suite's shared app-update helpers.
 
 # Plans

@@ -3,10 +3,12 @@ package com.ks.streamflix.plugins.web
 import com.ks.streamflix.api.ApiV1
 import com.ks.streamflix.api.Item
 import com.ks.streamflix.api.ItemKind
+import com.ks.streamflix.api.Library
 import com.ks.streamflix.api.LibraryKind
 import com.ks.streamflix.api.Trains
 import com.ks.streamflix.api.User
 import com.ks.streamflix.server.domain.DomainException
+import com.ks.streamflix.server.domain.FolderMatch
 import com.ks.streamflix.server.http.SessionPrincipal
 import com.ks.streamflix.server.lang.Language
 import com.ks.streamflix.server.lang.Strings
@@ -39,11 +41,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** Plugin `web`: setup, sign-in, libraries, browsing and playing in a browser. */
-class WebPlugin(private val trainA: Boolean = Trains.A) : ServerPlugin {
+class WebPlugin(private val trainA: Boolean = Trains.A, private val trainC: Boolean = Trains.C) : ServerPlugin {
     override val id = "web"
 
     override fun install(context: PluginContext) {
-        val pages = Pages(context.core, context.strings, trainA)
+        val pages = Pages(context.core, context.strings, trainA, trainC)
         context.routes {
             authenticate(SESSION_AUTH, optional = true) { pages.routes(this) }
         }
@@ -51,7 +53,7 @@ class WebPlugin(private val trainA: Boolean = Trains.A) : ServerPlugin {
 }
 
 
-private class Pages(private val core: Core, private val strings: Strings, private val trainA: Boolean) {
+private class Pages(private val core: Core, private val strings: Strings, private val trainA: Boolean, private val trainC: Boolean) {
 
     private fun ApplicationCall.lang() = Language.resolve(request.cookies[LANG_COOKIE], request.headers[HttpHeaders.AcceptLanguage])
     private fun ApplicationCall.user(): User? = principal<SessionPrincipal>()?.user
@@ -122,7 +124,7 @@ private class Pages(private val core: Core, private val strings: Strings, privat
         // Folder browsing and path suggestions for "Add a library": the owner on this computer only.
         get("/folders") {
             if (call.principal<SessionPrincipal>()?.admin != true) return@get call.respondText("", status = HttpStatusCode.Forbidden)
-            val listing = withContext(Dispatchers.IO) { listFolders(call.request.queryParameters["path"].orEmpty()) }
+            val listing = withContext(Dispatchers.IO) { listFolders(call.request.queryParameters["path"].orEmpty(), shares = trainC) }
             call.response.header(HttpHeaders.CacheControl, "no-store")
             call.respondText(ApiV1.json.encodeToString(FolderListing.serializer(), listing), ContentType.Application.Json)
         }
@@ -165,6 +167,44 @@ private class Pages(private val core: Core, private val strings: Strings, privat
                 call.respondRedirect("/")
             } catch (e: DomainException) {
                 call.home(e.code, null)
+            }
+        }
+
+        // "Locate Drive" (phase 2, train C): the administrator on this computer only.
+        if (trainC) {
+            get("/libraries/{id}/locate") {
+                call.signedIn() ?: return@get
+                if (call.principal<SessionPrincipal>()?.admin != true) return@get call.respondText("", status = HttpStatusCode.Forbidden)
+                val id = call.parameters["id"]?.toLongOrNull() ?: -1
+                try {
+                    val library = core.libraries.library(id)
+                    val folder = call.request.queryParameters["n"]?.toIntOrNull()?.let(library.folders::getOrNull)
+                    if (folder == null || folder !in core.libraries.missingFolders(library)) return@get call.respondRedirect("/")
+                    call.locatePage(library, folder, null, null)
+                } catch (e: DomainException) {
+                    call.home(e.code, null)
+                }
+            }
+            post("/libraries/{id}/locate") {
+                call.signedIn() ?: return@post
+                val form = call.form() ?: return@post
+                if (call.principal<SessionPrincipal>()?.admin != true) return@post call.respondText("", status = HttpStatusCode.Forbidden)
+                val id = call.parameters["id"]?.toLongOrNull() ?: -1
+                val from = form["from"].orEmpty()
+                try {
+                    val library = core.libraries.library(id)
+                    val match = try {
+                        core.libraries.locateFolder(id, from, form["folder"].orEmpty())
+                    } catch (e: DomainException) {
+                        if (from !in library.folders) throw e
+                        return@post call.locatePage(library, from, e.code, null)
+                    }
+                    val scan = match.scan ?: return@post call.locatePage(library, from, null, match)
+                    val lang = call.lang()
+                    call.home(null, t(lang, "web.locate.done", mapOf("files" to match.files, "renamed" to match.renamed)) + " " + scannedText(lang, scan))
+                } catch (e: DomainException) {
+                    call.home(e.code, null)
+                }
             }
         }
 
@@ -326,6 +366,7 @@ private class Pages(private val core: Core, private val strings: Strings, privat
         val devices = if (admin) core.auth.devices() else emptyList()
         val users = if (admin) core.auth.users() else emptyList()
         val unreadable = if (user.owner) libraries.associate { it.id to core.libraries.unreadableFolders(it) } else emptyMap()
+        val lost = if (trainC && admin) libraries.associate { it.id to core.libraries.missingFolders(it) } else emptyMap()
         page(t(lang, "web.libraries.heading")) {
             append("<h1>").esc(t(lang, "web.libraries.heading")).append("</h1>")
             error?.let { append("<p class=error role=alert>").esc(t(lang, it)).append("</p>") }
@@ -341,6 +382,10 @@ private class Pages(private val core: Core, private val strings: Strings, privat
                     it.take(3).forEach { path -> append("<code>").esc(path).append("</code>") }
                     if (it.size > 3) append("<code>…</code>")
                     append("<span class=muted>").esc(t(lang, "web.library.unreadableHelp")).append("</span></div>")
+                }
+                lost[library.id]?.forEach { folder ->
+                    append("<div class=cant role=alert><b class=error>").esc(t(lang, "web.locate.missing")).append("</b><code>").esc(folder).append("</code>")
+                    append("<a href=\"/libraries/${library.id}/locate?n=${library.folders.indexOf(folder)}\">").esc(t(lang, "web.locate.title")).append("…</a></div>")
                 }
                 if (user.owner) {
                     append("<form method=post action=\"/libraries/${library.id}/scan\"><button class=secondary>")
@@ -381,8 +426,38 @@ private class Pages(private val core: Core, private val strings: Strings, privat
                 field(t(lang, "web.library.folder"), "<input name=folder id=folder required list=folder-list autocomplete=off spellcheck=false placeholder=\"${escaped(example)}\">")
                 if (admin) folderBrowser(lang)
                 append("<p class=muted>").esc(t(lang, "web.library.folderHint", mapOf("example" to example))).append("</p>")
+                if (trainC) append("<p class=muted>").esc(t(lang, "web.library.shares")).append("</p>")
                 append("<button>").esc(t(lang, "common.add")).append("</button></form>")
             }
+        }
+    }
+
+    /** Where is [folder] of [library] now? With [refused], the folder tried did not match. */
+    private suspend fun ApplicationCall.locatePage(library: Library, folder: String, error: String?, refused: FolderMatch?) {
+        val lang = lang()
+        val suggested = core.libraries.suggestedFolders(library.id, folder).take(10)
+        val status = if (error != null || refused != null) HttpStatusCode.Conflict else HttpStatusCode.OK
+        page(t(lang, "web.locate.title"), status) {
+            append("<h1>").esc(t(lang, "web.locate.title")).append(": ").esc(library.name).append("</h1>")
+            error?.let { append("<p class=error role=alert>").esc(t(lang, it)).append("</p>") }
+            refused?.let {
+                append("<div class=cant role=alert><b class=error>").esc(t(lang, "web.locate.refused", mapOf("missing" to it.notFound.size, "files" to it.files))).append("</b>")
+                it.notFound.take(10).forEach { path -> append("<code>").esc(path).append("</code>") }
+                if (it.notFound.size > 10) append("<code>…</code>")
+                append("</div>")
+            }
+            append("<p>").esc(t(lang, "web.locate.intro", mapOf("folder" to folder))).append("</p>")
+            append("<form method=post action=\"/libraries/${library.id}/locate\" class=stack><input type=hidden name=from value=\"").esc(folder).append("\">")
+            val value = suggested.singleOrNull().orEmpty()
+            field(t(lang, "web.library.folder"), "<input name=folder id=folder required list=folder-list autocomplete=off spellcheck=false value=\"${escaped(value)}\">")
+            if (suggested.size > 1) {
+                append("<p class=muted>").esc(t(lang, "web.locate.suggested")).append("</p>")
+                suggested.forEach { append("<code>").esc(it).append("</code>") }
+            }
+            folderBrowser(lang)
+            append("<p class=muted>").esc(t(lang, "web.library.shares")).append("</p>")
+            append("<button>").esc(t(lang, "web.locate.submit")).append("</button></form>")
+            append("<p><a href=\"/\">").esc(t(lang, "web.libraries.heading")).append("</a></p>")
         }
     }
 
@@ -421,7 +496,7 @@ private class Pages(private val core: Core, private val strings: Strings, privat
         append("<datalist id=folder-list></datalist><div><button type=button class=secondary id=browse>").esc(t(lang, "web.folder.browse")).append("</button></div>")
         append("<div id=browser class=browser hidden></div><script>(()=>{")
         append("const input=document.getElementById('folder'),list=document.getElementById('folder-list'),box=document.getElementById('browser');")
-        append("const T={up:${js("web.folder.up")},empty:${js("web.folder.empty")},denied:${js("library.error.noAccess")}};")
+        append("const T={up:${js("web.folder.up")},empty:${js("web.folder.empty")},denied:${js("library.error.noAccess")}${if (trainC) ",share:${js("web.folder.share")}" else ""}};")
         append("const get=async p=>{const r=await fetch('/folders?path='+encodeURIComponent(p));if(!r.ok)throw new Error(r.status);return r.json()};")
         append("let timer,last=0;input.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(async()=>{const n=++last;try{const d=await get(input.value);if(n!==last)return;")
         append("list.replaceChildren(...d.folders.map(f=>{const o=document.createElement('option');o.value=f.path;return o}))}catch(e){}},250)});")
@@ -430,6 +505,7 @@ private class Pages(private val core: Core, private val strings: Strings, privat
         append("const show=async p=>{let d;try{d=await get(p)}catch(e){return}input.value=d.path;const parts=[note(d.path,'muted')];")
         append("if(d.parent)parts.push(row('\u2191 '+T.up,()=>show(d.parent),'secondary'));d.roots.filter(r=>r!==d.path&&d.roots.length>1).forEach(r=>parts.push(row(r,()=>show(r),'secondary')));")
         append("if(d.denied)parts.push(note(T.denied,'error'));else if(!d.folders.length)parts.push(note(T.empty,'muted'));")
+        if (trainC) append("if(d.share)parts.push(note(T.share,'muted'));")
         append("d.folders.forEach(f=>parts.push(row(f.name,()=>show(f.path))));box.replaceChildren(...parts);box.hidden=false};")
         append("document.getElementById('browse').onclick=()=>{if(box.hidden)show(input.value);else box.hidden=true}})()</script>")
     }

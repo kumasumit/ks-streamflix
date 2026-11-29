@@ -18,6 +18,9 @@ interface Volumes {
     /** Where the volume [id] is mounted now, or null. */
     fun mountOf(id: String): Path?
 
+    /** The places where volumes are mounted now: where a folder from another computer may be. */
+    fun mounts(): List<Path> = emptyList()
+
     companion object {
         /** This computer's volumes: Windows volume serial numbers, macOS volume UUIDs; none elsewhere. */
         fun system(): Volumes {
@@ -46,7 +49,9 @@ private object WindowsVolumes : Volumes {
         return id to root.relativize(folder.toAbsolutePath()).toString()
     }
 
-    override fun mountOf(id: String): Path? = FileSystems.getDefault().rootDirectories.firstOrNull { serial(it) == id }
+    override fun mountOf(id: String): Path? = mounts().firstOrNull { serial(it) == id }
+
+    override fun mounts(): List<Path> = FileSystems.getDefault().rootDirectories.toList()
 }
 
 /** macOS: the volume UUID from `diskutil`, for external drives mounted under /Volumes. */
@@ -73,7 +78,9 @@ private object MacVolumes : Volumes {
         return id to mount.relativize(path).toString()
     }
 
-    override fun mountOf(id: String): Path? = runCatching {
-        Files.list(volumesRoot).use { s -> s.filter { it.isDirectory() }.toList() }.firstOrNull { uuidOf(it) == id }
-    }.getOrNull()
+    override fun mountOf(id: String): Path? = mounts().firstOrNull { uuidOf(it) == id }
+
+    override fun mounts(): List<Path> = runCatching {
+        Files.list(volumesRoot).use { s -> s.filter { it.isDirectory() }.toList() }
+    }.getOrDefault(emptyList())
 }
