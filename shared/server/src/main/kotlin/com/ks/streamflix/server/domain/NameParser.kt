@@ -29,9 +29,6 @@ object NameParser {
     private val crossRegex = Regex("""(?i)(?<![a-z0-9])([0-9]{1,2})x([0-9]{1,3})(?![0-9])""")
     private val seasonFolderRegex = Regex("""(?i)^(?:season|series|s)[ ._-]*([0-9]{1,2})$""")
 
-    /** A season at the end of a series name, as release folders write it: `Show S01`, `Show Season 2`. */
-    private val trailingSeasonRegex = Regex("""(?i)[ ._(\[-]+(?:s[0-9]{1,2}|season[ ._-]*[0-9]{1,2})[)\]]?$""")
-
     /** Words that start the release details of a name (quality, source, codec); the title ends before them. */
     private val tags = setOf(
         "2160p", "1080p", "1080i", "720p", "576p", "480p", "4k", "uhd", "hdr", "hdr10", "dv",
@@ -80,16 +77,12 @@ object NameParser {
         val before = clean(stem.substring(0, match.range.first))
         val after = cutAtTags(clean(stem.substring(match.range.last + 1)), title = false)
         val folders = segments.dropLast(1).filterNot { seasonFolderRegex.matches(it.trim()) }
-        val series = folders.firstOrNull()?.let { withoutSeason(titleAndYear(it).first) }?.takeIf { it.isNotEmpty() }
-            ?: before.let(::cutAtTags).let(::withoutSeason).takeIf { it.isNotEmpty() }
+        val series = folders.firstOrNull()?.let { titleAndYear(it).first }?.takeIf { it.isNotEmpty() }
+            ?: before.let(::cutAtTags).takeIf { it.isNotEmpty() }
             ?: stem
         val title = after.ifEmpty { "$series S%02dE%02d".format(season, episode) }
         return ParsedName(ItemKind.EPISODE, title, null, series, season, episode)
     }
-
-    /** [name] without a season at its end, so each season's folder belongs to one series. */
-    private fun withoutSeason(name: String): String =
-        trailingSeasonRegex.replace(name, "").trim(' ', '-', '.').ifEmpty { name }
 
     /** The title and year in a name such as `Film.Name.2019.1080p` or `Film Name (2019)`. */
     private fun titleAndYear(name: String): Pair<String, Int?> {
