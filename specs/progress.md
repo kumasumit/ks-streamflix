@@ -17,7 +17,7 @@ Updated 2026-11-29. How it is kept: KS-Suite [working method](https://github.com
 
 - **Production:** `v1.3.1` (all four builds, 2026-11-27); `main` is at its commit `e3293cc`.
 - **`v1.4.0` did not publish:** the tag is on `dev` commit `582e11b`, which is not on `main`, so the release run [46038589029](https://github.com/kumasumit/ks-streamflix/actions/runs/46038589029) stopped at its version check. The tag stays; the changes since `v1.3.1` (bundled FFmpeg among them) are unreleased.
-- **ks-utility:** `v0.19.0` on `dev`.
+- **ks-utility:** `v0.20.0` on `dev`.
 - **DEV build and release pull request:** see below; the pull request from `dev` to `main` is open, not merged.
 
 ## DEV build 1.5.0 (2026-11-29)

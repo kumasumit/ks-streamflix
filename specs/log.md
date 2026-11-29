@@ -1,4 +1,5 @@
 # 2026-11-29
+* **Update**: `ks-utility` moved to `v0.20.0` (release checks; the DEV rehearsal refused the old pin).
 * **Update**: [Constraints](constraints.md): network, ports and discovery as built (investigation), the Android 17 local network permission gap, and what is only proposed.
 * **Update**: README, [constraints](constraints.md), [dev variant](dev-variant.md), [media server plan](media-server-plan.md), [per-platform plan](plan-per-platform.md), [dependencies](dependencies.md) and [Phase 1](plan-phase1-security.md) follow phase 1; the open review items are listed in the phase 1 plan.
 * **Update**: [Phase 1](plan-phase1-security.md) transcoding: the encoder is found at start by a test encode; Quick Sync is no longer tried (not built) and `libx264` only if an installed FFmpeg lists it; the software fallback is in the bundle (VideoToolbox with software allowed on macOS, Media Foundation on Windows), and a clear error says when video cannot be converted. The bundled-FFmpeg test checks the software fallback encodes.
