@@ -155,7 +155,7 @@ fun PlayerScreen(request: PlayRequest, isTv: Boolean, newEngine: () -> PlaybackE
                 if (state.audioTracks.size > 1) {
                     val audio = state.audioTracks.firstOrNull { it.selected }
                     // Down on the remote, or a tap here, picks the next audio track.
-                    Text("♪ " + (audio?.label ?: audio?.language ?: "–") + "  (${state.audioTracks.indexOf(audio) + 1}/${state.audioTracks.size})",
+                    Text("♪ " + (listOfNotNull(audio?.language, audio?.label).joinToString(" · ").ifEmpty { "–" }) + "  (${state.audioTracks.indexOf(audio) + 1}/${state.audioTracks.size})",
                         color = Color.White, modifier = Modifier.clickable { nextAudio() })
                 }
             }
