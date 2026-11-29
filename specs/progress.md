@@ -7,11 +7,11 @@ tags: [plan, progress, tracker]
 
 # Progress
 
-Updated 2026-11-28. How it is kept: KS-Suite [working method](https://github.com/kumasumit/ks-suite/blob/dev/specs/working-method.md#checkpoints).
+Updated 2026-11-29. How it is kept: KS-Suite [working method](https://github.com/kumasumit/ks-suite/blob/dev/specs/working-method.md#checkpoints).
 
 ## Phase
 
-**Paused** (owner, 2026-11-28) until JaiPlayer is complete and the owner authorizes StreamFlix. DEV build 1.4.1 is made and checked.
+In the suite's active group (authorized by the owner 2026-11-29). The phone and Google TV player runs on KS JaiPlayer's playback module ([Playback engine](playback-engine.md)); DEV build 1.5.0 is made and checked on the Pixel 11 and the Lumio TV. Waiting for the owner's manual test and approval.
 
 ## Releases
 
@@ -20,7 +20,30 @@ Updated 2026-11-28. How it is kept: KS-Suite [working method](https://github.com
 - **ks-utility:** `v0.19.0` on `dev`.
 - **DEV build and release pull request:** see below; the pull request from `dev` to `main` is open, not merged.
 
-## DEV build 1.4.1 (2026-11-28)
+## DEV build 1.5.0 (2026-11-29)
+
+[Run 46231077081](https://github.com/kumasumit/ks-streamflix/actions/runs/46231077081), commit `05da348` (all four builds succeeded): the player on JaiPlayer's playback module (submodule `ks-jaiplayer/` at `a926a89`). Later commits change only the release version checks (`04f8cba`, `7c5319e`), not the apps.
+
+**APK size:** phone 3.17 MB, Google TV 3.17 MB, against 1.96 MB in v1.3.1 (+1.2 MB, the module's FFmpeg AC-3 / E-AC-3 decoder).
+
+**Device check passed** (DEV beside production 1.3.1 on both; DEV server on the Mac):
+- Pixel 11: sign in, browse, play, seek, pause, resume from where it stopped, subtitles, audio track change (Hindi → English), the Dolby (AC-3) film plays with sound (the Pixel's Dolby decoder fails; the module's fallback keeps sound), a file needing transcoding (AVI, MS-MPEG4 → H.264 HLS), back to the library with progress saved.
+- Lumio Google TV (remote keys): the same; resume carried over from the Pixel; AC-3 in 5.1.
+- Production 1.3.1 opens beside DEV and does not see the DEV server.
+
+**Found, not fixed (outside the player):**
+- StreamFlix has no "next episode"; not built.
+- TV detail page: with many subtitle tracks (53) the chip row overflows and the Play / Resume button's label is hidden (still focused and works).
+- TV sign-in: Down does not move from the name field to the password field.
+- The Pixel could not reach the Mac's server over Wi-Fi (no discovery, no connection; the Mac's firewall is off, the TV reached it), so it was tested through `adb reverse`.
+
+**Release protections** (after JaiPlayer 1.12.0 shipped a DEV version): a production build takes its version from the tag only, and a check after every release packaging task fails the build before publishing when a file reports `-dev` or another version ([DEV builds](dev-variant.md)). Proven locally with production 1.5.0.
+
+**Tests:** `./gradlew check` and `ks-suite-check` pass. CI: see the pull request.
+
+**Not checked (the owner):** the Windows `.msi`, the macOS DEV window and tray, your own films and use.
+
+## DEV build 1.4.1 (2026-11-28, replaced by 1.5.0)
 
 [Run 46139536537](https://github.com/kumasumit/ks-streamflix/actions/runs/46139536537), commit `88cc38e` (all four builds succeeded; [CI](https://github.com/kumasumit/ks-streamflix/actions/runs/46139535334) passed on it). It replaces the first one (run 46134989162, `35b9ef5`): a DEV build's Settings now shows its version, and DEV no longer turns start at login on by itself.
 
@@ -43,14 +66,15 @@ Updated 2026-11-28. How it is kept: KS-Suite [working method](https://github.com
 
 ## Pending
 
-- [KS JaiPlayer as the default player](plan-jaiplayer-default.md): approved, not started; **on hold** (owner, 2026-11-28).
+- [KS JaiPlayer as the default player](plan-jaiplayer-default.md): on hold; replaced by the [playback engine](playback-engine.md) on JaiPlayer's module.
+- Before a production release: JaiPlayer tags the module (`playback-v1.0.0`) and StreamFlix moves its pin to that tag; JaiPlayer's `be62c80` adds HLS to the module itself.
 - [Per-platform optimization plan](plan-per-platform.md): steps 1–4 built (step 4 unreleased), step 5 onwards open.
 
 ## Decisions and blockers
 
-- Open (owner): the scope of the approved plan, and how StreamFlix uses JaiPlayer's playback (KS-Suite [progress](https://github.com/kumasumit/ks-suite/blob/dev/specs/progress.md#open-decisions-for-the-owner)).
+- Decided (owner, 2026-11-29): the phone and TV player runs on JaiPlayer's playback module; no hand-off to the JaiPlayer app; desktop unchanged.
 - The four `DEV_*` secrets are set (2026-11-28).
 
 ## Next action
 
-Wait for the owner's authorization. Then integrate JaiPlayer's playback module per a specification from Claude Chat; the hand-off [plan](plan-jaiplayer-default.md) is on hold until then. [Pull request #1](https://github.com/kumasumit/ks-streamflix/pull/1) stays open and unmerged: no merge, tag or release without the owner's approval.
+The owner tests DEV build 1.5.0 by hand and approves (or not) [pull request #1](https://github.com/kumasumit/ks-streamflix/pull/1), naming the platforms. Never merge, tag or release without that approval.
