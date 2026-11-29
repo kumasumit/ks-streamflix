@@ -111,6 +111,8 @@ Owner's rule (relayed 2026-11-29): delete none while JaiPlayer or StreamFlix dev
 |---|---|---|
 | Mac | session scratch folder `…/6d4008fb-d311-42c8-ab6f-1e3410fe7051/scratchpad/`: `tm/` (4 test videos, 2 subtitle files), `tdata/` (test server data), `drive.dmg` | 2026-11-29 |
 | Mac | `~/Downloads/ks-test-films/` (Sintel Dolby samples, HDR10 samples): used by StreamFlix tests; who added it is to be confirmed, so leave it | 2026-11-28 |
+| Mac | the same scratch folder: `tm/album/`, `tm/photos/`, `tm/hdr/` (copies of two `ks-test-films` samples), `tm/nx/` and `tm/chap.txt`, `ph/`, `heic/`, `pdrive.dmg`, `rel/`, `tdata2/`–`tdata4/`, `dl-e361011/` | 2026-11-29/30 |
+| Emulators (`ks-tv-36`, `ks-phone-36`) | DEV test builds and `/sdcard/ui.xml` | 2026-11-30 |
 | Pixel 11 | `/sdcard/ui.xml` (screen dump of the test script) | 2026-11-29 |
 | Lumio TV | `/sdcard/ui.xml` (screen dump of the test script) | 2026-11-29 |
 
@@ -155,6 +157,14 @@ Owner, once the Photos DEV build [46295761840](https://github.com/kumasumit/ks-s
 **Train 2A so far (flag A):** the phone and TV player gets the paired server’s key and checks it on every request (sign-in header in place of a stream link, subtitles included); the device profile comes from the engine’s `capabilities()`; a format the device cannot play is asked for once more, converted (`PlaybackRequest.convert`); untrusted, refused and unreachable servers have their own messages. Checked with the flag off and on (module tests, desktop client tests) and on the TV emulator with the flag on: an AC-3 film direct with both audio tracks, an HEVC HDR file converted after the emulator’s decoder failed. Open in 2A: the Server / Client split, the desktop client, Watch Next, media session, Picture-in-Picture, the message for older apps, and the Skip intro items below.
 
 **Skip intro and Next episode (flag A, 2026-11-30; [plan](plan-skip-intro-next.md)):** *built* - the `playback-marks` server plugin (chapter names in English and Hindi; our own fingerprint comparing a season’s first 10 and last 8 minutes; the owner’s marks per episode or season on the dashboard; its own database, schema 1; works only while nobody is streaming) and client plugin; in the phone and TV player the Skip intro and Skip recap buttons, the Next episode card (10 s countdown, 20 s before the end without credits), Watch credits, “Are you still watching?”, and the two settings. The bundled FFmpeg gains the `pcm_s16le` encoder and muxer. *Decisions* (to confirm): the settings are kept on the device (profiles come in 2B); an intro skipped on one episode is skipped on the following ones as each reaches it (a cold open still plays); “three episodes with no input” asks at the start of the fourth; the episode left at its credits counts as watched. *Not built*: Next in the media notification (no media session yet), the buttons in the browser pages and the desktop client (not built yet). *Checked*: `./gradlew check` with the flag off; with it on, client and plugin tests and both debug APKs; on generated audio, ten episodes’ intros and credits within 2 s in at least nine. *Not checked*: any device or emulator (remote focus included), real series (accuracy, and the time a full season takes), Skip landing within 1 s on devices.
+
+## Night checks (2026-11-30)
+
+- **Installed `e361011` build, own test data on the Mac:** photo formats (HEIC included) shown upright without location, originals refused; 10,000 photos scanned in 6.5 s while a video served; drive unplug 12 s, replug 14 s; direct, remux and conversion of an HDR and a Dolby film; a photo-library video served without its location.
+- **Phone emulator, same build:** pairing, timeline, folders, albums (empty), viewer with swipe, details and slideshow, photo-library video and a Dolby film played, Resume saved. The HDR film does not play there (flag A converts it).
+- **Fixed on `dev`:** a paired app that could not reach the server at start showed the pairing screen; it now stays signed in with “Try again”. On devices whose own decoders lack AC-3, the tested build has the film converted with one audio track; flag A plays it directly.
+- **Train 2A, TV emulator, flag A:** Skip intro (from a chapter), Next episode card and the next episode starting after its intro (`04cbf49`).
+- **Not tested:** the Pixel 11 (locked overnight) and the real Lumio TV (switched off): pending until the owner says so.
 
 ## Pending
 

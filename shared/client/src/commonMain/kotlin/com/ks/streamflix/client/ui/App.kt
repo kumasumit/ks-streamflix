@@ -121,6 +121,7 @@ import com.ks.streamflix.client.resources.common_language
 import com.ks.streamflix.client.resources.common_language_english
 import com.ks.streamflix.client.resources.common_language_hindi
 import com.ks.streamflix.client.resources.common_language_system
+import com.ks.streamflix.client.resources.common_retry
 import com.ks.streamflix.client.resources.common_settings
 import com.ks.streamflix.client.settings.LanguageChoice
 import com.ks.streamflix.client.settings.resolveLanguage
@@ -351,7 +352,14 @@ private fun HomeScreen(vm: AppViewModel, state: UiState) {
             }
             section.Content(open = { open(i.toLong(), it) }, focusId = restoreIn(i.toLong()), onFocused = onFocused)
         }
-        if (state.rows.isEmpty() && !state.busy) item { Muted(stringResource(Res.string.client_home_empty)) }
+        if (state.rows.isEmpty() && !state.busy) item {
+            // Nothing could be read (the server is off, or the network is): offered again, still paired.
+            if (state.error != null) {
+                val retry = remember { FocusRequester() }
+                if (vm.host.isTv) LaunchedEffect(Unit) { runCatching { retry.requestFocus() } }
+                OutlinedButton(onClick = vm::refreshHome, modifier = Modifier.focusRequester(retry).focusRing(PillShape)) { Text(stringResource(Res.string.common_retry)) }
+            } else Muted(stringResource(Res.string.client_home_empty))
+        }
         items(state.rows, key = { it.library.id }) { row ->
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val rowKey = LIBRARY_ROWS + row.library.id

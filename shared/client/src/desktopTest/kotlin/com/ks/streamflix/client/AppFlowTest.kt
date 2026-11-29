@@ -97,6 +97,14 @@ class AppFlowTest {
         val again = AppViewModel(TestHost(settings), listOf(WatchStateClient()))
         waitFor("home on restart") { again.state.value.screen == Screen.Home }
 
+        // A server that cannot be reached at start: still signed in, on the home screen, to try again.
+        val away = MemorySettings().apply {
+            putString(SettingKeys.SERVER, "http://127.0.0.1:1"); putString(SettingKeys.TOKEN, "kept")
+        }
+        val offline = AppViewModel(TestHost(away), emptyList())
+        waitFor("home with the error") { offline.state.value.screen == Screen.Home && offline.state.value.error == "client.error.unreachable" }
+        assertEquals("kept", away.getString(SettingKeys.TOKEN))
+
         vm.signOut()
         waitFor("signed out") { vm.state.value.screen == Screen.SignIn && settings.getString(SettingKeys.TOKEN) == null }
     }

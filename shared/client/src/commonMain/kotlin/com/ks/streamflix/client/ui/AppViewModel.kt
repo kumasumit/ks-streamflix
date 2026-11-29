@@ -125,7 +125,9 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
                 j.invokeOnCompletion {
                     if (_state.value.screen == Screen.Loading) {
                         val error = _state.value.error
-                        show(signInScreen(), root = true)
+                        // Still paired (a refused token is removed above): a server that cannot be
+                        // reached now is no reason to pair again, so the home screen offers another try.
+                        show(if (settings.getString(SettingKeys.TOKEN) != null) Screen.Home else signInScreen(), root = true)
                         _state.update { it.copy(error = error) }
                     }
                 }
