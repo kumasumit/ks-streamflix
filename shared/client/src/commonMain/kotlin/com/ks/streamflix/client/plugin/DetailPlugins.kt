@@ -145,7 +145,7 @@ class SubtitlesPlugin : ClientPlugin {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(stringResource(Res.string.client_subtitles_heading), style = MaterialTheme.typography.titleSmall)
                     // One row however many tracks a file has (some have 50): it scrolls sideways and follows the remote's focus.
-                    val choices = listOf<Pair<String?, String>>(null to stringResource(Res.string.client_subtitles_off)) + tracks.map { it.id to it.label }
+                    val choices = listOf<Pair<String?, String>>(null to stringResource(Res.string.client_subtitles_off)) + tracks.map { it.id to listOfNotNull(it.language, it.label).distinct().joinToString(" · ") }
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(choices) { (id, label) -> ChoiceButton(label, chosen == id) { chosen = id } }
                     }

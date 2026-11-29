@@ -57,6 +57,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -97,9 +98,10 @@ import org.jetbrains.compose.resources.stringResource
 private const val SEEK_MS = 10_000L
 private const val PROGRESS_EVERY_MS = 10_000L
 private const val CONTROLS_HIDE_MS = 5_000L
+private const val ONE_PRESS_MS = 250L
 
 /** The speeds offered while watching. */
-private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f, 3f)
+private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f, 2.5f, 3f)
 
 /** A list to choose from, over the video. */
 private enum class Menu { Audio, Subtitles, Speed, Sound }
@@ -190,13 +192,19 @@ fun PlayerScreen(
         if (tracks.size > 1) engine.selectAudioTrack(tracks[(tracks.indexOfFirst { it.selected } + 1) % tracks.size].id)
         showControls()
     }
-    BackHandler {
+    // One Back, one step: the key event and the system's back call can both arrive for one press.
+    var backAt by remember { mutableLongStateOf(0L) }
+    fun back() {
+        val now = System.currentTimeMillis()
+        if (now - backAt < ONE_PRESS_MS) return
+        backAt = now
         when {
             menu != null -> { menu = null; showControls() }
             inOptions -> closeOptions()
             else -> exit()
         }
     }
+    BackHandler { back() }
 
     // `tick` is read so the controls hide by themselves.
     val recent = tick >= 0 && System.currentTimeMillis() - controlsShownAt < CONTROLS_HIDE_MS
@@ -205,6 +213,13 @@ fun PlayerScreen(
     Box(
         Modifier.fillMaxSize().background(Color.Black)
             .focusRequester(root)
+            // On a focused button Compose takes Back to leave the focus group, so a list or the row
+            // of choices is closed here, before the button sees the key.
+            .onPreviewKeyEvent { e ->
+                if (e.key != Key.Back || (menu == null && !inOptions)) return@onPreviewKeyEvent false
+                if (e.type == KeyEventType.KeyUp) back()
+                true
+            }
             .onKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
                 // In a list or the row of choices the arrows and OK belong to the focused button.
@@ -322,7 +337,7 @@ fun PlayerScreen(
             )
             val choices = when (open) {
                 Menu.Audio -> state.audioTracks.map { t ->
-                    Choice(listOfNotNull(t.language, t.label).joinToString(" · ").ifEmpty { t.id }, t.selected) { engine.selectAudioTrack(t.id) }
+                    Choice(trackName(t.language, t.label).ifEmpty { t.id }, t.selected) { engine.selectAudioTrack(t.id) }
                 }
                 Menu.Subtitles -> buildList {
                     // The server's subtitles when it lists them; else the file's own tracks.
@@ -330,11 +345,11 @@ fun PlayerScreen(
                     add(Choice(off, if (server.isNotEmpty()) subtitle == null else state.subtitleTracks.none { it.selected }) { subtitle = null; engine.selectSubtitleTrack(null) })
                     if (server.isNotEmpty()) {
                         server.forEach { s ->
-                            add(Choice(s.label, subtitle == s.url) { subtitle = s.url; engine.showSubtitle(ExternalSubtitle(s.url, s.language, s.label)) })
+                            add(Choice(trackName(s.language, s.label), subtitle == s.url) { subtitle = s.url; engine.showSubtitle(ExternalSubtitle(s.url, s.language, s.label)) })
                         }
                     } else {
                         state.subtitleTracks.forEach { t ->
-                            add(Choice(listOfNotNull(t.language, t.label).joinToString(" · ").ifEmpty { t.id }, t.selected) { engine.selectSubtitleTrack(t.id) })
+                            add(Choice(trackName(t.language, t.label).ifEmpty { t.id }, t.selected) { engine.selectSubtitleTrack(t.id) })
                         }
                     }
                 }
@@ -352,6 +367,9 @@ fun PlayerScreen(
         }
     }
 }
+
+/** A track as the lists show it: its language first, since files often give every track the same title. */
+private fun trackName(language: String?, label: String?) = listOfNotNull(language, label).distinct().joinToString(" · ")
 
 private fun speedLabel(speed: Float): String = (if (speed == speed.toInt().toFloat()) speed.toInt().toString() else speed.toString()) + "×"
 
