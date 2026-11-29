@@ -1,3 +1,6 @@
+# 2026-11-29
+- [JaiPlayer plan](plan-jaiplayer-default.md): on hold for good (owner): the built-in player runs on JaiPlayer’s playback module; no hand-off.
+
 # 2026-11-28
 - progress and [JaiPlayer plan](plan-jaiplayer-default.md): StreamFlix paused (owner); the hand-off plan is on hold; next, JaiPlayer's playback module once authorized.
 - progress: JaiPlayer is released first (owner); next, the JaiPlayer default-player plan after 1.12.0. Pull request #1 stays open.
