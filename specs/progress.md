@@ -11,7 +11,7 @@ Updated 2026-11-29. How it is kept: KS-Suite [working method](https://github.com
 
 ## Phase
 
-In the suite's active group (authorized by the owner 2026-11-29). The phone and Google TV player runs on KS JaiPlayer's playback module ([Playback engine](playback-engine.md)); DEV build 1.5.0 is made and checked on the Pixel 11 and the Lumio TV. Waiting for the owner's manual test and approval.
+**Paused** (owner, 2026-11-29) until JaiPlayer is stable and the owner explicitly authorizes StreamFlix development: no development, testing or new builds. Work done before the pause: the phone and Google TV player runs on KS JaiPlayer's playback module ([Playback engine](playback-engine.md)); DEV build 1.5.0 is made and checked on the Pixel 11 and the Lumio TV.
 
 ## Releases
 
@@ -76,4 +76,4 @@ In the suite's active group (authorized by the owner 2026-11-29). The phone and 
 
 ## Next action
 
-The owner tests DEV build 1.5.0 by hand and approves (or not) [pull request #1](https://github.com/kumasumit/ks-streamflix/pull/1), naming the platforms. Never merge, tag or release without that approval.
+Wait for the owner's explicit authorization of StreamFlix development (after JaiPlayer is stable). [Pull request #1](https://github.com/kumasumit/ks-streamflix/pull/1) stays open and unmerged; no merge, tag, release or new build without the owner's approval.
