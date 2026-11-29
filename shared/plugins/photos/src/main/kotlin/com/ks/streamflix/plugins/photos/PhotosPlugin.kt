@@ -1,5 +1,7 @@
 package com.ks.streamflix.plugins.photos
 
+import com.ks.streamflix.server.plugin.StoredDatabase
+import com.ks.streamflix.server.plugin.StoredData
 import com.ks.streamflix.api.ImageKind
 import com.ks.streamflix.api.Item
 import com.ks.streamflix.api.ItemKind
@@ -54,6 +56,10 @@ class PhotosPlugin(
     private val cacheBytes: Long = PictureCache.DEFAULT_BYTES,
 ) : ServerPlugin {
     override val id = "photos"
+
+    // The pictures it made are kept under their photo's file, but cost nothing to make again.
+    override fun storedData(dir: java.nio.file.Path, secrets: com.ks.streamflix.secrets.ProtectedSecrets?) =
+        StoredData(databases = listOf(StoredDatabase("photos.db", PhotosDb.Schema)), replaced = listOf("cache"))
 
     private val lock = Mutex()
     private var pictures = PictureWork()

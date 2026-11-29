@@ -1,5 +1,6 @@
 package com.ks.streamflix.plugins.mediainfo
 
+import com.ks.streamflix.server.plugin.StoredData
 import com.ks.streamflix.api.ItemKind
 import com.ks.streamflix.api.ApiV1
 import com.ks.streamflix.api.MediaInfo
@@ -34,6 +35,9 @@ import kotlin.io.path.writeText
  */
 class MediaInfoPlugin(private val ffmpeg: Ffmpeg = Ffmpeg.locate()) : ServerPlugin {
     override val id = "media-info"
+
+    // What it read is kept under item ids, which restored data may give to other files.
+    override fun storedData(dir: java.nio.file.Path, secrets: com.ks.streamflix.secrets.ProtectedSecrets?) = StoredData(replaced = listOf("items"))
 
     @Serializable
     private data class Cached(val size: Long, val modified: Long, val info: MediaInfo)

@@ -15,6 +15,7 @@ import com.ks.streamflix.server.lang.Strings
 import com.ks.streamflix.server.plugin.Core
 import com.ks.streamflix.server.plugin.PluginContext
 import com.ks.streamflix.server.plugin.ServerPlugin
+import com.ks.streamflix.server.plugin.coreData
 import com.ks.streamflix.server.domain.ServerIdentity
 import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.connector
@@ -66,35 +67,55 @@ class StreamflixServer(private val config: ServerConfig, plugins: List<ServerPlu
     private val secrets = config.secureStore?.let { ProtectedSecrets(it, config.dataDir) }
     /** True when the system's secure store failed in this run: the keys are where they were. */
     val secureStoreUnavailable: Boolean get() = secrets?.unavailable == true
+    private fun pluginDir(id: String) = config.dataDir.resolve("plugins").resolve(id)
+    /** What the plugins hold open from before the core opened the data folder. */
+    private val prepared = mutableListOf<AutoCloseable>()
     /** The persistent key and certificate; [ServerIdentity.id] is what clients pin. */
-    val identity: ServerIdentity = ServerIdentity.loadOrCreate(config.dataDir.resolve("identity"), secrets)
+    val identity: ServerIdentity
 
     init {
         val ids = plugins.map { it.id }
         require(ids.size == ids.toSet().size) { "Two plugins have the same id: $ids" }
         Files.createDirectories(config.dataDir)
-        store = Store.open(config.dataDir.resolve("streamflix.db"))
-        auth = AuthService(store, config.passwordIterations)
-        libraries = LibraryService(store)
-        strings = Strings(listOf("common", "core") + ids)
-        val serverName = com.ks.streamflix.server.domain.ServerName(config.dataDir.resolve("server-name"), config.name)
-        val pairing = com.ks.streamflix.server.domain.PairingService(auth, identity.id, { serverName.current })
-        core = Core(auth, libraries, StreamKeys(config.dataDir.resolve("stream-key"), secrets = secrets), DetailsService(config.dataDir.resolve("cache/images")), pairing, serverName, secrets, identity.certificateSha256) { ServerInfo(serverName.current, config.version, setupNeeded = auth.setupNeeded(), dev = config.dev, serverId = identity.id, port = networkPort) }
-        streaming = core.streaming
-        contexts = plugins.map { plugin ->
-            PluginContext(core, strings, config.dataDir.resolve("plugins").resolve(plugin.id)).also(plugin::install)
+        val folder = com.ks.streamflix.server.plugin.DataFolder(config.dataDir, config.version, config.dev) {
+            listOf(coreData(config.dataDir)) + plugins.map { it.storedData(pluginDir(it.id), secrets).under("plugins/${it.id}") }
         }
-        val routes = contexts.flatMap { it.routes }
-        engine = embeddedServer(Netty, configure = {
-            connector {
-                host = "127.0.0.1"
-                port = config.localPort
+        var opened: Store? = null
+        try {
+            plugins.forEach { plugin -> plugin.prepare(folder)?.let(prepared::add) }
+            identity = ServerIdentity.loadOrCreate(config.dataDir.resolve("identity"), secrets)
+            store = Store.open(config.dataDir.resolve("streamflix.db")).also { opened = it }
+            auth = AuthService(store, config.passwordIterations)
+            libraries = LibraryService(store)
+            strings = Strings(listOf("common", "core") + ids)
+            val serverName = com.ks.streamflix.server.domain.ServerName(config.dataDir.resolve("server-name"), config.name)
+            val pairing = com.ks.streamflix.server.domain.PairingService(auth, identity.id, { serverName.current })
+            core = Core(auth, libraries, StreamKeys(config.dataDir.resolve("stream-key"), secrets = secrets), DetailsService(config.dataDir.resolve("cache/images")), pairing, serverName, secrets, identity.certificateSha256, identity) { ServerInfo(serverName.current, config.version, setupNeeded = auth.setupNeeded(), dev = config.dev, serverId = identity.id, port = networkPort) }
+            streaming = core.streaming
+            contexts = plugins.map { plugin ->
+                PluginContext(core, strings, pluginDir(plugin.id)).also(plugin::install)
             }
-            sslConnector(identity.keyStore, ServerIdentity.ALIAS, { identity.keyStorePassword }, { identity.keyStorePassword }) {
-                host = config.host
-                port = config.port
-            }
-        }) { coreModule(core, routes, { localPort }, { networkPort }) }
+            val routes = contexts.flatMap { it.routes }
+            engine = embeddedServer(Netty, configure = {
+                connector {
+                    host = "127.0.0.1"
+                    port = config.localPort
+                }
+                sslConnector(identity.keyStore, ServerIdentity.ALIAS, { identity.keyStorePassword }, { identity.keyStorePassword }) {
+                    host = config.host
+                    port = config.port
+                }
+            }) { coreModule(core, routes, { localPort }, { networkPort }) }
+        } catch (e: Throwable) {
+            runCatching { opened?.close() }
+            release()
+            throw e
+        }
+    }
+
+    private fun release() {
+        prepared.forEach { runCatching { it.close() } }
+        prepared.clear()
     }
 
     @Volatile private var localPort = -1
@@ -129,5 +150,6 @@ class StreamflixServer(private val config: ServerConfig, plugins: List<ServerPlu
         contexts.forEach { c -> c.stopListeners.forEach { runCatching(it) } }
         engine.stop(gracePeriodMillis = 200, timeoutMillis = 2_000)
         store.close()
+        release()
     }
 }

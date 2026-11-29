@@ -38,6 +38,7 @@ import com.ks.streamflix.client.resources.client_desktop_tray_running_text
 import com.ks.streamflix.client.resources.client_desktop_tray_tooltip
 import com.ks.streamflix.client.settings.resolveLanguage
 import java.awt.desktop.AppReopenedListener
+import kotlinx.coroutines.runBlocking
 import java.util.Timer
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.timerTask
@@ -110,7 +111,11 @@ fun runDesktopApp(args: Array<String>, dataDir: Path, serverPlugins: List<Server
         settings.putString(SettingKeys.TOKEN, null)
     }
     // The window runs on the server computer, so it opens the owner's session itself (no password typed).
-    if (settings.getString(SettingKeys.TOKEN) == null) server.ownerSession()?.let { settings.putString(SettingKeys.TOKEN, it) }
+    // A restore (train C) ends every sign-in, the window's own too.
+    val kept = settings.getString(SettingKeys.TOKEN)
+    if (kept == null || Trains.C && runBlocking { server.auth.userFor(kept) } == null) {
+        server.ownerSession()?.let { settings.putString(SettingKeys.TOKEN, it) }
+    }
     applyStartAtLoginDefault(system, settings, variant)
     // The computer stays awake while someone watches (checked every 20 s).
     val awakeTimer = Timer("keep-awake", true).apply {

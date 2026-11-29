@@ -1,5 +1,7 @@
 package com.ks.streamflix.plugins.playbackmarks
 
+import com.ks.streamflix.server.plugin.StoredDatabase
+import com.ks.streamflix.server.plugin.StoredData
 import com.ks.streamflix.api.LibraryKind
 import com.ks.streamflix.api.PlaybackMarks
 import com.ks.streamflix.api.PlaybackMarksApi
@@ -34,6 +36,9 @@ class PlaybackMarksPlugin(
     private val tailMs: Long = 8 * 60_000L,
 ) : ServerPlugin {
     override val id = "playback-marks"
+
+    override fun storedData(dir: java.nio.file.Path, secrets: com.ks.streamflix.secrets.ProtectedSecrets?) =
+        StoredData(databases = listOf(StoredDatabase("playback-marks.db", MarksDb.Schema)))
 
     @Volatile private var analyzer: Analyzer? = null
 

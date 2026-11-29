@@ -1,5 +1,8 @@
 package com.ks.streamflix.plugins.networkadmin
 
+import com.ks.streamflix.server.plugin.fileBytes
+import com.ks.streamflix.server.plugin.StoredSetting
+import com.ks.streamflix.server.plugin.StoredData
 import com.ks.streamflix.api.Trains
 import com.ks.streamflix.server.domain.Passwords
 import com.ks.streamflix.server.domain.localAddresses
@@ -22,6 +25,11 @@ class NetworkAdminPlugin(
     private val computerName: () -> String? = { runCatching { InetAddress.getLocalHost().hostName }.getOrNull() },
 ) : ServerPlugin {
     override val id = "network-admin"
+
+    // Its passphrase's hash: only in an encrypted backup. Restored without it, it is off.
+    override fun storedData(dir: java.nio.file.Path, secrets: com.ks.streamflix.secrets.ProtectedSecrets?) = StoredData(
+        settings = listOf(StoredSetting("settings.json") { all -> if (all) fileBytes(dir.resolve("settings.json")) else null }),
+    )
 
     /** Set once installed with the train on. */
     internal var service: NetworkAdmin? = null

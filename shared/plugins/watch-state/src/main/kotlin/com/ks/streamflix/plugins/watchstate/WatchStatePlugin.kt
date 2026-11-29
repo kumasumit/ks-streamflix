@@ -1,5 +1,7 @@
 package com.ks.streamflix.plugins.watchstate
 
+import com.ks.streamflix.server.plugin.StoredDatabase
+import com.ks.streamflix.server.plugin.StoredData
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.ks.streamflix.api.ItemKind
 import com.ks.streamflix.api.ContinueItem
@@ -35,6 +37,9 @@ import java.util.concurrent.Executors
 /** Plugin `watch-state`: progress, watched and continue watching, per user, in its own database file. */
 class WatchStatePlugin(private val clock: () -> Long = System::currentTimeMillis) : ServerPlugin {
     override val id = "watch-state"
+
+    override fun storedData(dir: java.nio.file.Path, secrets: com.ks.streamflix.secrets.ProtectedSecrets?) =
+        StoredData(databases = listOf(StoredDatabase("watch-state.db", WatchStateDb.Schema)))
 
     override fun install(context: PluginContext) {
         Files.createDirectories(context.dataDir)

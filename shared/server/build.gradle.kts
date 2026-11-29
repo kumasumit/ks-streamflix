@@ -38,7 +38,8 @@ dependencies {
     // Plugins use authenticate(SESSION_AUTH) and principal().
     api(libs.ktor.server.auth)
     implementation(libs.ktor.server.status.pages)
-    implementation(libs.sqldelight.sqlite.driver)
+    // Plugins describe their databases (StoredDatabase) with SQLDelight's schema.
+    api(libs.sqldelight.sqlite.driver)
     // The language-file look-up (Translator) from the suite's shared helpers.
     implementation(libs.ks.utility)
     testImplementation(kotlin("test"))

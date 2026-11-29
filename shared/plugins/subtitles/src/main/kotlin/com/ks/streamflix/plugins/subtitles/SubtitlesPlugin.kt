@@ -1,5 +1,6 @@
 package com.ks.streamflix.plugins.subtitles
 
+import com.ks.streamflix.server.plugin.StoredData
 import com.ks.streamflix.api.ItemKind
 import com.ks.streamflix.api.SubtitleList
 import com.ks.streamflix.api.SubtitleTrack
@@ -75,6 +76,8 @@ object SubtitleFiles {
  */
 class SubtitlesPlugin(private val ffmpeg: Ffmpeg = Ffmpeg.locate()) : ServerPlugin {
     override val id = "subtitles"
+
+    override fun storedData(dir: java.nio.file.Path, secrets: com.ks.streamflix.secrets.ProtectedSecrets?) = StoredData(replaced = listOf("vtt"))
 
     override fun install(context: PluginContext) {
         val cache = context.dataDir.resolve("vtt")

@@ -1,5 +1,7 @@
 package com.ks.streamflix.api
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -50,6 +52,10 @@ data class DiscoveryAnswer(
     val apiVersion: Int = ApiV1.VERSION,
     /** The server ID to pin (SHA-256 of its public key); empty from servers before 1.5, which have no TLS. */
     val serverId: String = "",
+    /** As [ServerInfo.instance]; left out when the server was never moved. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val instance: Long? = null,
 )
 
 /** Plugin `media-info`: what ffprobe reads from a file. */

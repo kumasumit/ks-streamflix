@@ -43,17 +43,25 @@ fun ApplicationCall.withCsrf(html: String): String {
  * the Origin header, when sent, must be this server (the same host and port).
  */
 suspend fun ApplicationCall.postedForm(): Parameters? {
-    val origin = request.headers[HttpHeaders.Origin]
-    val sameOrigin = origin == null || origin == "null" || runCatching {
-        val uri = java.net.URI(origin)
-        uri.host.equals(request.host(), ignoreCase = true) && (if (uri.port == -1) 80 else uri.port) == request.port()
-    }.getOrDefault(false)
-    val form = if (sameOrigin) receiveParameters() else null
-    val cookie = request.cookies[CSRF_COOKIE]
-    val sent = form?.get("csrf")
-    if (form == null || cookie == null || sent == null || !MessageDigest.isEqual(cookie.toByteArray(), sent.toByteArray())) {
+    val form = if (fromThisServer()) receiveParameters() else null
+    if (form == null || !isCsrfToken(form["csrf"])) {
         respondText("", status = HttpStatusCode.Forbidden)
         return null
     }
     return form
+}
+
+/** The Origin header, when sent, is this server (the same host and port). A form with files checks this itself. */
+fun ApplicationCall.fromThisServer(): Boolean {
+    val origin = request.headers[HttpHeaders.Origin]
+    return origin == null || origin == "null" || runCatching {
+        val uri = java.net.URI(origin)
+        uri.host.equals(request.host(), ignoreCase = true) && (if (uri.port == -1) 80 else uri.port) == request.port()
+    }.getOrDefault(false)
+}
+
+/** [sent], a form's `csrf` field, is the token in this browser's cookie. */
+fun ApplicationCall.isCsrfToken(sent: String?): Boolean {
+    val cookie = request.cookies[CSRF_COOKIE]
+    return cookie != null && sent != null && MessageDigest.isEqual(cookie.toByteArray(), sent.toByteArray())
 }

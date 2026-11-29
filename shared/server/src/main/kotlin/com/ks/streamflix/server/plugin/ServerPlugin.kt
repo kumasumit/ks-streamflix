@@ -24,6 +24,15 @@ interface ServerPlugin {
 
     /** Called once, before the server starts listening. */
     fun install(context: PluginContext)
+
+    /** What this plugin keeps in its folder [dir], for backups ([StoredData]); [secrets] as [Core.secrets]. */
+    fun storedData(dir: Path, secrets: com.ks.streamflix.secrets.ProtectedSecrets?): StoredData = StoredData()
+
+    /**
+     * Called before the core opens anything in the data folder, so a plugin may copy or replace what
+     * is there. What it returns is closed when the server stops, or when it cannot start.
+     */
+    fun prepare(folder: DataFolder): AutoCloseable? = null
 }
 
 /**
@@ -48,8 +57,16 @@ class Core(
     val secrets: com.ks.streamflix.secrets.ProtectedSecrets? = null,
     /** The SHA-256 of the TLS certificate, for someone who checks it in a browser. */
     val certificateSha256: String = "",
-    val info: suspend () -> ServerInfo,
+    /** The server's key and certificate: for the plugin that moves a server to another computer (train C). */
+    val identity: com.ks.streamflix.server.domain.ServerIdentity? = null,
+    private val describe: suspend () -> ServerInfo,
 ) {
+    /** Which copy of this identity runs, once it has been moved (phase 2, train C); null: never moved. */
+    @Volatile var instance: Long? = null
+        internal set
+
+    val info: suspend () -> ServerInfo = { describe().let { found -> instance?.let { found.copy(instance = it) } ?: found } }
+
     /** Single-use tokens that open the owner's browser session on this computer. */
     val adminTokens = com.ks.streamflix.server.domain.AdminTokens()
 
@@ -136,6 +153,11 @@ class PluginContext internal constructor(
     fun setDeviceViewers(viewers: com.ks.streamflix.server.domain.DeviceViewers) {
         check(core.deviceViewers == null) { "Only one plugin chooses who a device watches as" }
         core.deviceViewers = viewers
+    }
+
+    /** Tells clients which copy of this identity runs (phase 2, train C). */
+    fun setServerInstance(instance: Long) {
+        core.instance = instance
     }
 
     /** Adds a settings page for the owner at [path] (a route the plugin adds), labelled by the language-file key [labelKey]. */

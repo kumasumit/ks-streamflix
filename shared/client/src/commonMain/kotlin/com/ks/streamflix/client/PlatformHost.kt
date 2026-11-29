@@ -9,7 +9,13 @@ import com.ks.streamflix.client.playback.Viewer
 import com.ks.streamflix.client.settings.SettingsStore
 
 /** A server found on the home network. */
-data class FoundServer(val name: String, val address: String, val serverId: String = "")
+data class FoundServer(
+    val name: String,
+    val address: String,
+    val serverId: String = "",
+    /** Which copy of a moved server answered (phase 2, train C); null: never moved. */
+    val instance: Long? = null,
+)
 
 /**
  * Pairing with a server by PIN over TLS (specs/plan-phase1-security.md): the phone and TV apps.

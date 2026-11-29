@@ -45,6 +45,6 @@ Not protected, because nothing can be made of them: password, profile-PIN, sessi
 ## Limits
 
 - The stores protect against reading the files (copies, backups, other users), not against programs running as the same user: they can ask `security` or DPAPI too.
-- A copied data folder: on another computer or user the store cannot open the references; with the plain copies it seals them anew, after the step it cannot start. Backup and restore (train 2C) must handle this.
+- A copied data folder: on another computer or user the store cannot open the references; with the plain copies it seals them anew, after the step it cannot start. [Backup and restore](backup-restore.md) (flag C) never copies a reference and seals restored keys anew.
 - The start waits for the store: on Windows about one PowerShell run per secret; a locked Keychain may show a dialog and delay the start.
 - Android: if the Keystore refuses, the credential stays plain in the app's private preferences and a warning is logged; the apps' backup setting is unchanged.

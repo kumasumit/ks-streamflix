@@ -38,6 +38,7 @@ dependencies {
     implementation(project(":shared:plugins:users"))
     implementation(project(":shared:plugins:qr-pairing"))
     implementation(project(":shared:plugins:network-admin"))
+    implementation(project(":shared:plugins:backup"))
     implementation(project(":shared:plugins:folder-watch"))
     runtimeOnly(libs.slf4j.simple)
     testImplementation(kotlin("test"))

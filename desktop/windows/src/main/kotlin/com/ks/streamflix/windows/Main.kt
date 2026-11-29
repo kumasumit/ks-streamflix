@@ -7,6 +7,7 @@ import com.ks.streamflix.client.plugin.MediaInfoPlugin as MediaInfoClient
 import com.ks.streamflix.client.plugin.MetadataPlugin as MetadataClient
 import com.ks.streamflix.client.plugin.WatchStatePlugin as WatchStateClient
 import com.ks.streamflix.desktop.runDesktopApp
+import com.ks.streamflix.plugins.backup.BackupPlugin
 import com.ks.streamflix.plugins.discovery.DiscoveryPlugin
 import com.ks.streamflix.plugins.localmetadata.LocalMetadataPlugin
 import com.ks.streamflix.plugins.mediainfo.MediaInfoPlugin
@@ -32,6 +33,8 @@ fun main(args: Array<String>) = runDesktopApp(
         WebPlugin(), WatchStatePlugin(), DiscoveryPlugin(DesktopVariant.current.port),
         LocalMetadataPlugin(), TmdbPlugin(), FramePostersPlugin(), PhotosPlugin(), MediaInfoPlugin(), SubtitlesPlugin(), TranscodePlugin(),
         UsersPlugin(), QrPairingPlugin(), NetworkAdminPlugin(), FolderWatchPlugin(),
+        // Backup and restore: does nothing unless phase 2 train C is on.
+        BackupPlugin(),
         // Skip intro marks: does nothing unless phase 2 train A is on.
         PlaybackMarksPlugin(),
     ),

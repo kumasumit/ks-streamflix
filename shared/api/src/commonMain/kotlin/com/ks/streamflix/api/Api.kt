@@ -1,5 +1,7 @@
 package com.ks.streamflix.api
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -46,6 +48,13 @@ data class ServerInfo(
     val serverId: String = "",
     /** The home-network (TLS) port. */
     val port: Int = 0,
+    /**
+     * Which copy of this server ID runs, once it has been moved to another computer (phase 2, train
+     * C; specs/backup-restore.md): a later move has a higher number. Left out when never moved.
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val instance: Long? = null,
 )
 
 @Serializable

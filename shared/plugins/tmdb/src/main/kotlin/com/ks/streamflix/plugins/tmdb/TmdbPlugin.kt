@@ -1,5 +1,8 @@
 package com.ks.streamflix.plugins.tmdb
 
+import com.ks.streamflix.server.plugin.StoredSetting
+import com.ks.streamflix.server.plugin.StoredData
+import com.ks.streamflix.secrets.ProtectedSecrets
 import com.ks.streamflix.api.ApiV1
 import com.ks.streamflix.api.ImageKind
 import com.ks.streamflix.api.Item
@@ -85,20 +88,42 @@ class TmdbPlugin(
     private val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build()
     private val lock = Mutex()
 
+    private fun settingsIn(file: Path) = runCatching { ApiV1.json.decodeFromString<Settings>(file.readText()) }.getOrNull()
+
+    private fun write(file: Path, s: Settings) {
+        file.writeText(ApiV1.json.encodeToString(s))
+        runCatching { Files.setPosixFilePermissions(file, java.nio.file.attribute.PosixFilePermissions.fromString("rw-------")) }
+    }
+
+    /** The API key is also kept in the system's secure store (specs/secure-storage.md). */
+    private fun apiKey(dir: Path, secrets: ProtectedSecrets?): ProtectedSecrets.Secret? {
+        val settingsFile = dir.resolve("settings.json")
+        return secrets?.secret("the TMDB key", dir.resolve("api-key.sealed"), object : PlainCopy {
+            override fun read() = settingsIn(settingsFile)?.apiKey?.toByteArray()
+            override fun write(value: ByteArray?) = write(settingsFile, (settingsIn(settingsFile) ?: Settings()).copy(apiKey = value?.decodeToString()))
+        })
+    }
+
+    // The key is only in an encrypted backup; that one fails rather than leave a stored key out.
+    override fun storedData(dir: Path, secrets: ProtectedSecrets?) = StoredData(
+        settings = listOf(
+            StoredSetting("settings.json") { all ->
+                settingsIn(dir.resolve("settings.json"))?.let { found ->
+                    val key = if (!all) null else apiKey(dir, secrets)?.read()?.decodeToString() ?: settingsIn(dir.resolve("settings.json"))?.apiKey
+                    ApiV1.json.encodeToString(found.copy(apiKey = key)).toByteArray()
+                }
+            },
+        ),
+        replaced = listOf("api-key.sealed", "cache"),
+    )
+
     override fun install(context: PluginContext) {
         val dir = context.dataDir
         Files.createDirectories(dir.resolve("cache"))
         val settingsFile = dir.resolve("settings.json")
-        fun file() = runCatching { ApiV1.json.decodeFromString<Settings>(settingsFile.readText()) }.getOrNull() ?: Settings()
-        fun write(s: Settings) {
-            settingsFile.writeText(ApiV1.json.encodeToString(s))
-            runCatching { Files.setPosixFilePermissions(settingsFile, java.nio.file.attribute.PosixFilePermissions.fromString("rw-------")) }
-        }
-        // The API key is also kept in the system's secure store (specs/secure-storage.md).
-        val key = context.core.secrets?.secret("the TMDB key", dir.resolve("api-key.sealed"), object : PlainCopy {
-            override fun read() = file().apiKey?.toByteArray()
-            override fun write(value: ByteArray?) = write(file().copy(apiKey = value?.decodeToString()))
-        })
+        fun file() = settingsIn(settingsFile) ?: Settings()
+        fun write(s: Settings) = write(settingsFile, s)
+        val key = apiKey(dir, context.core.secrets)
         fun load(): Settings {
             if (key == null) return file()
             // Unavailable: no key for this run, and the stored one is left alone.

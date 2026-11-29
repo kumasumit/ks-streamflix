@@ -14,6 +14,7 @@ import com.ks.streamflix.api.ProfilesApi
 import com.ks.streamflix.client.FoundServer
 import com.ks.streamflix.client.PairedServer
 import com.ks.streamflix.client.PlatformHost
+import com.ks.streamflix.client.ServerCopies
 import com.ks.streamflix.client.PlayRequest
 import com.ks.streamflix.client.PlaybackProblem
 import com.ks.streamflix.client.playback.STILL_WATCHING_AFTER
@@ -124,6 +125,8 @@ class AppViewModel(
     private val trainA: Boolean = Trains.A,
     /** Phase 2, train B: a paired device chooses a viewing profile. */
     private val trainB: Boolean = Trains.B,
+    /** Phase 2, train C: an older or a second running copy of a moved server is refused. */
+    private val trainC: Boolean = Trains.C,
 ) : ViewModel() {
     val plugins = InstalledPlugins.install(plugins, host)
     private val settings = host.settings
@@ -152,6 +155,9 @@ class AppViewModel(
     private val focusOn = mutableMapOf<String, Map<String, Long>>()
     /** Where playback just stopped, being saved. */
     private var saving: Job? = null
+    /** Tells copies of a moved server apart (phase 2, train C, in the apps that pair); null: nothing to tell. */
+    private val copies: ServerCopies? = host.pairing?.takeIf { trainC }?.let { ServerCopies(settings, host, it) }
+    private var copyCheck: Job? = null
     /** The sections of an item's page still loading. */
     private val sectionJobs = mutableListOf<Job>()
 
@@ -201,6 +207,10 @@ class AppViewModel(
         // Chosen but not paired yet: accept its key for the PIN step (pairing checks it).
         if (pairing != null && serverId == null) pairing.begin(first.server)
         val (c, info) = reach(first)
+        if (serverId != null && copies != null) {
+            if (!copies.accept(serverId, info.instance)) return refuseCopy("client.error.oldCopy")
+            watchForCopies(c, serverId)
+        }
         _state.update { it.copy(serverName = info.name) }
         c.serverKey?.let { servers?.rename(it, info.name) }
         // The server may have been updated since this device paired with it.
@@ -230,6 +240,56 @@ class AppViewModel(
                 c = StreamflixClient(first.transport, others[next++], first.token, key)
             }
         }
+    }
+
+    /**
+     * Looks, beside what the app is doing, whether another copy of [c]'s server runs too, or [c]'s
+     * has become the older one; either way the app leaves it.
+     */
+    private fun watchForCopies(c: StreamflixClient, serverId: String) {
+        val copies = copies ?: return
+        copyCheck?.cancel()
+        copyCheck = viewModelScope.launch {
+            val info = try {
+                c.info()
+            } catch (_: ApiException) {
+                return@launch
+            }
+            val problem = if (!copies.accept(serverId, info.instance)) {
+                "client.error.oldCopy"
+            } else {
+                val saved = c.serverKey?.let { servers?.get(it) }?.addresses.orEmpty()
+                if (!copies.another(serverId, info.instance, c.server, saved)) return@launch
+                "client.error.twoCopies"
+            }
+            if (client !== c) return@launch
+            job?.cancel()
+            refuseCopy(problem)
+        }
+    }
+
+    /** Leaves the server in use, saying why ([error]). The pairing stays, for when one copy is left. */
+    private fun refuseCopy(error: String) {
+        leaveShown()
+        client = null
+        kept = null
+        asked = null
+        _state.update {
+            it.copy(rows = emptyList(), libraryItems = emptyList(), resumeMs = null, profile = null, profiles = emptyList(), pinFor = null, device = null, busy = false)
+        }
+        if (!servers?.all().isNullOrEmpty()) {
+            showServers(root = true)
+        } else {
+            show(Screen.Connect, root = true)
+            discover()
+        }
+        _state.update { it.copy(error = error) }
+    }
+
+    /** Just paired at the server's own screen: that copy is the one from now on. */
+    private fun pairedWithCopy(c: StreamflixClient, serverId: String) {
+        copies?.forget(serverId)
+        watchForCopies(c, serverId)
     }
 
     private fun leaveLoading() {
@@ -338,11 +398,12 @@ class AppViewModel(
         val list = servers ?: return false
         val pairing = host.pairing ?: return false
         val saved = list.byServerId(serverId)?.takeIf { list.credential(it.key) != null } ?: return false
-        try {
+        val info = try {
             StreamflixClient(pairing.transport(saved.serverId), address).info()
         } catch (_: ApiException) {
             return false
         }
+        if (copies?.accept(saved.serverId, info.instance) == false) throw ApiException(0, "client.error.oldCopy")
         list.reached(saved.key, address)
         open(opening(saved.key) ?: return false)
         return true
@@ -418,6 +479,7 @@ class AppViewModel(
                 _state.update { it.copy(serverName = paired.serverName) }
                 c
             }
+            pairedWithCopy(now, paired.serverId)
             if (!askWho(now)) openHome()
         }
     }
@@ -465,6 +527,7 @@ class AppViewModel(
             if (servers != null) {
                 settings.putString(SettingKeys.DEVICE_NAME, chosen.takeIf { it != pairing.deviceName })
                 val now = keep(linked.paired, linked.address, link.addresses.map { "https://$it" }) ?: return@work
+                pairedWithCopy(now, linked.paired.serverId)
                 if (!askWho(now)) openHome()
                 return@work
             }
@@ -480,6 +543,7 @@ class AppViewModel(
             settings.putString(SettingKeys.SERVER_ID, linked.paired.serverId)
             settings.putString(SettingKeys.TOKEN, linked.paired.credential)
             _state.update { it.copy(server = linked.address, serverName = linked.paired.serverName) }
+            pairedWithCopy(c, linked.paired.serverId)
             if (!askWho(c)) openHome()
         }
     }
@@ -744,6 +808,7 @@ class AppViewModel(
         }
         forgetOutside(server.key)
         focusOn.remove(server.key)
+        copies?.forget(server.serverId)
         val at = _state.value.servers.indexOfFirst { it.key == server.key }
         if (inUse) {
             job?.cancel()
@@ -874,6 +939,7 @@ class AppViewModel(
     fun onForeground() {
         val c = client ?: return
         if (_state.value.busy) return
+        if (copies != null && c.token != null) settings.getString(SettingKeys.SERVER_ID)?.let { watchForCopies(c, it) }
         when (val screen = _state.value.screen) {
             Screen.Home -> refreshHome()
             is Screen.LibraryPage -> work { _state.update { it.copy(libraryItems = c.items(screen.library.id)) } }

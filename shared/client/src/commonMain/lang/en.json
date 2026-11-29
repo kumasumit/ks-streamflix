@@ -91,6 +91,8 @@
   "client.pair.submit": "Pair",
   "client.error.pin": "Enter the 4 digits shown on the server computer.",
   "client.error.oldServer": "This server is an older version without secure pairing. Update StreamFlix on the server computer first.",
+  "client.error.oldCopy": "An older copy of this server answered. Shut it down and use the one it was moved to. To use the old one again, remove this server in the app and pair with it.",
+  "client.error.twoCopies": "Two computers are running this server. Shut down the old one, then connect again.",
   "client.error.unpaired": "This device is no longer paired with the server. Pair it again with a new PIN.",
   "client.item.unavailable": "Drive not connected",
   "client.item.driveMissing": "This video’s drive or folder is not available on the server. Make it available and it plays again.",

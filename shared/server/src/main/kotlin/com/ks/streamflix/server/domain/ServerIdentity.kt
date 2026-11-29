@@ -41,6 +41,17 @@ class ServerIdentity private constructor(
     /** The certificate's own SHA-256, as a browser shows it. */
     val certificateSha256: String = MessageDigest.getInstance("SHA-256").digest(certificate.encoded).joinToString(":") { "%02X".format(it) }
 
+    /**
+     * The key and certificate as a key store with a new password of its own, to move this identity to
+     * another computer (phase 2, train C). The caller encrypts both: neither is ever saved as it is.
+     */
+    fun export(): Pair<ByteArray, String> {
+        val password = newPassword()
+        val ks = KeyStore.getInstance("PKCS12").apply { load(null, null) }
+        ks.setKeyEntry(ALIAS, privateKey, password, arrayOf(certificate))
+        return java.io.ByteArrayOutputStream().also { ks.store(it, password) }.toByteArray() to String(password)
+    }
+
     companion object {
         const val ALIAS = "streamflix"
         private const val STORE_FILE = "server.p12"
@@ -52,6 +63,23 @@ class ServerIdentity private constructor(
 
         /** What stands in [SECRET_FILE] once the password is only in the secure store: no password. */
         private const val REMOVED = "in the system's secure store"
+
+        private fun newPassword() = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also(SecureRandom()::nextBytes)).toCharArray()
+
+        /** The server ID of an exported identity; fails when [password] does not open it. */
+        fun idOf(keyStore: ByteArray, password: String): String {
+            val ks = KeyStore.getInstance("PKCS12").apply { keyStore.inputStream().use { load(it, password.toCharArray()) } }
+            checkNotNull(ks.getKey(ALIAS, password.toCharArray())) { "No server key" }
+            return fingerprintOf(ks.getCertificate(ALIAS) as X509Certificate)
+        }
+
+        /** Writes an exported identity into [dir], where [loadOrCreate] finds it. */
+        fun import(dir: Path, keyStore: ByteArray, password: String) {
+            Files.createDirectories(dir)
+            ownerOnly(dir, directory = true)
+            writeOwnerOnly(dir.resolve(SECRET_FILE), password.toByteArray())
+            writeOwnerOnly(dir.resolve(STORE_FILE), keyStore)
+        }
 
         /**
          * Loads the identity in [dir], or makes it the first time. With [secrets] the key store's
@@ -85,7 +113,7 @@ class ServerIdentity private constructor(
                 return ServerIdentity(cert, key, ks, password)
             }
             val random = SecureRandom()
-            val password = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also(random::nextBytes)).toCharArray()
+            val password = newPassword()
             val pair = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1"), random) }.generateKeyPair()
             val now = System.currentTimeMillis()
             val name = X500Name("CN=KS StreamFlix server")

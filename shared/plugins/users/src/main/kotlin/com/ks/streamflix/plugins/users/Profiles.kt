@@ -48,6 +48,17 @@ internal class Profiles(
         const val ATTEMPTS = 5
         const val LOCK_MILLIS = 5L * 60 * 1000
         const val LONGEST_LOCK_MILLIS = 60L * 60 * 1000
+
+        /**
+         * `profiles.json` without its PIN hashes, for an unencrypted backup. A profile keeps the
+         * fact that it has a PIN, which then opens for no PIN until the administrator sets a new
+         * one: a restore never opens a profile that was protected. An unreadable file stays
+         * unreadable, so after a restore too no profile opens.
+         */
+        fun withoutPins(file: ByteArray): ByteArray = runCatching {
+            val saved = ApiV1.json.decodeFromString<Saved>(file.decodeToString())
+            ApiV1.json.encodeToString(saved.copy(pins = saved.pins.mapValues { (_, pin) -> Pin(pin.created, "") })).toByteArray()
+        }.getOrDefault("unreadable".toByteArray())
     }
 
     @Serializable

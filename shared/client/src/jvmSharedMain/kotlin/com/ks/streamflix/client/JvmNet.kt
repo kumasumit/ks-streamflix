@@ -3,6 +3,7 @@ package com.ks.streamflix.client
 import com.ks.streamflix.api.ApiV1
 import com.ks.streamflix.api.DiscoveryAnswer
 import com.ks.streamflix.api.DiscoveryApi
+import com.ks.streamflix.api.Trains
 import com.ks.streamflix.client.net.HttpResponse
 import com.ks.streamflix.client.net.HttpTransport
 import kotlinx.coroutines.Dispatchers
@@ -78,8 +79,10 @@ suspend fun discoverServers(waitMs: Int = 1_500, port: Int = DiscoveryApi.PORT):
             // suggestion here: pairing checks the key, and a paired app trusts only the pinned one.
             val address = "${if (answer.serverId.isNotEmpty()) "https" else "http"}://$host:${answer.port}"
             // The same server answers on several addresses; keep one, preferring a real network address.
-            val existing = found[answer.name]
-            if (existing == null || existing.address.contains("127.0.0.1")) found[answer.name] = FoundServer(answer.name, address, answer.serverId)
+            // Two copies of a moved server (phase 2, train C) are two servers, though they share the name.
+            val same = if (Trains.C) "${answer.name}|${answer.serverId}|${answer.instance}" else answer.name
+            val existing = found[same]
+            if (existing == null || existing.address.contains("127.0.0.1")) found[same] = FoundServer(answer.name, address, answer.serverId, answer.instance)
         }
     }
     found.values.toList()

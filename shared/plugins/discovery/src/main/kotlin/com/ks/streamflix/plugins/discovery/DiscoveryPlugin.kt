@@ -38,7 +38,7 @@ class DiscoveryPlugin(private val udpPort: Int = DiscoveryApi.PORT) : ServerPlug
             socket = s
             boundPort = s.localPort
             val info = runBlocking { context.core.info() }
-            val answer = ApiV1.json.encodeToString(DiscoveryAnswer(info.name, httpPort, info.version, serverId = info.serverId)).toByteArray()
+            val answer = ApiV1.json.encodeToString(DiscoveryAnswer(info.name, httpPort, info.version, serverId = info.serverId, instance = info.instance)).toByteArray()
             Thread({
                 val buffer = ByteArray(256)
                 while (!s.isClosed) {

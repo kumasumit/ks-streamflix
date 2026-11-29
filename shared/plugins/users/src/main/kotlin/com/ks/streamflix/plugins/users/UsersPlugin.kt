@@ -1,5 +1,8 @@
 package com.ks.streamflix.plugins.users
 
+import com.ks.streamflix.server.plugin.fileBytes
+import com.ks.streamflix.server.plugin.StoredSetting
+import com.ks.streamflix.server.plugin.StoredData
 import com.ks.streamflix.api.ApiV1
 import com.ks.streamflix.api.Device
 import com.ks.streamflix.api.DeviceName
@@ -97,6 +100,16 @@ class UsersPlugin(
     private val pinIterations: Int = Passwords.DEFAULT_ITERATIONS,
 ) : ServerPlugin {
     override val id = "users"
+
+    override fun storedData(dir: java.nio.file.Path, secrets: com.ks.streamflix.secrets.ProtectedSecrets?) = StoredData(
+        settings = listOf(
+            StoredSetting("rules.json") { fileBytes(dir.resolve("rules.json")) },
+            // PIN hashes stay out of an unencrypted copy.
+            StoredSetting("profiles.json") { all ->
+                fileBytes(dir.resolve("profiles.json"))?.let { if (all) it else Profiles.withoutPins(it) }
+            },
+        ),
+    )
 
     @Serializable
     private data class Rules(val libraries: List<Long>? = null, val maxAge: Int? = null, val blockUnrated: Boolean = false)
