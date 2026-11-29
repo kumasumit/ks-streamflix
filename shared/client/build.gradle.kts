@@ -59,6 +59,7 @@ kotlin {
                 implementation(project(":shared:plugins:transcode"))
                 implementation(project(":shared:plugins:photos"))
                 implementation(project(":shared:plugins:playback-marks"))
+                implementation(project(":shared:plugins:users"))
                 implementation(project(":shared:ffmpeg"))
             }
         }

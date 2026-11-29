@@ -48,7 +48,7 @@ class UsersPluginTest {
             film(it, "Unrated (2012)", null)
         }
         val series = com.ks.streamflix.server.mediaFolder("Show/Show S01E01.mkv" to 10)
-        TestServer(plugins = listOf(LocalMetadataPlugin(), UsersPlugin())).use { s ->
+        TestServer(plugins = listOf(LocalMetadataPlugin(), UsersPlugin(profiles = false))).use { s ->
             s.setupOwner()
             val (filmLib, seriesLib) = runBlocking {
                 listOf(s.server.ensureLibrary("Films", LibraryKind.MOVIES, films.toString()), s.server.ensureLibrary("Series", LibraryKind.SHOWS, series.toString()))
@@ -95,7 +95,7 @@ class UsersPluginTest {
 
     @Test fun ageLimitsDoNotApplyToPhotosOnlyLibraryAccessDoes() {
         val pictures = com.ks.streamflix.server.mediaFolder("beach.jpg" to 10)
-        TestServer(plugins = listOf(UsersPlugin())).use { s ->
+        TestServer(plugins = listOf(UsersPlugin(profiles = false))).use { s ->
             s.setupOwner()
             val photos = runBlocking { s.server.ensureLibrary("Photos", LibraryKind.PHOTOS, pictures.toString()).also { s.server.libraries.scan(it.id) } }
             val owner = s.token

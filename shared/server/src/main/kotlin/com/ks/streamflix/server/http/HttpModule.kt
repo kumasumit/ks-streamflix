@@ -3,6 +3,7 @@ package com.ks.streamflix.server.http
 import com.ks.streamflix.api.ApiError
 import com.ks.streamflix.api.ApiV1
 import com.ks.streamflix.api.PairingApi
+import com.ks.streamflix.api.ProfilesApi
 import com.ks.streamflix.server.domain.StreamKeys
 import com.ks.streamflix.api.Credentials
 import com.ks.streamflix.api.Item
@@ -17,6 +18,7 @@ import com.ks.streamflix.api.StreamLink
 import com.ks.streamflix.api.User
 import com.ks.streamflix.server.domain.DomainException
 import com.ks.streamflix.server.plugin.Core
+import com.ks.streamflix.server.plugin.DEVICE_AUTH
 import com.ks.streamflix.server.plugin.SESSION_AUTH
 import com.ks.streamflix.server.plugin.SESSION_COOKIE
 import io.ktor.http.ContentType
@@ -51,6 +53,9 @@ data class SessionPrincipal(val user: User, val token: String, val deviceId: Lon
     /** Administration: the owner, on this computer only, never through a paired device. */
     val admin: Boolean get() = user.owner && deviceId == null
 }
+
+/** A paired device's request, before who watches on it is known ([DEVICE_AUTH]). */
+data class DevicePrincipal(val deviceId: Long)
 
 private val LocalCall = io.ktor.util.AttributeKey<Boolean>("streamflix.local")
 
@@ -114,12 +119,39 @@ fun Application.coreModule(core: Core, pluginRoutes: List<Route.() -> Unit>, loc
                 // On the home network only a paired device's credential counts; sessions live on this computer.
                 val usable = token?.takeIf { context.call.isLocal || it.startsWith(PairingApi.CREDENTIAL_PREFIX) }
                 val found = usable?.let { core.auth.principal(it) }
-                if (found != null) {
+                val viewers = core.deviceViewers
+                if (found != null && found.deviceId != null && viewers != null) {
+                    // Device and profile together: the profile session decides who watches.
+                    val user = viewers.viewer(found.deviceId, context.call.request.headers[ProfilesApi.SESSION_HEADER])
+                    if (user != null) {
+                        context.principal(SessionPrincipal(user, usable, found.deviceId))
+                    } else {
+                        // "Invalid", not "no credentials": pages with optional sign-in refuse it too.
+                        context.challenge(SESSION_AUTH, AuthenticationFailedCause.InvalidCredentials) { challenge, call ->
+                            call.respond(HttpStatusCode.Forbidden, ApiError(ProfilesApi.SELECT_ERROR))
+                            challenge.complete()
+                        }
+                    }
+                } else if (found != null) {
                     context.principal(SessionPrincipal(found.user, usable, found.deviceId))
                 } else {
                     // "No credentials" also for an expired token, so pages with optional sign-in
                     // simply see no user; the API answers 401.
                     context.challenge(SESSION_AUTH, AuthenticationFailedCause.NoCredentials) { challenge, call ->
+                        call.respond(HttpStatusCode.Unauthorized, ApiError("auth.error.signIn"))
+                        challenge.complete()
+                    }
+                }
+            }
+        }
+        provider(DEVICE_AUTH) {
+            authenticate { context ->
+                val token = context.call.sessionToken()?.takeIf { it.startsWith(PairingApi.CREDENTIAL_PREFIX) }
+                val deviceId = token?.let { core.auth.principal(it) }?.deviceId
+                if (deviceId != null) {
+                    context.principal(DevicePrincipal(deviceId))
+                } else {
+                    context.challenge(DEVICE_AUTH, AuthenticationFailedCause.NoCredentials) { challenge, call ->
                         call.respond(HttpStatusCode.Unauthorized, ApiError("auth.error.signIn"))
                         challenge.complete()
                     }
@@ -229,7 +261,8 @@ private fun Route.apiRoutes(core: Core) {
                 val id = call.longParam("id")
                 call.visibleItem(core, id).also(::noOriginalPhoto)
                 val principal = call.principal<SessionPrincipal>()!!
-                val holder = principal.deviceId?.let { StreamKeys.Holder.OfDevice(it) } ?: StreamKeys.Holder.OfUser(principal.user.id)
+                val holder = principal.deviceId?.let { StreamKeys.Holder.OfDevice(it, principal.user.id.takeIf { core.deviceViewers != null }) }
+                    ?: StreamKeys.Holder.OfUser(principal.user.id)
                 val (key, expires) = core.streamKeys.create(id, holder)
                 call.respond(StreamLink("${ApiV1.stream(id)}?key=$key", expires))
             }
@@ -267,7 +300,7 @@ suspend fun ApplicationCall.streamViewer(core: Core, id: Long): com.ks.streamfli
     }
     val key = request.queryParameters["key"] ?: throw DomainException("auth.error.signIn", DomainException.Kind.UNAUTHORIZED)
     val viewer = when (val holder = core.streamKeys.holderOf(id, key)) {
-        is StreamKeys.Holder.OfDevice -> core.auth.deviceHolder(holder.deviceId)
+        is StreamKeys.Holder.OfDevice -> core.deviceViewer(holder.deviceId, holder.userId)
         is StreamKeys.Holder.OfUser -> runCatching { core.auth.user(holder.userId) }.getOrNull()?.let { com.ks.streamflix.server.domain.Principal(it, null) }
         null -> null
     } ?: throw DomainException("auth.error.signIn", DomainException.Kind.UNAUTHORIZED)

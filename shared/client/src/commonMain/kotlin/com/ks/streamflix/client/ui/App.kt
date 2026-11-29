@@ -14,6 +14,8 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.Key
+import com.ks.streamflix.api.Profile
+import com.ks.streamflix.api.ProfilesApi
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -103,6 +105,13 @@ import com.ks.streamflix.client.resources.client_item_resume
 import com.ks.streamflix.client.resources.client_item_start_over
 import com.ks.streamflix.client.resources.client_library_empty
 import com.ks.streamflix.client.resources.client_settings_change_server
+import com.ks.streamflix.client.resources.client_profiles_current
+import com.ks.streamflix.client.resources.client_profiles_heading
+import com.ks.streamflix.client.resources.client_profiles_locked
+import com.ks.streamflix.client.resources.client_profiles_pin
+import com.ks.streamflix.client.resources.client_profiles_submit
+import com.ks.streamflix.client.resources.client_profiles_switch
+import com.ks.streamflix.client.resources.client_profiles_watching
 import com.ks.streamflix.client.resources.client_settings_server
 import com.ks.streamflix.client.resources.client_settings_sign_out
 import com.ks.streamflix.client.resources.client_settings_user
@@ -174,6 +183,7 @@ fun StreamflixApp(vm: AppViewModel, header: @Composable () -> Unit = {}) {
                         Screen.Connect -> ConnectScreen(vm, state)
                         Screen.SignIn -> SignInScreen(vm, state)
                         Screen.Pair -> PairScreen(vm, state)
+                        Screen.Profiles -> ProfilesScreen(vm, state)
                         Screen.Home -> HomeScreen(vm, state)
                         is Screen.LibraryPage -> LibraryScreen(vm, state, screen)
                         is Screen.Series -> SeriesScreen(vm, state, screen)
@@ -268,6 +278,57 @@ private fun Modifier.leaveWithUpDown(): Modifier {
     }
 }
 
+/** Who is watching (phase 2, train B): a profile, then its PIN if it has one. */
+@Composable
+private fun ProfilesScreen(vm: AppViewModel, state: UiState) {
+    val asked = state.pinFor
+    if (asked != null) return ProfilePin(vm, state, asked)
+    // The focus starts on the profile chosen last (or just left at its PIN), else the first.
+    val focused = (state.lastFocused["profiles"] ?: vm.lastProfile)?.takeIf { id -> state.profiles.any { it.id == id } }
+        ?: state.profiles.firstOrNull()?.id
+    Column(Modifier.widthIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Heading(stringResource(Res.string.client_profiles_heading))
+        state.profiles.forEach { profile ->
+            key(profile.id) {
+                val requester = remember { FocusRequester() }
+                ListRow(
+                    profile.name, if (profile.pin) stringResource(Res.string.client_profiles_locked) else null,
+                    Modifier.focusRequester(requester),
+                ) { vm.chooseProfile(profile) }
+                if (vm.host.isTv && profile.id == focused) LaunchedEffect(Unit) { runCatching { requester.requestFocus() } }
+            }
+        }
+        if (state.busy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+        ErrorText(state.error)
+        // Nothing to choose, or the list could not be read: another try.
+        if (state.profiles.isEmpty() && !state.busy) {
+            OutlinedButton(onClick = vm::onForeground, modifier = Modifier.focusRing(PillShape)) { Text(stringResource(Res.string.common_retry)) }
+        }
+        TextButton(onClick = vm::changeServer, modifier = Modifier.focusRing(PillShape)) { Text(stringResource(Res.string.client_settings_change_server)) }
+    }
+}
+
+@Composable
+private fun ProfilePin(vm: AppViewModel, state: UiState, profile: Profile) {
+    var pin by remember(profile.id) { mutableStateOf("") }
+    val first = remember { FocusRequester() }
+    Column(Modifier.widthIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        BackRow(vm, profile.name)
+        // Above the field, where the keyboard that opens on a TV does not cover it.
+        ErrorText(state.error)
+        OutlinedTextField(
+            pin, { v -> pin = v.filter { it in '0'..'9' }.take(ProfilesApi.PIN_MAX) },
+            label = { Text(stringResource(Res.string.client_profiles_pin)) }, singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Go),
+            keyboardActions = KeyboardActions(onGo = { vm.enterPin(pin) }),
+            modifier = Modifier.fillMaxWidth().focusRequester(first).leaveWithUpDown(),
+        )
+        PrimaryButton(stringResource(Res.string.client_profiles_submit), busy = state.busy) { vm.enterPin(pin) }
+    }
+    LaunchedEffect(profile.id) { if (vm.host.isTv) runCatching { first.requestFocus() } }
+}
+
 @Composable
 private fun SignInScreen(vm: AppViewModel, state: UiState) {
     var name by rememberSaveable { mutableStateOf(state.user.orEmpty()) }
@@ -341,6 +402,11 @@ private fun HomeScreen(vm: AppViewModel, state: UiState) {
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Heading(state.serverName ?: "KS StreamFlix", Modifier.weight(1f))
+                state.profile?.let { name ->
+                    OutlinedButton(onClick = vm::switchProfile, modifier = Modifier.padding(end = 8.dp).focusRing(PillShape)) {
+                        Text(stringResource(Res.string.client_profiles_current, name), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
                 OutlinedButton(onClick = vm::openSettings, modifier = Modifier.focusRing(PillShape)) { Text(stringResource(Res.string.common_settings)) }
             }
         }
@@ -513,6 +579,10 @@ private fun SettingsScreen(vm: AppViewModel, state: UiState) {
         Spacer(Modifier.height(8.dp))
         Muted(stringResource(Res.string.client_settings_server, state.serverName?.let { "$it (${state.server})" } ?: state.server.orEmpty()))
         state.user?.let { Muted(stringResource(Res.string.client_settings_user, it)) }
+        state.profile?.let { name ->
+            Muted(stringResource(Res.string.client_profiles_watching, name))
+            OutlinedButton(onClick = vm::switchProfile, modifier = Modifier.focusRing(PillShape)) { Text(stringResource(Res.string.client_profiles_switch)) }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = vm::signOut, modifier = Modifier.focusRing(PillShape)) { Text(stringResource(Res.string.client_settings_sign_out)) }
             OutlinedButton(onClick = vm::changeServer, modifier = Modifier.focusRing(PillShape)) { Text(stringResource(Res.string.client_settings_change_server)) }
@@ -609,12 +679,12 @@ private fun PosterCard(picture: Item, initial: String, title: String, detail: St
 }
 
 @Composable
-private fun ListRow(title: String, detail: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun ListRow(title: String, detail: String?, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Column(
         modifier.fillMaxWidth().focusRing().border(1.dp, MaterialTheme.colorScheme.outline, CardShape).clickable(onClick = onClick).padding(12.dp),
     ) {
         Text(title, fontWeight = FontWeight.Medium)
-        Muted(detail)
+        detail?.let { Muted(it) }
     }
 }
 

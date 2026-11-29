@@ -172,6 +172,8 @@ Owner, once the Photos DEV build [46295761840](https://github.com/kumasumit/ks-s
 
 **2A, what is left:** the desktop client’s window on a real screen, which needs the owner’s approval for screen control or the owner’s own look (its player screen was checked drawn off screen in both languages); releasing the client waits for ks-utility; the open items in the entries above.
 
+**Viewing profiles (flag B, 2026-11-30; [spec](viewing-profiles.md)):** *built* - users as profiles with the same IDs, per-device allowed profiles, short-lived profile sessions checked on every request (streams, links and conversions included), PINs with lockout, the dashboard page, and the picker in the phone, TV and desktop client apps. *Checked* on the Mac: `./gradlew check` with flags off and with A,B (migration both ways and security tests), both debug APKs with A,B, `ks-suite-check` rehearsal. *Not checked*: any device, emulator or window (D-pad focus on the picker included), the dashboard page in a browser, Windows. *Not done*: `ci-phase2.yml` still builds with A only. *Open (orchestrator)*: see the spec’s limits; browser sign-in on the server computer ignores profile PINs; whether removing a device’s paired profile should keep the device; a removed user’s watch history stays in `watch-state.db`, and a new user given the same ID sees it (also without the flag). The rest of 2B is not started.
+
 ## Night checks (2026-11-30)
 
 - **Installed `e361011` build, own test data on the Mac:** photo formats (HEIC included) shown upright without location, originals refused; 10,000 photos scanned in 6.5 s while a video served; drive unplug 12 s, replug 14 s; direct, remux and conversion of an HDR and a Dolby film; a photo-library video served without its location.

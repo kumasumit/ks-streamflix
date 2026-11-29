@@ -8,6 +8,8 @@ import com.ks.streamflix.api.ApiV1
 import com.ks.streamflix.api.Item
 import com.ks.streamflix.api.ItemKind
 import com.ks.streamflix.api.Library
+import com.ks.streamflix.api.Profile
+import com.ks.streamflix.api.ProfilesApi
 import com.ks.streamflix.client.FoundServer
 import com.ks.streamflix.client.PlatformHost
 import com.ks.streamflix.client.PlayRequest
@@ -30,6 +32,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 private const val LOCAL_NETWORK_REFUSED = "client.error.localNetwork"
+/** The key of the focused profile in [UiState.lastFocused]. */
+private const val PROFILES_FOCUS = "profiles"
 
 sealed interface Screen {
     data object Loading : Screen
@@ -37,6 +41,8 @@ sealed interface Screen {
     data object SignIn : Screen
     /** Pairing with the chosen server by the PIN its owner reads out (phone and TV). */
     data object Pair : Screen
+    /** Who is watching: the profiles this paired device may use (phase 2, train B). */
+    data object Profiles : Screen
     data object Home : Screen
     data class LibraryPage(val library: Library) : Screen
     /** One series of a series library: its episodes by season. */
@@ -80,6 +86,12 @@ data class UiState(
     val lastFocused: Map<String, Long> = emptyMap(),
     /** Bumped when the home screen is refreshed, so plugin sections reload. */
     val homeVersion: Int = 0,
+    /** The profiles to choose from, on [Screen.Profiles]. */
+    val profiles: List<Profile> = emptyList(),
+    /** The profile whose PIN is being asked for, on [Screen.Profiles]. */
+    val pinFor: Profile? = null,
+    /** The name of the profile being watched as; null on a server without profiles. */
+    val profile: String? = null,
 )
 
 /** The apps' state and navigation: one-way data flow, the screens only read [state] and call these functions. */
@@ -88,6 +100,8 @@ class AppViewModel(
     plugins: List<ClientPlugin>,
     /** Phase 2, train A: a server of another API version says which side to update. */
     private val trainA: Boolean = Trains.A,
+    /** Phase 2, train B: a paired device chooses a viewing profile. */
+    private val trainB: Boolean = Trains.B,
 ) : ViewModel() {
     val plugins = InstalledPlugins.install(plugins, host)
     private val settings = host.settings
@@ -134,7 +148,8 @@ class AppViewModel(
                 // The server may have been updated since this device paired with it.
                 if (trainA) requireSameApi(info)
                 // A failure is shown on the pairing screen; a refused token says this device was revoked.
-                if (token != null) { c.libraries(); openHome() } else show(signInScreen(), root = true)
+                if (token == null) show(signInScreen(), root = true)
+                else if (!askWho(c)) { c.libraries(); openHome() }
             }.also { j ->
                 j.invokeOnCompletion {
                     if (_state.value.screen == Screen.Loading) {
@@ -163,6 +178,11 @@ class AppViewModel(
     /** Goes back one screen; false at the first screen (the app then closes or does nothing). */
     fun back(): Boolean {
         if ((_state.value.screen as? Screen.Page)?.page?.onBack() == true) return true
+        // Back from a profile's PIN returns to the profiles.
+        if (_state.value.screen == Screen.Profiles && _state.value.pinFor != null) {
+            _state.update { it.copy(pinFor = null, error = null) }
+            return true
+        }
         val previous = backStack.removeLastOrNull() ?: return false
         _state.update { it.copy(screen = previous, error = null) }
         // Back out of choosing another server: the one in use is as it was.
@@ -195,6 +215,7 @@ class AppViewModel(
     /** A page's request was refused: a revoked device goes back to pairing, as everywhere else. */
     fun pageFailed(failure: ApiException) {
         if (failure.status == 401) unpaired()
+        if (failure.code == ProfilesApi.SELECT_ERROR) client?.let(::profileEnded)
     }
 
     fun rememberFocus(screenKey: String, itemId: Long) = _state.update { it.copy(lastFocused = it.lastFocused + (screenKey to itemId)) }
@@ -242,6 +263,7 @@ class AppViewModel(
                 settings.putString(SettingKeys.SERVER, server)
                 settings.putString(SettingKeys.SERVER_ID, null)
                 settings.putString(SettingKeys.TOKEN, null)
+                forgetProfile()
             }
             _state.update { it.copy(server = server, serverName = info.name) }
             show(signInScreen())
@@ -282,7 +304,7 @@ class AppViewModel(
             settings.putString(SettingKeys.SERVER_ID, paired.serverId)
             settings.putString(SettingKeys.TOKEN, paired.credential)
             _state.update { it.copy(serverName = paired.serverName) }
-            openHome()
+            if (!askWho(c)) openHome()
         }
     }
 
@@ -307,6 +329,7 @@ class AppViewModel(
         forgetOutside()
         settings.putString(SettingKeys.SERVER_ID, null)
         settings.putString(SettingKeys.USER, null)
+        forgetProfile()
         _state.update { it.copy(user = null, rows = emptyList(), lastFocused = emptyMap()) }
     }
 
@@ -316,8 +339,95 @@ class AppViewModel(
         val c = client
         viewModelScope.launch { c?.signOut() }
         settings.putString(SettingKeys.TOKEN, null)
+        forgetProfile()
         _state.update { it.copy(user = null, rows = emptyList()) }
         show(signInScreen(), root = true)
+    }
+
+    // ---- Viewing profiles (phase 2, train B) --------------------------------------------------------
+
+    /** Shows who may be watching, for a paired device on a server with profiles; false where there is nothing to ask. */
+    private suspend fun askWho(c: StreamflixClient): Boolean {
+        if (!trainB || !c.isDevice) return false
+        val profiles = c.profiles() ?: return false
+        _state.update { it.copy(profiles = profiles, pinFor = null, profile = null, rows = emptyList()) }
+        show(Screen.Profiles, root = true)
+        return true
+    }
+
+    /** Another profile, from the home screen or Settings; Back returns to where it was asked from. */
+    fun switchProfile() {
+        val c = client ?: return
+        work {
+            val profiles = c.profiles() ?: return@work
+            _state.update { it.copy(profiles = profiles, pinFor = null) }
+            show(Screen.Profiles)
+        }
+    }
+
+    fun chooseProfile(profile: Profile) {
+        rememberFocus(PROFILES_FOCUS, profile.id)
+        if (profile.pin) _state.update { it.copy(pinFor = profile, error = null) } else watchAs(profile, null)
+    }
+
+    /** The PIN of the profile being asked for. */
+    fun enterPin(pin: String) {
+        val profile = _state.value.pinFor ?: return
+        if (pin.length < ProfilesApi.PIN_MIN) return _state.update { it.copy(error = "profiles.error.pinFormat") }
+        watchAs(profile, pin)
+    }
+
+    /** The profile chosen last on this device, where the focus starts. */
+    val lastProfile: Long? get() = settings.getString(SettingKeys.PROFILE)?.toLongOrNull()
+
+    private fun watchAs(profile: Profile, pin: String?) {
+        val c = client ?: return
+        work {
+            val chosen = try {
+                c.selectProfile(profile.id, pin)
+            } catch (e: ApiException) {
+                // The administrator changed what this device may use: show what it may now.
+                if (e.code == "profiles.error.notAllowed" || e.code == "profiles.error.pinNeeded") {
+                    val profiles = c.profiles().orEmpty()
+                    _state.update { s -> s.copy(profiles = profiles, pinFor = profiles.firstOrNull { it.id == profile.id && it.pin }) }
+                }
+                throw e
+            }
+            // Another viewer than last time: nothing of theirs stays on screen or outside the app.
+            if (lastProfile != null && lastProfile != chosen.id) {
+                forgetOutside()
+                _state.update { it.copy(lastFocused = it.lastFocused.filterKeys { key -> key == PROFILES_FOCUS }) }
+            }
+            settings.putString(SettingKeys.PROFILE, chosen.id.toString())
+            _state.update { it.copy(profile = chosen.name, pinFor = null, rows = emptyList()) }
+            openHome()
+        }
+    }
+
+    /** The server ended the profile session (idle, a restart, or the administrator's change): choose again. */
+    private fun profileEnded(c: StreamflixClient) {
+        if (!trainB || client !== c || _state.value.screen == Screen.Profiles) return
+        job?.cancel()
+        c.profileSession = null
+        _state.update { it.copy(rows = emptyList(), pinFor = null, profile = null, busy = false) }
+        show(Screen.Profiles, root = true)
+        viewModelScope.launch { reloadProfiles(c) }
+    }
+
+    private suspend fun reloadProfiles(c: StreamflixClient) {
+        try {
+            val profiles = c.profiles().orEmpty()
+            if (client === c) _state.update { it.copy(profiles = profiles) }
+        } catch (e: ApiException) {
+            if (client !== c) return
+            if (e.status == 401) unpaired() else _state.update { it.copy(error = e.code) }
+        }
+    }
+
+    private fun forgetProfile() {
+        settings.putString(SettingKeys.PROFILE, null)
+        client?.profileSession = null
+        _state.update { it.copy(profile = null, profiles = emptyList(), pinFor = null) }
     }
 
     /** Chooses another server. The one in use stays until the other is paired or signed in; Back returns to it. */
@@ -351,7 +461,7 @@ class AppViewModel(
     fun openFromOutside(itemId: Long) {
         val c = client
         val screen = _state.value.screen
-        if (c?.token == null || screen == Screen.Loading || screen == Screen.Connect || screen == Screen.SignIn || screen == Screen.Pair) {
+        if (c?.token == null || screen == Screen.Loading || screen == Screen.Connect || screen == Screen.SignIn || screen == Screen.Pair || screen == Screen.Profiles) {
             asked = itemId
             return
         }
@@ -366,7 +476,9 @@ class AppViewModel(
                 (_state.value.screen as? Screen.Playing)?.let { playbackStopped(it.item, heard.first, heard.second) }
                 openItem(item)
             } catch (e: ApiException) {
-                if (e.status == 401 && client === c) unpaired() else _state.update { it.copy(error = e.code) }
+                if (e.status == 401 && client === c) unpaired()
+                else if (trainB && e.code == ProfilesApi.SELECT_ERROR) { asked = itemId; profileEnded(c) }
+                else _state.update { it.copy(error = e.code) }
             }
         }
     }
@@ -418,6 +530,7 @@ class AppViewModel(
             is Screen.LibraryPage -> work { _state.update { it.copy(libraryItems = c.items(screen.library.id)) } }
             is Screen.Series -> work { _state.update { it.copy(libraryItems = c.items(screen.library.id)) } }
             is Screen.Page -> screen.page.onForeground(this)
+            Screen.Profiles -> viewModelScope.launch { reloadProfiles(c) }
             else -> Unit
         }
     }
@@ -564,6 +677,7 @@ class AppViewModel(
                 // Refused while playing: this device was revoked (or its user removed). Stop at once,
                 // not when the player's buffer runs out.
                 if (failure is ApiException && failure.status == 401 && client === c) unpaired()
+                if (failure is ApiException && failure.code == ProfilesApi.SELECT_ERROR) profileEnded(c)
             }
         }
     }
@@ -574,6 +688,7 @@ class AppViewModel(
         job?.cancel()
         client?.token = null
         forgetOutside()
+        forgetProfile()
         settings.putString(SettingKeys.TOKEN, null)
         _state.update { it.copy(rows = emptyList(), busy = false) }
         show(signInScreen(), root = true)
@@ -612,10 +727,12 @@ class AppViewModel(
                     // Revoked on the server, or its user removed: pair again (or sign in, on the desktop).
                     settings.putString(SettingKeys.TOKEN, null)
                     forgetOutside()
+                    forgetProfile()
                     show(signInScreen(), root = true)
                     if (host.pairing != null) code = "client.error.unpaired"
                 }
-                _state.update { it.copy(error = code) }
+                val c = client
+                if (trainB && c != null && code == ProfilesApi.SELECT_ERROR) profileEnded(c) else _state.update { it.copy(error = code) }
             } finally {
                 _state.update { it.copy(busy = false) }
             }

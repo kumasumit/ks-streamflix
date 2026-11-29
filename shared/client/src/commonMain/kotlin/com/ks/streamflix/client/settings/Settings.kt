@@ -41,6 +41,8 @@ object SettingKeys {
     const val USER = "user"
     /** The name typed for this device when pairing, if not its own. */
     const val DEVICE_NAME = "deviceName"
+    /** The ID of the viewing profile chosen last on the paired server (the focus starts on it). */
+    const val PROFILE = "profile"
     const val LANGUAGE = "language"
     const val AUTO_SKIP_INTRO = "skipIntroAutomatically"
     const val AUTO_PLAY_NEXT = "playNextAutomatically"

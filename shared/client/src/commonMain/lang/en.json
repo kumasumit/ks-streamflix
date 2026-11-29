@@ -143,5 +143,12 @@
   "client.player.mute": "Mute",
   "client.player.unmute": "Unmute",
   "client.player.engineMissing": "The video player could not start. Install KS StreamFlix again.",
-  "client.player.keys": "Space: play or pause · Left and Right: 10 s · Up and Down: volume · A: audio (again: next) · C: subtitles (again: next) · [ and ]: speed · F: full screen · S: skip intro · N: next episode"
+  "client.player.keys": "Space: play or pause · Left and Right: 10 s · Up and Down: volume · A: audio (again: next) · C: subtitles (again: next) · [ and ]: speed · F: full screen · S: skip intro · N: next episode",
+  "client.profiles.heading": "Who’s watching?",
+  "client.profiles.locked": "Locked with a PIN",
+  "client.profiles.pin": "Profile PIN",
+  "client.profiles.submit": "Continue",
+  "client.profiles.switch": "Switch profile",
+  "client.profiles.current": "Profile: {name}",
+  "client.profiles.watching": "Watching as {name}"
 }

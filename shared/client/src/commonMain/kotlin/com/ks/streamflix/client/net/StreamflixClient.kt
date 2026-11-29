@@ -30,6 +30,12 @@ import com.ks.streamflix.api.Item
 import com.ks.streamflix.api.ItemList
 import com.ks.streamflix.api.Library
 import com.ks.streamflix.api.LibraryList
+import com.ks.streamflix.api.PairingApi
+import com.ks.streamflix.api.Profile
+import com.ks.streamflix.api.ProfileList
+import com.ks.streamflix.api.ProfileSelect
+import com.ks.streamflix.api.ProfileSession
+import com.ks.streamflix.api.ProfilesApi
 import com.ks.streamflix.api.ProgressList
 import com.ks.streamflix.api.ProgressUpdate
 import com.ks.streamflix.api.ServerInfo
@@ -81,10 +87,36 @@ internal fun percentEncode(text: String): String = buildString {
 /** The StreamFlix API, for the apps. */
 class StreamflixClient(private val transport: HttpTransport, val server: String, var token: String? = null) {
 
+    /** The chosen viewing profile's session on [server] (phase 2, train B), sent with every request. */
+    var profileSession: String? = null
+
+    /** True when [token] is a paired device's credential, not a session of this computer. */
+    val isDevice: Boolean get() = token?.startsWith(PairingApi.CREDENTIAL_PREFIX) == true
+
+    // Viewing profiles (plugin `users` on the server, phase 2 train B).
+
+    /** The profiles this device may use, or null when the server has none (it answers 404). */
+    suspend fun profiles(): List<Profile>? =
+        try {
+            get<ProfileList>(ProfilesApi.BASE).profiles
+        } catch (e: ApiException) {
+            if (e.status != 404) throw e
+            null
+        }
+
+    /** Watches as profile [id] from now on. */
+    suspend fun selectProfile(id: Long, pin: String?): Profile =
+        send<ProfileSession>("POST", ProfilesApi.session(id), ApiV1.json.encodeToString(ProfileSelect(pin))).also { profileSession = it.token }.profile
+
     suspend fun info(): ServerInfo = get(ApiV1.INFO)
     suspend fun signIn(name: String, password: String): Session =
         send<Session>("POST", ApiV1.LOGIN, ApiV1.json.encodeToString(Credentials(name, password))).also { token = it.token }
-    suspend fun signOut() { runCatching { raw("POST", ApiV1.LOGOUT, null) } ; token = null }
+    suspend fun signOut() {
+        if (profileSession != null) runCatching { raw("DELETE", ProfilesApi.SESSION, null) }
+        runCatching { raw("POST", ApiV1.LOGOUT, null) }
+        token = null
+        profileSession = null
+    }
     suspend fun libraries(): List<Library> = get<LibraryList>("${ApiV1.LIBRARIES}?${ApiV1.WITH_PHOTOS}").libraries
 
     // Pairing (specs/plan-phase1-security.md): the two J-PAKE steps; the crypto is the platform's.
@@ -98,7 +130,9 @@ class StreamflixClient(private val transport: HttpTransport, val server: String,
 
     /** The stream URL for a player that sends [authHeaders]. */
     fun streamUrl(id: Long) = server + ApiV1.stream(id)
-    val authHeaders: Map<String, String> get() = token?.let { mapOf("Authorization" to "Bearer $it") } ?: emptyMap()
+    val authHeaders: Map<String, String> get() = token?.let { t ->
+        mapOf("Authorization" to "Bearer $t") + listOfNotNull(profileSession?.let { ProfilesApi.SESSION_HEADER to it })
+    } ?: emptyMap()
 
     // Plugin `watch-state` on the server. A server without it answers 404, which callers treat as "no data".
     suspend fun continueWatching() = get<ContinueList>(WatchStateApi.CONTINUE).items

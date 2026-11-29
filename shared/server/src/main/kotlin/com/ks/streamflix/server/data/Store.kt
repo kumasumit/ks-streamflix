@@ -93,6 +93,12 @@ class Store private constructor(url: String) : AutoCloseable {
 
     fun userById(id: Long): StoredUser? = db.userQueries.userById(id).executeAsOneOrNull()?.let { StoredUser(it.toApi(), it.password_hash) }
 
+    fun userCreatedAt(id: Long): Long? = db.userQueries.userById(id).executeAsOneOrNull()?.created_at
+
+    fun renameUser(id: Long, name: String) {
+        db.userQueries.updateName(name, id)
+    }
+
     /** Removes a user who is not the owner, with their sessions (they cascade). */
     fun removeUser(id: Long) {
         db.userQueries.deleteUser(id)

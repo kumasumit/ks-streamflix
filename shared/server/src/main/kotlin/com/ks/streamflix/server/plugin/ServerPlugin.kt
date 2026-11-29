@@ -65,6 +65,21 @@ class Core(
     /** What the metadata plugins know about [item] (merged), for plugins such as `users` (age ratings). */
     suspend fun itemDetails(item: com.ks.streamflix.api.Item): com.ks.streamflix.api.ItemDetails = details.details(item, libraries.fileOf(item.id))
 
+    /** Set by the plugin that lets a paired device choose who watches; null: the user it was paired for. */
+    @Volatile var deviceViewers: com.ks.streamflix.server.domain.DeviceViewers? = null
+        internal set
+
+    /**
+     * Who [deviceId] watches as now, for a request that carries no sign-in of its own (a stream link,
+     * a conversion made for user [userId]); null when the device may no longer watch.
+     */
+    suspend fun deviceViewer(deviceId: Long, userId: Long?): com.ks.streamflix.server.domain.Principal? {
+        val device = auth.deviceHolder(deviceId) ?: return null
+        val viewers = deviceViewers ?: return device
+        val user = viewers.stillWatching(deviceId, userId ?: return null) ?: return null
+        return com.ks.streamflix.server.domain.Principal(user, deviceId)
+    }
+
     /** Set by the plugin that serves a photo library's videos. */
     @Volatile var photoVideos: PhotoVideoContent? = null
 
@@ -101,6 +116,12 @@ class PluginContext internal constructor(
     /** Adds a rule about who may see which libraries and items (every rule must allow; the owner sees everything). */
     fun addAccessPolicy(policy: AccessPolicy) = core.access.add(policy)
 
+    /** Lets paired devices choose who watches; every device request then needs the chooser's answer. */
+    fun setDeviceViewers(viewers: com.ks.streamflix.server.domain.DeviceViewers) {
+        check(core.deviceViewers == null) { "Only one plugin chooses who a device watches as" }
+        core.deviceViewers = viewers
+    }
+
     /** Adds a settings page for the owner at [path] (a route the plugin adds), labelled by the language-file key [labelKey]. */
     fun addAdminPage(labelKey: String, path: String) {
         core.adminPages += labelKey to path
@@ -130,6 +151,12 @@ class PluginContext internal constructor(
 
 /** The name of the core's sign-in check for `authenticate(...)`. */
 const val SESSION_AUTH = "session"
+
+/**
+ * The check of a paired device alone, whoever watches on it (`DevicePrincipal`): for the routes that
+ * choose who watches.
+ */
+const val DEVICE_AUTH = "device"
 
 /** Browsers share cookies between ports of one host, so a DEV build's server names its own. */
 private val COOKIE_SUFFIX = if (System.getProperty("streamflix.variant") == "dev") "_dev" else ""

@@ -36,7 +36,8 @@ class StreamKeys(secretFile: Path, private val clock: () -> Long = System::curre
 
     /** Who a link was made for: a paired device, or a user's session on this computer. */
     sealed interface Holder {
-        data class OfDevice(val deviceId: Long) : Holder
+        /** [userId]: who the device watched as, when it chooses (viewing profiles). */
+        data class OfDevice(val deviceId: Long, val userId: Long? = null) : Holder
         data class OfUser(val userId: Long) : Holder
     }
 
@@ -66,14 +67,18 @@ class StreamKeys(secretFile: Path, private val clock: () -> Long = System::curre
         lastUse[key] = now
         if (lastUse.size > 10_000) lastUse.entries.removeIf { now - it.value > LIFETIME_MILLIS }
         return when {
-            who.startsWith("d") -> who.drop(1).toLongOrNull()?.let { Holder.OfDevice(it) }
+            who.startsWith("d") -> {
+                val device = who.drop(1).substringBefore('p').toLongOrNull()
+                val user = if ('p' in who) who.substringAfter('p').toLongOrNull() ?: return null else null
+                device?.let { Holder.OfDevice(it, user) }
+            }
             who.startsWith("u") -> who.drop(1).toLongOrNull()?.let { Holder.OfUser(it) }
             else -> null
         }
     }
 
     private fun Holder.code() = when (this) {
-        is Holder.OfDevice -> "d$deviceId"
+        is Holder.OfDevice -> "d$deviceId" + (userId?.let { "p$it" } ?: "")
         is Holder.OfUser -> "u$userId"
     }
 

@@ -208,6 +208,50 @@ data class UserUpdate(val libraries: List<Long>? = null, val maxAge: Int? = null
 data class PasswordChange(val current: String, val new: String)
 
 /**
+ * Viewing profiles (plugin `users`, phase 2 train B; specs/viewing-profiles.md). The users are the
+ * profiles, with the same IDs. A paired device asks which profiles it may use, chooses one and gets
+ * a short-lived profile session, which it sends in [SESSION_HEADER] with its credential on every
+ * request. A server without profiles answers 404 on [BASE].
+ */
+object ProfilesApi {
+    const val BASE = "${UsersApi.BASE}/profiles"
+    /** `DELETE`: the device stops watching as its chosen profile. */
+    const val SESSION = "$BASE/session"
+    const val SESSION_HEADER = "X-StreamFlix-Profile"
+    /** The error code of a device's request without a live profile session: choose a profile. */
+    const val SELECT_ERROR = "profiles.error.select"
+    const val PIN_MIN = 4
+    const val PIN_MAX = 8
+    /** `POST` a [ProfileSelect]: a profile session. */
+    fun session(id: Long) = "$BASE/$id/session"
+    /** The administrator: `PUT` a [ProfilePin]. */
+    fun pin(id: Long) = "$BASE/$id/pin"
+    /** The administrator: `PUT` a [DeviceProfiles] for a paired device. */
+    fun device(id: Long) = "$BASE/devices/$id"
+}
+
+/** A profile a device may use; [pin]: choosing it asks for its PIN. */
+@Serializable
+data class Profile(val id: Long, val name: String, val pin: Boolean = false)
+
+@Serializable
+data class ProfileList(val profiles: List<Profile>)
+
+@Serializable
+data class ProfileSelect(val pin: String? = null)
+
+@Serializable
+data class ProfileSession(val token: String, val profile: Profile)
+
+/** A new PIN of 4 to 8 digits; null removes it. */
+@Serializable
+data class ProfilePin(val pin: String? = null)
+
+/** The profiles a device may use. The profile it was paired for is always one of them. */
+@Serializable
+data class DeviceProfiles(val profiles: List<Long>)
+
+/**
  * Plugin `photos`: the timeline by date taken (newest first), folders as albums, and albums made on
  * the server. Everyone gets only what they may see; only the owner, on the server computer, changes albums.
  */

@@ -143,5 +143,12 @@
   "client.player.mute": "आवाज़ बंद करें",
   "client.player.unmute": "आवाज़ चालू करें",
   "client.player.engineMissing": "वीडियो प्लेयर शुरू नहीं हो सका। KS StreamFlix फिर से इंस्टॉल करें।",
-  "client.player.keys": "Space: चलाएं या रोकें · Left और Right: 10 सेकंड · Up और Down: आवाज़ · A: ऑडियो (फिर से: अगला) · C: सबटाइटल (फिर से: अगला) · [ और ]: रफ़्तार · F: फ़ुल स्क्रीन · S: इंट्रो छोड़ें · N: अगला एपिसोड"
+  "client.player.keys": "Space: चलाएं या रोकें · Left और Right: 10 सेकंड · Up और Down: आवाज़ · A: ऑडियो (फिर से: अगला) · C: सबटाइटल (फिर से: अगला) · [ और ]: रफ़्तार · F: फ़ुल स्क्रीन · S: इंट्रो छोड़ें · N: अगला एपिसोड",
+  "client.profiles.heading": "कौन देख रहा है?",
+  "client.profiles.locked": "PIN से लॉक है",
+  "client.profiles.pin": "प्रोफ़ाइल PIN",
+  "client.profiles.submit": "आगे बढ़ें",
+  "client.profiles.switch": "प्रोफ़ाइल बदलें",
+  "client.profiles.current": "प्रोफ़ाइल: {name}",
+  "client.profiles.watching": "{name} के रूप में देख रहे हैं"
 }

@@ -165,6 +165,21 @@ class AuthService(
         }
     }
 
+    /** When the user was added, or null without one: tells a user from a removed one whose ID it reuses. */
+    suspend fun userCreatedAt(id: Long): Long? = store.run { userCreatedAt(id) }
+
+    /** Gives a user another name. */
+    suspend fun renameUser(id: Long, name: String) {
+        val clean = name.trim()
+        if (clean.isEmpty() || clean.length > 64) throw DomainException("auth.error.name", DomainException.Kind.BAD_REQUEST)
+        user(id)
+        store.run {
+            val taken = userByName(clean)
+            if (taken != null && taken.user.id != id) throw DomainException("users.error.exists", DomainException.Kind.CONFLICT)
+            renameUser(id, clean)
+        }
+    }
+
     /** Removes a user; the owner cannot be removed. */
     suspend fun removeUser(id: Long) {
         if (user(id).owner) throw DomainException("users.error.owner", DomainException.Kind.BAD_REQUEST)

@@ -40,5 +40,12 @@
   "photos.error.albumNotFound": "This album doesn’t exist.",
   "photos.error.downloadNotAllowed": "This device isn’t allowed to download originals. The owner can allow it on the dashboard.",
   "photos.error.originalHasLocation": "This photo records where it was taken. Turn on Show where photos were taken to download the original.",
-  "photos.error.videoNotClean": "This video can’t be played without sending where it was filmed."
+  "photos.error.videoNotClean": "This video can’t be played without sending where it was filmed.",
+  "profiles.error.select": "Choose who’s watching.",
+  "profiles.error.notAllowed": "This device may not use that profile. The administrator can allow it on the dashboard.",
+  "profiles.error.pinNeeded": "This profile needs its PIN.",
+  "profiles.error.wrongPin": "The profile PIN is wrong.",
+  "profiles.error.locked": "Too many wrong PINs for this profile. Try again later, or set a new PIN on the dashboard.",
+  "profiles.error.pinFormat": "A profile PIN is 4 to 8 digits.",
+  "profiles.error.unavailable": "The server can’t read its profile settings. The administrator needs to check the profiles on the dashboard."
 }

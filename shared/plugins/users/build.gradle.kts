@@ -17,6 +17,9 @@ dependencies {
     testImplementation(kotlin("test"))
     testImplementation(testFixtures(project(":shared:server")))
     testImplementation(project(":shared:plugins:local-metadata"))
+    testImplementation(project(":shared:plugins:watch-state"))
+    testImplementation(project(":shared:plugins:transcode"))
+    testImplementation(project(":shared:ffmpeg"))
 }
 
 tasks.test {

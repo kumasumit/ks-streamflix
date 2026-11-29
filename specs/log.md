@@ -1,4 +1,5 @@
 # 2026-11-30
+* **Added**: [Viewing profiles](viewing-profiles.md), the first item of train 2B, built behind flag B; [Progress](progress.md) follows.
 * **Update**: [Phase 2](plan-phase2.md) (orchestrator): how old and new apps learn about updates; [Progress](progress.md) follows.
 * **Update**: [Progress](progress.md): Skip and Next episode in the browser pages; what is left of train 2A.
 * **Update**: [Progress](progress.md): CI also builds and tests with the phase 2 flags on (`ci-phase2.yml`), without release files.

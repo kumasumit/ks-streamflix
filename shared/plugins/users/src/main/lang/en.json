@@ -11,5 +11,14 @@
   "users.page.noLimit": "No limit",
   "users.page.age": "Up to {age} years",
   "users.page.blockUnrated": "Hide videos without an age certification",
-  "users.page.ratingsHint": "Age certifications come from the .nfo files next to the videos (mpaa)."
+  "users.page.ratingsHint": "Age certifications come from the .nfo files next to the videos (mpaa).",
+  "profiles.page.title": "Profiles",
+  "profiles.page.intro": "Each profile has its own watch history, libraries and age limit. Paired devices choose who’s watching. Only you, on this computer, can change profiles.",
+  "profiles.page.add": "Add a profile",
+  "profiles.page.pin": "PIN, 4 to 8 digits (optional)",
+  "profiles.page.newPin": "New PIN (leave empty to keep it)",
+  "profiles.page.removePin": "Remove the PIN",
+  "profiles.page.devices": "Profiles on each device",
+  "profiles.page.devicesHint": "A device always keeps the profile it was paired for. Tick the others it may use.",
+  "profiles.page.broken": "Saving a PIN or a device’s profiles starts the settings again; set every PIN once more."
 }
