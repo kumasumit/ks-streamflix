@@ -1,12 +1,15 @@
 package com.ks.streamflix.plugins.photos
 
+import com.ks.streamflix.api.PhotoLocation
+import com.ks.streamflix.server.domain.NameParser
 import java.io.RandomAccessFile
 import java.nio.file.Path
 import java.time.LocalDateTime
 
 /**
- * What a picture file says about itself, read from its headers only: the date it was taken, its pixel
- * size as stored, and its EXIF orientation. Nothing else is read from EXIF, so never its location.
+ * What a picture file says about itself, read from its headers: the date it was taken, its pixel size
+ * as stored, and its EXIF orientation. Where it was taken is returned only when asked for
+ * (specs/plan-songs-photos.md, SP6); it is never stored.
  */
 internal data class PhotoFacts(
     val taken: LocalDateTime? = null,
@@ -14,26 +17,52 @@ internal data class PhotoFacts(
     val height: Int? = null,
     /** 1 to 8; 5 to 8 lie on their side. */
     val orientation: Int = 1,
+    val location: PhotoLocation? = null,
 ) {
     /** Width and height as the picture is shown. */
     val shown: Pair<Int?, Int?> get() = if (orientation in 5..8) height to width else width to height
 
     companion object {
-        /** The facts of [file] (JPEG, PNG, GIF, BMP, WebP, HEIC), by its content; empty when it cannot be read. */
-        fun read(file: Path): PhotoFacts {
+        /** The facts of [file] (JPEG, PNG, GIF, BMP, WebP, HEIC, RAW); empty when it cannot be read. */
+        fun read(file: Path, withLocation: Boolean = false): PhotoFacts {
+            val facts = if (file.toString().substringAfterLast('.').lowercase() in NameParser.rawExtensions) raw(file) else parse(file, 0)
+            return if (withLocation) facts else facts.copy(location = null)
+        }
+
+        /**
+         * A RAW file's facts: those of its own TIFF block (most formats are TIFF files), then those of
+         * the JPEG preview inside it, whose size is the size shown.
+         */
+        private fun raw(file: Path): PhotoFacts {
+            val own = parse(file, 0)
+            val preview = RawPreview.find(file) ?: return own.copy(width = null, height = null)
+            val inner = parse(file, preview.offset)
+            return PhotoFacts(
+                taken = own.taken ?: inner.taken,
+                width = preview.width,
+                height = preview.height,
+                orientation = if (inner.orientation != 1) inner.orientation else own.orientation,
+                location = own.location ?: inner.location,
+            )
+        }
+
+        /** The facts of the picture that starts at [from], by its content. */
+        private fun parse(file: Path, from: Long): PhotoFacts {
             var facts = PhotoFacts()
             // A damaged file keeps what was read before the damage.
             runCatching {
                 RandomAccessFile(file.toFile(), "r").use { f ->
-                    val head = f.bytes(0, minOf(32L, f.length()).toInt())
+                    val head = f.bytes(from, minOf(32L, f.length() - from).toInt())
                     fun at(start: Int, text: String) = head.size >= start + text.length && String(head, start, text.length, Charsets.ISO_8859_1) == text
                     when {
-                        at(0, "ÿØ") -> jpeg(f) { facts = it(facts) }
+                        at(0, "ÿØ") -> jpeg(f, from) { facts = it(facts) }
                         at(0, "\u0089PNG") -> png(f) { facts = it(facts) }
                         at(0, "GIF8") -> facts = PhotoFacts(width = number(head, 6, 2, true), height = number(head, 8, 2, true))
                         at(0, "BM") -> facts = PhotoFacts(width = number(head, 18, 4, true), height = Math.abs(number(head, 22, 4, true)))
                         at(0, "RIFF") && at(8, "WEBP") -> webp(f) { facts = it(facts) }
                         at(4, "ftyp") -> heif(f) { facts = it(facts) }
+                        // TIFF and the RAW formats built on it (Olympus and Panasonic use their own magic).
+                        TIFF_MAGIC.any { at(0, it) } -> exif(f.bytes(from, minOf(MAX_BLOCK.toLong(), f.length() - from).toInt()), 0) { facts = it(facts) }
                     }
                 }
             }
@@ -50,8 +79,8 @@ internal data class PhotoFacts(
         private fun number(b: ByteArray, at: Int, size: Int, little: Boolean = false): Int =
             (0 until size).fold(0) { v, i -> (v shl 8) or (b[at + if (little) size - 1 - i else i].toInt() and 255) }
 
-        private fun jpeg(f: RandomAccessFile, update: Update) {
-            var at = 2L
+        private fun jpeg(f: RandomAccessFile, from: Long, update: Update) {
+            var at = from + 2
             while (at + 4 <= f.length()) {
                 val header = f.bytes(at, 4)
                 val marker = number(header, 0, 2)
@@ -77,10 +106,33 @@ internal data class PhotoFacts(
             fun n(at: Int, size: Int) = number(b, at, size, little)
             fun entries(directory: Int) = (0 until n(directory, 2)).asSequence().map { directory + 2 + it * 12 }
             var exifDirectory: Int? = null
+            var gpsDirectory: Int? = null
             for (entry in entries(start + n(start + 4, 4))) {
                 when (n(entry, 2)) {
                     0x0112 -> n(entry + 8, 2).let { turn -> update { it.copy(orientation = turn) } }
                     0x8769 -> exifDirectory = start + n(entry + 8, 4)
+                    0x8825 -> gpsDirectory = start + n(entry + 8, 4)
+                }
+            }
+            // A damaged location must not lose the date.
+            gpsDirectory?.let { gps ->
+                runCatching {
+                    val values = entries(gps).associateBy { n(it, 2) }
+                    /** Degrees, minutes and seconds as three fractions, signed by the reference letter. */
+                    fun angle(refTag: Int, tag: Int, negative: Char, limit: Double): Double? {
+                        val at = start + n(values.getValue(tag) + 8, 4)
+                        val parts = (0..2).map { i ->
+                            val top = n(at + i * 8, 4).toLong() and 0xFFFFFFFFL
+                            val bottom = n(at + i * 8 + 4, 4).toLong() and 0xFFFFFFFFL
+                            if (bottom == 0L) return null else top.toDouble() / bottom
+                        }
+                        val degrees = parts[0] + parts[1] / 60 + parts[2] / 3600
+                        val reference = values[refTag]?.let { b[it + 8].toInt().toChar() }
+                        return (if (reference == negative) -degrees else degrees).takeIf { degrees <= limit }
+                    }
+                    val latitude = angle(1, 2, 'S', 90.0)
+                    val longitude = angle(3, 4, 'W', 180.0)
+                    if (latitude != null && longitude != null) update { it.copy(location = PhotoLocation(latitude, longitude)) }
                 }
             }
             val directory = exifDirectory ?: return
@@ -211,6 +263,7 @@ internal data class PhotoFacts(
             }
         }
 
+        val TIFF_MAGIC = listOf("II*\u0000", "MM\u0000*", "IIRO", "IIRS", "MMOR", "IIU\u0000")
         private const val MAX_BLOCK = 1 shl 20
         private const val MAX_META = 4L shl 20
     }

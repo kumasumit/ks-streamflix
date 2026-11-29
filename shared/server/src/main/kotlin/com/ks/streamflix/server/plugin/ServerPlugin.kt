@@ -46,6 +46,9 @@ class Core(
         auth.onDevicesRevoked { openStreams.close(it) }
     }
 
+    /** How thumbnails and converted pictures are made: at low priority, held back while someone streams. */
+    val pictures: com.ks.streamflix.server.details.PictureWork get() = details.pictures
+
     /** Who may see what. Plugins that serve items check [AccessService.item] for the signed-in user. */
     val access = AccessService(libraries)
 
@@ -55,8 +58,16 @@ class Core(
     /** Whether a stream is being watched; plugins that serve video wrap their answers in [StreamActivity.serving]. */
     val streaming = com.ks.streamflix.server.domain.StreamActivity()
 
+    init {
+        // HLS players fetch in bursts: a few quiet seconds still count as someone watching.
+        details.pictures.busy = { streaming.activeWithin(15_000) }
+    }
+
     /** Settings pages that plugins add for the owner: (language-file key of the label, path). The `web` plugin links them. */
     val adminPages: MutableList<Pair<String, String>> = java.util.concurrent.CopyOnWriteArrayList()
+
+    /** Browser pages that plugins add for every signed-in user, as [adminPages]. */
+    val pages: MutableList<Pair<String, String>> = java.util.concurrent.CopyOnWriteArrayList()
 }
 
 class PluginContext internal constructor(
@@ -80,6 +91,11 @@ class PluginContext internal constructor(
     /** Adds a settings page for the owner at [path] (a route the plugin adds), labelled by the language-file key [labelKey]. */
     fun addAdminPage(labelKey: String, path: String) {
         core.adminPages += labelKey to path
+    }
+
+    /** Adds a browser page for every signed-in user at [path], labelled by the language-file key [labelKey]. */
+    fun addPage(labelKey: String, path: String) {
+        core.pages += labelKey to path
     }
 
     /** Adds a source of item details and images (merged by the core, served at `/api/v1/items/{id}/details` and `/image/…`). */

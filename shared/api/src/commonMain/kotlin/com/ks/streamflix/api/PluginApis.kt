@@ -237,7 +237,26 @@ object PhotosApi {
     fun albumPhotos(id: Long) = "${album(id)}/photos"
     /** DELETE takes the photo out of the album. */
     fun albumPhoto(id: Long, itemId: Long) = "${albumPhotos(id)}/$itemId"
+    /** GET [PhotoDetails] of one photo. */
+    fun item(itemId: Long) = "$BASE/items/$itemId"
+    /** GET the photo's own file: only for a paired device the owner allowed to download originals. */
+    fun original(itemId: Long) = "${item(itemId)}/original"
 }
+
+/** Where a photo was taken, in decimal degrees (north and east positive). */
+@Serializable
+data class PhotoLocation(val latitude: Double, val longitude: Double)
+
+/**
+ * One photo's details. [location] is given only while the owner has "Show where photos were taken"
+ * on; [canDownload] says whether this device may fetch the original file.
+ */
+@Serializable
+data class PhotoDetails(
+    val photo: PhotoEntry,
+    val location: PhotoLocation? = null,
+    val canDownload: Boolean = false,
+)
 
 @Serializable
 data class PhotoEntry(
@@ -261,7 +280,11 @@ data class PhotoMonth(val month: String, val count: Int)
 @Serializable
 data class PhotoMonths(val months: List<PhotoMonth>)
 
-/** [folder] is relative to the library folder, with `/`; empty for the library folder itself (named as the library). */
+/**
+ * A folder of one library folder. [folder] names it in requests: its path relative to the library
+ * folder, with `/` (empty for the library folder itself); in a library of several folders `//<number>`
+ * follows, so equal paths stay apart. [name] is what to show.
+ */
 @Serializable
 data class PhotoFolder(val libraryId: Long, val folder: String, val name: String, val count: Int, val coverItemId: Long)
 

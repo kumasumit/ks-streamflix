@@ -7,15 +7,21 @@ import com.ks.streamflix.api.LibraryKind
 import com.ks.streamflix.ffmpeg.Ffmpeg
 import com.ks.streamflix.server.details.MetadataProvider
 import com.ks.streamflix.server.details.PartialDetails
+import com.ks.streamflix.server.details.PictureCache
+import com.ks.streamflix.server.details.PictureWork
+import com.ks.streamflix.server.domain.NameParser
 import com.ks.streamflix.server.plugin.PluginContext
 import com.ks.streamflix.server.plugin.ServerPlugin
 import java.awt.RenderingHints
 import java.awt.geom.AffineTransform
 import java.awt.image.BufferedImage
+import java.io.ByteArrayInputStream
+import java.io.RandomAccessFile
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 import javax.imageio.ImageIO
 import kotlin.io.path.fileSize
 import kotlin.io.path.getLastModifiedTime
@@ -31,16 +37,23 @@ import kotlinx.coroutines.withContext
  * (EXIF orientation) is turned upright once, at most [MAX_SIDE] pixels; HEIC and WebP, which Java
  * cannot read, are made into JPEG by FFmpeg. Both are kept until the file changes.
  *
+ * A RAW camera file is shown by the preview inside it. What it makes is cached (at most
+ * [cacheBytes]), at low priority and held back while someone streams.
+ *
  * It also keeps, in its own database, each photo's date taken and size and the albums made on the
- * server, and serves the timeline, the month index, folders and albums.
+ * server, and serves the timeline, the month index, folders and albums, to the apps and as browser
+ * pages. The owner's two choices (show locations; which devices may download originals) are here too.
  */
 class PhotosPlugin(
     private val ffmpeg: Ffmpeg = Ffmpeg.locate(),
     private val clock: () -> Long = System::currentTimeMillis,
+    private val cacheBytes: Long = PictureCache.DEFAULT_BYTES,
 ) : ServerPlugin {
     override val id = "photos"
 
     private val lock = Mutex()
+    private var pictures = PictureWork()
+    private val caches = ConcurrentHashMap<Path, PictureCache>()
 
     internal lateinit var index: PhotoIndex
         private set
@@ -48,8 +61,16 @@ class PhotosPlugin(
     override fun install(context: PluginContext) {
         val dir = context.dataDir
         val core = context.core
+        val cacheDir = dir.resolve("cache")
         val store = PhotoStore(dir)
+        pictures = core.pictures
+        // Pictures an earlier version made beside the database are made again, in the cache.
+        runCatching { Files.newDirectoryStream(dir, "*.{jpg,tmp}").use { old -> old.forEach(Files::delete) } }
         index = PhotoIndex(core.libraries, store)
+        val photos = PhotoService(core, store, index, clock)
+        core.auth.onDevicesRevoked { ids -> runBlocking { photos.forgetDevices(ids) } }
+        context.addAdminPage("photos.page.title", "/plugins/photos")
+        context.addPage("photos.page.timeline", "/plugins/photos/timeline")
         core.libraries.onScanned { library, _ -> index.request(library.id) }
         // Libraries scanned before (by an earlier version, say) are caught up without waiting for a scan.
         context.onStarted {
@@ -59,55 +80,85 @@ class PhotosPlugin(
             index.close()
             store.close()
         }
-        context.routes { photoRoutes(core, store, index, clock) }
+        val pages = DashboardPages(core, context.strings, photos)
+        context.routes {
+            photoRoutes(core, photos)
+            pages.routes(this)
+        }
         context.addMetadataProvider(object : MetadataProvider {
             override val id = "photos"
             // Before the others: a poster file beside a photo is another photo, not its picture.
             override val priority = -10
             override suspend fun details(item: Item, file: Path): PartialDetails? = null
             override suspend fun image(item: Item, file: Path, kind: ImageKind): Path? =
-                if (item.kind == ItemKind.PHOTO && kind == ImageKind.POSTER) upright(file, dir) else null
+                if (item.kind == ItemKind.PHOTO && kind == ImageKind.POSTER) upright(file, cacheDir) else null
         })
     }
 
+    /** [file] as a picture Java can read, upright: the file itself, or one made in the cache folder [dir]. */
     internal suspend fun upright(file: Path, dir: Path): Path? = withContext(Dispatchers.IO) {
         if (!file.isRegularFile()) return@withContext null
-        if (file.toString().substringAfterLast('.').lowercase() in CONVERTED) return@withContext converted(file, dir)
+        val type = file.toString().substringAfterLast('.').lowercase()
+        if (type in CONVERTED) return@withContext made(file, dir) { temp -> converted(file, temp) }
+        if (type in NameParser.rawExtensions) return@withContext made(file, dir) { temp -> preview(file, temp) }
         val turn = orientation(file)
         if (turn !in setOf(3, 6, 8)) return@withContext file
+        made(file, dir) { temp ->
+            val source = ImageIO.read(file.toFile())
+            if (source != null) ImageIO.write(turned(source, turn), "jpg", temp.toFile())
+        } ?: file
+    }
+
+    /**
+     * The cached picture of [file] in [dir], made by [write] into a temporary file when it is not
+     * there; null when [write] leaves nothing.
+     */
+    private suspend fun made(file: Path, dir: Path, write: suspend (Path) -> Unit): Path? {
         val key = sha("${file.toAbsolutePath()}|${file.fileSize()}|${file.getLastModifiedTime().toMillis()}")
         val target = dir.resolve("$key.jpg")
-        if (target.isRegularFile()) return@withContext target
-        // One at a time: a large photo takes much memory while it is turned.
-        lock.withLock {
-            if (target.isRegularFile()) return@withLock target
-            val source = ImageIO.read(file.toFile()) ?: return@withLock file
-            Files.createDirectories(dir)
-            val temp = dir.resolve("$key.tmp")
-            ImageIO.write(turned(source, turn), "jpg", temp.toFile())
-            Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
-            target
+        val cache = caches.getOrPut(dir) { PictureCache(dir, cacheBytes, clock) }
+        if (target.isRegularFile()) return target.also(cache::used)
+        return pictures.make {
+            // One at a time: a large photo takes much memory while it is turned.
+            lock.withLock {
+                if (target.isRegularFile()) return@withLock target
+                Files.createDirectories(dir)
+                val temp = dir.resolve("$key.tmp.jpg")
+                try {
+                    write(temp)
+                    if (!temp.isRegularFile() || temp.fileSize() == 0L) return@withLock null
+                    Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+                    cache.added(target)
+                    target
+                } finally {
+                    Files.deleteIfExists(temp)
+                }
+            }
         }
     }
 
-    private suspend fun converted(file: Path, dir: Path): Path? {
-        if (ffmpeg.ffmpeg == null) return null
-        val key = sha("${file.toAbsolutePath()}|${file.fileSize()}|${file.getLastModifiedTime().toMillis()}")
-        val target = dir.resolve("$key.jpg")
-        if (target.isRegularFile()) return target
-        return lock.withLock {
-            if (target.isRegularFile()) return@withLock target
-            Files.createDirectories(dir)
-            val temp = dir.resolve("$key.tmp.jpg")
-            // No -vf: FFmpeg itself puts a HEIC photo's tiles together and turns it upright.
-            ffmpeg.ffmpegOutput(
-                listOf("-i", Ffmpeg.path(file.toString()), "-frames:v", "1", "-c:v", "mjpeg", "-q:v", "3", "-f", "image2", "-update", "1", "-y", Ffmpeg.path(temp.toString())),
-                timeoutSeconds = 60,
-            )
-            if (!temp.isRegularFile()) return@withLock null
-            Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
-            target
+    private suspend fun converted(file: Path, temp: Path) {
+        if (ffmpeg.ffmpeg == null) return
+        // No -vf: FFmpeg itself puts a HEIC photo's tiles together and turns it upright.
+        ffmpeg.ffmpegOutput(
+            listOf("-i", Ffmpeg.path(file.toString()), "-frames:v", "1", "-c:v", "mjpeg", "-q:v", "3", "-f", "image2", "-update", "1", "-y", Ffmpeg.path(temp.toString())),
+            timeoutSeconds = 60,
+            lowPriority = true,
+        )
+    }
+
+    /** The JPEG preview inside a RAW file, turned upright; nothing when the file holds none. */
+    private fun preview(file: Path, temp: Path) {
+        val found = RawPreview.find(file) ?: return
+        val bytes = ByteArray(found.length.toInt())
+        RandomAccessFile(file.toFile(), "r").use { it.seek(found.offset); it.readFully(bytes) }
+        val turn = orientation(file)
+        if (turn !in setOf(3, 6, 8)) {
+            Files.write(temp, bytes)
+            return
         }
+        val source = ImageIO.read(ByteArrayInputStream(bytes)) ?: return
+        ImageIO.write(turned(source, turn), "jpg", temp.toFile())
     }
 
     private fun turned(source: BufferedImage, orientation: Int): BufferedImage {

@@ -24,8 +24,11 @@ object NameParser {
         "mkv", "mp4", "m4v", "mov", "avi", "webm", "ts", "m2ts", "mts", "wmv", "mpg", "mpeg", "flv", "ogv", "3gp",
     )
 
+    /** RAW camera files: listed, and shown by the preview inside them (the `photos` plugin). */
+    val rawExtensions = setOf("dng", "cr2", "cr3", "nef", "arw", "orf", "rw2", "raf")
+
     /** The photo formats: Java reads some itself, the bundled FFmpeg the others. */
-    val imageExtensions = setOf("jpg", "jpeg", "png", "gif", "bmp", "heic", "heif", "webp")
+    val imageExtensions = setOf("jpg", "jpeg", "png", "gif", "bmp", "heic", "heif", "webp") + rawExtensions
 
     private val yearRegex = Regex("""(?<![0-9])[(\[]?((?:19|20)[0-9]{2})[)\]]?(?![0-9])""")
     private val episodeRegex = Regex("""(?i)(?<![a-z0-9])s([0-9]{1,2})[ ._-]?e([0-9]{1,3})(?![0-9])""")

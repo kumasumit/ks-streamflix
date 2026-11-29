@@ -1,4 +1,5 @@
 # 2026-11-29
+* **Update**: [Songs and Photos libraries](plan-songs-photos.md): JPEG, not WebP (orchestrator); [Progress](progress.md): dashboard albums, location and download settings, cache limits, RAW previews.
 * **Update**: [Songs and Photos libraries](plan-songs-photos.md) SP9a and SP9b (orchestrator); [Progress](progress.md): photo screens in the phone and TV apps.
 * **Update**: [Progress](progress.md): photo dates, albums and the timeline on the server.
 * **Added**: [Phase 2 plan](plan-phase2.md), approved by the owner. [Songs and Photos](plan-songs-photos.md) SP5a: age limits don’t apply to photos. [Progress](progress.md) follows.

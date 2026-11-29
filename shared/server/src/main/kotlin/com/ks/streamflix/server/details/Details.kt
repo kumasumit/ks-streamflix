@@ -41,8 +41,11 @@ interface MetadataProvider {
     suspend fun image(item: Item, file: Path, kind: ImageKind): Path?
 }
 
-/** The core's merge of all metadata providers, and the resized-image cache. */
-class DetailsService(private val cacheDir: Path) {
+/** The core's merge of all metadata providers, and the resized-image cache (at most [cacheBytes]). */
+class DetailsService(private val cacheDir: Path, cacheBytes: Long = PictureCache.DEFAULT_BYTES) {
+    /** Shared with the plugins that make pictures. */
+    val pictures = PictureWork()
+    private val cache = PictureCache(cacheDir, cacheBytes)
     private val providers = CopyOnWriteArrayList<MetadataProvider>()
 
     fun add(provider: MetadataProvider) {
@@ -76,11 +79,15 @@ class DetailsService(private val cacheDir: Path) {
     /** Widths are snapped to steps, so a few sizes are cached per image, not one per screen. */
     fun snapWidth(width: Int): Int = WIDTHS.firstOrNull { it >= width } ?: WIDTHS.last()
 
-    private fun resized(source: Path, width: Int): Path? {
+    private suspend fun resized(source: Path, width: Int): Path? {
         if (!source.isRegularFile()) return null
         val key = sha("${source.toAbsolutePath()}|${source.getLastModifiedTime().toMillis()}|$width")
         val target = cacheDir.resolve("${key.take(2)}/$key.jpg")
-        if (target.isRegularFile()) return target
+        if (target.isRegularFile()) return target.also(cache::used)
+        return pictures.make { if (target.isRegularFile()) target else write(source, width, target) }
+    }
+
+    private fun write(source: Path, width: Int, target: Path): Path? {
         val image = ImageIO.read(source.toFile()) ?: return null
         val w = minOf(width, image.width)
         val h = (image.height.toLong() * w / image.width).toInt().coerceAtLeast(1)
@@ -101,6 +108,7 @@ class DetailsService(private val cacheDir: Path) {
             writer.dispose()
         }
         Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        cache.added(target)
         return target
     }
 

@@ -37,5 +37,7 @@
   "devices.error.notFound": "यह डिवाइस पेयर नहीं है।",
   "transcode.error.noEncoder": "इस फ़िल्म की तस्वीर बदलनी पड़ेगी, पर इस सर्वर पर कोई काम करने वाला वीडियो एन्कोडर नहीं है। इसे ऐसे डिवाइस पर चलाएं जो इसे चला सके।",
   "photos.error.albumName": "1 से 100 वर्णों का एल्बम नाम डालें।",
-  "photos.error.albumNotFound": "यह एल्बम मौजूद नहीं है।"
+  "photos.error.albumNotFound": "यह एल्बम मौजूद नहीं है।",
+  "photos.error.downloadNotAllowed": "इस डिवाइस को मूल फ़ाइल डाउनलोड करने की इजाज़त नहीं है। मालिक डैशबोर्ड पर इजाज़त दे सकता है।",
+  "photos.error.originalHasLocation": "इस फ़ाइल में फ़ोटो लेने की जगह दर्ज है, और इस सर्वर पर जगह छिपी रखी गई है।"
 }

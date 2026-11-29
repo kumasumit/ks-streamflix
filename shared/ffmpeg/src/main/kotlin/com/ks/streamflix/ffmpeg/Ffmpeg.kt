@@ -55,12 +55,14 @@ class Ffmpeg(val ffprobe: File?, val ffmpeg: File?) {
     }
 
     /** Runs ffmpeg with [args] and returns its standard output, or null on failure. */
-    suspend fun ffmpegOutput(args: List<String>, timeoutSeconds: Long = 120): ByteArray? {
+    suspend fun ffmpegOutput(args: List<String>, timeoutSeconds: Long = 120, lowPriority: Boolean = false): ByteArray? {
         val exe = ffmpeg ?: return null
         return slots.withPermit {
             withContext(Dispatchers.IO) {
                 runCatching {
-                    val p = ProcessBuilder(listOf(exe.path, "-nostdin", "-v", "error") + args).redirectError(ProcessBuilder.Redirect.DISCARD).start()
+                    // `nice` is there on macOS and Linux; Windows has no such program.
+                    val nice = if (lowPriority && File("/usr/bin/nice").canExecute()) listOf("/usr/bin/nice", "-n", "10") else emptyList()
+                    val p = ProcessBuilder(nice + listOf(exe.path, "-nostdin", "-v", "error") + args).redirectError(ProcessBuilder.Redirect.DISCARD).start()
                     val out = p.inputStream.readBytes()
                     if (!p.waitFor(timeoutSeconds, TimeUnit.SECONDS)) { p.destroyForcibly(); null }
                     else if (p.exitValue() == 0) out else null

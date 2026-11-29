@@ -327,6 +327,12 @@ private class Pages(private val core: Core, private val strings: Strings) {
                 append("</li>")
             }
             append("</ul>")
+            // Pages of other plugins, for everyone signed in.
+            if (core.pages.isNotEmpty()) {
+                append("<ul class=list>")
+                core.pages.forEach { (label, path) -> append("<li><a href=\"").esc(path).append("\">").esc(t(lang, label)).append("</a></li>") }
+                append("</ul>")
+            }
             if (admin) {
                 devicesSection(lang, devices, users)
                 nameSection(lang)

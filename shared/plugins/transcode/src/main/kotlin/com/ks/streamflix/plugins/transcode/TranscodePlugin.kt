@@ -112,6 +112,8 @@ class TranscodePlugin(
                     post("items/{id}/playback") {
                         val id = call.parameters["id"]?.toLongOrNull() ?: throw DomainException("item.error.notFound", DomainException.Kind.NOT_FOUND)
                         val item = call.visibleItem(context.core, id)
+                        // A photo's file is never converted or linked: it can say where it was taken.
+                        if (item.kind == com.ks.streamflix.api.ItemKind.PHOTO) throw DomainException("item.error.notFound", DomainException.Kind.NOT_FOUND)
                         val file = libraries.fileOf(id)
                         val request = call.receive<PlaybackRequest>()
                         val info = ffmpeg.probe(id, file)

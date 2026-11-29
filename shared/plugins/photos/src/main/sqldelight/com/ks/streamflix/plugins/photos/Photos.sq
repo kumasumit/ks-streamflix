@@ -11,7 +11,9 @@ CREATE TABLE photo (
     -- Local time as the camera wrote it, "YYYY-MM-DDTHH:MM:SS", so text order is date order.
     taken_at TEXT NOT NULL,
     width INTEGER,
-    height INTEGER
+    height INTEGER,
+    -- The library folder the file lies in ("" until the file has been looked at again).
+    root TEXT NOT NULL DEFAULT ''
 );
 
 CREATE INDEX photo_taken ON photo(taken_at, item_id);
@@ -33,8 +35,36 @@ CREATE TABLE album_photo (
 
 CREATE INDEX album_photo_item ON album_photo(item_id);
 
+-- The owner's settings of this plugin.
+CREATE TABLE setting (
+    name TEXT NOT NULL PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+-- Paired devices that may download originals. Ids of removed devices come back, so the time the
+-- device was paired must match too.
+CREATE TABLE original_device (
+    device_id INTEGER NOT NULL PRIMARY KEY,
+    paired_at INTEGER NOT NULL
+);
+
+setting:
+SELECT value FROM setting WHERE name = ?;
+
+putSetting:
+INSERT OR REPLACE INTO setting(name, value) VALUES (?, ?);
+
+originalDevices:
+SELECT * FROM original_device;
+
+allowOriginals:
+INSERT OR REPLACE INTO original_device(device_id, paired_at) VALUES (?, ?);
+
+refuseOriginals:
+DELETE FROM original_device WHERE device_id = ?;
+
 upsert:
-INSERT OR REPLACE INTO photo(item_id, library_id, size, modified, path, folder, taken_at, width, height)
+INSERT OR REPLACE INTO photo(item_id, library_id, size, modified, path, folder, taken_at, width, height, root)
 VALUES ?;
 
 forItem:
@@ -47,7 +77,7 @@ inLibraries:
 SELECT * FROM photo WHERE library_id IN ? ORDER BY taken_at DESC, item_id DESC;
 
 setPath:
-UPDATE photo SET path = ?, folder = ? WHERE item_id = ?;
+UPDATE photo SET path = ?, folder = ?, root = ? WHERE item_id = ?;
 
 deletePhoto:
 DELETE FROM photo WHERE item_id = ?;
@@ -64,6 +94,11 @@ ORDER BY taken_at DESC, item_id DESC LIMIT :count;
 folderPage:
 SELECT * FROM photo
 WHERE library_id = :library AND folder = :folder AND (taken_at < :takenAt OR (taken_at = :takenAt AND item_id < :itemId))
+ORDER BY taken_at DESC, item_id DESC LIMIT :count;
+
+rootFolderPage:
+SELECT * FROM photo
+WHERE library_id = :library AND folder = :folder AND root = :root AND (taken_at < :takenAt OR (taken_at = :takenAt AND item_id < :itemId))
 ORDER BY taken_at DESC, item_id DESC LIMIT :count;
 
 albumPage:

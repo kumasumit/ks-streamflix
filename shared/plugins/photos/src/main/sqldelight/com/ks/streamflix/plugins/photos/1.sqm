@@ -1,0 +1,12 @@
+-- 1 to 2: which library folder a photo lies in, the plugin's settings, and download permission.
+ALTER TABLE photo ADD COLUMN root TEXT NOT NULL DEFAULT '';
+
+CREATE TABLE setting (
+    name TEXT NOT NULL PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+CREATE TABLE original_device (
+    device_id INTEGER NOT NULL PRIMARY KEY,
+    paired_at INTEGER NOT NULL
+);

@@ -69,13 +69,13 @@ internal class PhotoIndex(private val libraries: LibraryService, private val sto
                 val old = known[item.id]
                 val now = look(item, library, old) ?: continue
                 if (old == null || old.size != now.size || old.modified != now.modified) read += now
-                else if (old.path != now.path) moved += now
+                else if (old.path != now.path || old.root != now.root) moved += now
             }
             if (read.isEmpty() && moved.isEmpty()) continue
             store.run {
                 transaction {
                     read.forEach { save(it) }
-                    moved.forEach { setPath(it.path, it.folder, it.item_id) }
+                    moved.forEach { setPath(it.path, it.folder, it.root, it.item_id) }
                 }
             }
         }
@@ -87,23 +87,24 @@ internal class PhotoIndex(private val libraries: LibraryService, private val sto
         withContext(Dispatchers.IO) {
             val attributes = Files.readAttributes(file, BasicFileAttributes::class.java)
             val modified = attributes.lastModifiedTime().toMillis()
-            val (path, folder) = relative(file, library)
+            val (root, path, folder) = relative(file, library)
             if (old != null && old.size == attributes.size() && old.modified == modified) {
-                old.copy(path = path, folder = folder)
+                old.copy(path = path, folder = folder, root = root)
             } else {
                 val facts = PhotoFacts.read(file)
                 filesRead++
                 val taken = facts.taken ?: LocalDateTime.ofInstant(attributes.lastModifiedTime().toInstant(), ZoneId.systemDefault())
                 val (width, height) = facts.shown
-                Photo(item.id, library.id, attributes.size(), modified, path, folder, DATE.format(taken), width?.toLong(), height?.toLong())
+                Photo(item.id, library.id, attributes.size(), modified, path, folder, DATE.format(taken), width?.toLong(), height?.toLong(), root)
             }
         }
     }.getOrNull()
 
-    private fun relative(file: Path, library: Library): Pair<String, String> {
-        val root = library.folders.map { Paths.get(it) }.firstOrNull { file.startsWith(it) } ?: file.parent
-        val segments = root.relativize(file).map { it.toString() }
-        return segments.joinToString("/") to segments.dropLast(1).joinToString("/")
+    /** The library folder [file] lies in, its path there, and its folder there. */
+    private fun relative(file: Path, library: Library): Triple<String, String, String> {
+        val root = library.folders.firstOrNull { file.startsWith(Paths.get(it)) }
+        val segments = (root?.let { Paths.get(it) } ?: file.parent).relativize(file).map { it.toString() }
+        return Triple(root.orEmpty(), segments.joinToString("/"), segments.dropLast(1).joinToString("/"))
     }
 
     /** Brings [item]'s row up to date now (a photo added to an album before the index reached it); false when there is none. */

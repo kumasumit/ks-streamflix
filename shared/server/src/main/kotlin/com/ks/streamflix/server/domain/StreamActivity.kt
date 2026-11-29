@@ -26,5 +26,8 @@ class StreamActivity(
         }
     }
 
-    val isActive: Boolean get() = inFlight.get() > 0 || clock() - lastEnd.get() < graceMillis
+    val isActive: Boolean get() = activeWithin(graceMillis)
+
+    /** Whether a stream answer is being sent, or one ended less than [millis] ago. */
+    fun activeWithin(millis: Long): Boolean = inFlight.get() > 0 || clock() - lastEnd.get() < millis
 }

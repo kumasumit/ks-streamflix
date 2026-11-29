@@ -33,3 +33,14 @@ sqldelight {
         }
     }
 }
+
+// Language files, packed at lang/photos (the plugin's id) and checked like the core's.
+val langTool = rootProject.file("ks-utility/typescript/tools/lang.mjs")
+val langDir = layout.projectDirectory.dir("src/main/lang")
+tasks.processResources { from(langDir) { into("lang/photos") } }
+val checkLanguageFiles = tasks.register<Exec>("checkLanguageFiles") {
+    description = "Checks the language files with the KS-Suite language-file check."
+    inputs.dir(langDir)
+    commandLine("node", langTool.path, "check", langDir.asFile.path, rootProject.file("shared/api/lang").path)
+}
+tasks.named("check") { dependsOn(checkLanguageFiles) }
