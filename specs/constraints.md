@@ -33,14 +33,14 @@ Read from the code on `dev` (2026-11-29, phase 1, not released). Production v1.3
 - **Discovery** is a custom UDP broadcast, not mDNS/Bonjour/DNS-SD: no multicast, no UDP 5353. A client sends `KS-STREAMFLIX-WHO-IS-THERE/1` to 255.255.255.255, each interface's broadcast address and itself; the server answers the sender (unicast) with JSON: name, TLS port, version, API version, server ID. The server sends nothing unasked. IPv4 broadcast only. A typed address is the fallback. `--port` moves the TCP ports, not the UDP port.
 - **Local only:** broadcasts are not routed, so discovery needs no internet and no router port forwarding. The server does not itself refuse other source addresses: a port the owner forwarded would reach the TLS listener.
 - **Firewall:** inbound TCP and UDP 8742 (DEV 8752); nothing for 8743. No installer adds a rule, and the apps declare no network keys. The owner's Mac has the application firewall off; the macOS prompt (and macOS 15+ local network privacy) and the Windows Defender prompt are **not verified**.
-- **Android 17:** the apps target API 37, so they declare `ACCESS_LOCAL_NETWORK` ([local network protection](https://developer.android.com/privacy-and-security/local-network-permission)) and ask for it (shown as “Nearby devices”) before discovery, connecting or pairing; refused, the app says how to allow it. Builds before 2026-11-29 on `dev`, and v1.3.1, lack it: the likely reason the Pixel 11 could not reach the server over Wi-Fi. **Not yet verified on an Android 17 device.**
+- **Android 17:** the apps target API 37, so they declare `ACCESS_LOCAL_NETWORK` ([local network protection](https://developer.android.com/privacy-and-security/local-network-permission)) and ask for it (shown as “Nearby devices”) before discovery, connecting or pairing; refused, the app says how to allow it. Builds before 2026-11-29 on `dev`, and v1.3.1, lack it: the likely reason the Pixel 11 could not reach the server over Wi-Fi. Verified on the Pixel 11 (DEV 1.5.0 at `87adf53`): the question appears, refusing explains it, and after allowing, the app finds the server over Wi-Fi, pairs, plays and is revoked.
 
 **Discovery verified**
 
 | Part | How |
 |---|---|
 | Server answer | test (`DiscoveryPluginTest`, loopback; Linux CI and the Mac, not run on Windows) |
-| Android phone | emulator only (API 36); **failed** on the Pixel 11 over Wi-Fi (earlier build) |
+| Android phone | emulator (API 36); Pixel 11 (API 37) over Wi-Fi at `87adf53` |
 | Google TV | emulator; the Lumio TV found a server over Wi-Fi with an earlier DEV build, not yet with phase 1 |
 | macOS, Windows clients | code only (the window normally uses its own server) |
 

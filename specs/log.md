@@ -1,4 +1,5 @@
 # 2026-11-29
+* **Update**: [Constraints](constraints.md): Android 17 discovery, pairing and playback verified on the Pixel 11 over Wi-Fi.
 * **Update**: [Constraints](constraints.md): the Android apps declare and request Android 17's local network permission.
 * **Update**: `ks-utility` moved to `v0.20.0` (release checks; the DEV rehearsal refused the old pin).
 * **Update**: [Constraints](constraints.md): network, ports and discovery as built (investigation), the Android 17 local network permission gap, and what is only proposed.
