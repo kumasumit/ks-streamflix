@@ -83,6 +83,10 @@ interface PlatformHost {
     @Composable
     fun Player(request: PlayRequest, onProgress: (positionMs: Long, durationMs: Long) -> Unit, onExit: (positionMs: Long, durationMs: Long) -> Unit)
 
+    /** Keeps the screen on while this is composed (a slideshow). */
+    @Composable
+    fun KeepScreenOn() {}
+
     /** Opens a stream link in another player (desktop: KS JaiPlayer if installed, else the browser). */
     fun openExternally(url: String): Boolean
 }

@@ -8,6 +8,8 @@ import android.net.Uri
 import android.os.LocaleList
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
@@ -137,6 +139,15 @@ class AndroidHost(private val context: Context, override val isTv: Boolean, over
             sound = Sound.entries.firstOrNull { it.name == settings.getString(SOUND_SETTING) } ?: Sound.Original,
             onSound = { settings.putString(SOUND_SETTING, it.name) },
         )
+
+    @Composable
+    override fun KeepScreenOn() {
+        val view = LocalView.current
+        DisposableEffect(view) {
+            view.keepScreenOn = true
+            onDispose { view.keepScreenOn = false }
+        }
+    }
 
     override fun openExternally(url: String): Boolean = AndroidJaiPlayer.open(context, url, "")
 

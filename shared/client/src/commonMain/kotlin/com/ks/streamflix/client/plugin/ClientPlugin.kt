@@ -4,6 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.ImageBitmap
 import com.ks.streamflix.client.PlayRequest
 import com.ks.streamflix.api.Item
+import com.ks.streamflix.api.Library
+import com.ks.streamflix.client.ui.AppViewModel
+import com.ks.streamflix.client.ui.UiState
 import com.ks.streamflix.client.PlatformHost
 import com.ks.streamflix.client.net.StreamflixClient
 
@@ -53,6 +56,27 @@ interface PlaybackListener {
     suspend fun stopped(client: StreamflixClient, item: Item, positionMs: Long, durationMs: Long) {}
 }
 
+/**
+ * A screen a plugin brings, on the app's back stack. The object lives as long as it is on the stack,
+ * so what it loaded and where it was scrolled are still there on return.
+ */
+interface PluginPage {
+    /** True for a page on the whole screen, without the app's margins. */
+    val fullScreen: Boolean get() = false
+
+    /** Called once, when the page is opened: start loading here. */
+    fun onOpen(vm: AppViewModel) {}
+
+    /** The app came back to the front with this page on screen. */
+    fun onForeground(vm: AppViewModel) {}
+
+    /** Back was pressed: true when the page used it itself (to close something it shows). */
+    fun onBack(): Boolean = false
+
+    @Composable
+    fun Content(vm: AppViewModel, state: UiState)
+}
+
 class ClientPluginContext internal constructor(val host: PlatformHost) {
     internal val homeSections = mutableListOf<HomeSection>()
     internal val itemActions = mutableListOf<ItemAction>()
@@ -62,6 +86,8 @@ class ClientPluginContext internal constructor(val host: PlatformHost) {
     internal val detailSections = mutableListOf<DetailSection>()
     internal val playDecorators = mutableListOf<suspend (StreamflixClient, Item, PlayRequest) -> PlayRequest>()
     internal val settingsSections = mutableListOf<@Composable () -> Unit>()
+    internal val libraryPages = mutableListOf<(Library) -> PluginPage?>()
+    internal val itemPages = mutableListOf<(Item, List<Item>) -> PluginPage?>()
 
     fun addHomeSection(section: HomeSection) { homeSections += section }
     fun addItemAction(action: ItemAction) { itemActions += action }
@@ -78,6 +104,12 @@ class ClientPluginContext internal constructor(val host: PlatformHost) {
     /** A section of the Settings screen (app updates, for example). */
     fun addSettingsSection(content: @Composable () -> Unit) { settingsSections += content }
 
+    /** A page of the plugin's own for a library, instead of the core's grid; the first non-null answer wins. */
+    fun addLibraryPage(provider: (Library) -> PluginPage?) { libraryPages += provider }
+
+    /** A page of the plugin's own for an item, shown among the items listed with it; the first non-null answer wins. */
+    fun addItemPage(provider: (item: Item, among: List<Item>) -> PluginPage?) { itemPages += provider }
+
     /** Changes what the built-in player is asked to play (for example adds the chosen subtitles). */
     fun addPlayDecorator(decorator: suspend (StreamflixClient, Item, PlayRequest) -> PlayRequest) { playDecorators += decorator }
 }
@@ -92,6 +124,8 @@ class InstalledPlugins(
     val detailSections: List<DetailSection> = emptyList(),
     val playDecorators: List<suspend (StreamflixClient, Item, PlayRequest) -> PlayRequest> = emptyList(),
     val settingsSections: List<@Composable () -> Unit> = emptyList(),
+    val libraryPages: List<(Library) -> PluginPage?> = emptyList(),
+    val itemPages: List<(Item, List<Item>) -> PluginPage?> = emptyList(),
 ) {
     companion object {
         fun install(plugins: List<ClientPlugin>, host: PlatformHost): InstalledPlugins {
@@ -102,6 +136,7 @@ class InstalledPlugins(
             return InstalledPlugins(
                 context.homeSections, context.itemActions, context.playbackListeners, context.resumeProviders,
                 context.cardImages, context.detailSections, context.playDecorators, context.settingsSections,
+                context.libraryPages, context.itemPages,
             )
         }
     }

@@ -24,6 +24,7 @@ import com.ks.streamflix.client.plugin.AppUpdatePlugin
 import com.ks.streamflix.client.plugin.JaiPlayerPlugin
 import com.ks.streamflix.client.plugin.MediaInfoPlugin
 import com.ks.streamflix.client.plugin.MetadataPlugin
+import com.ks.streamflix.client.plugin.PhotosPlugin
 import com.ks.streamflix.client.plugin.SubtitlesPlugin
 import com.ks.streamflix.client.plugin.TranscodePlugin
 import com.ks.streamflix.client.plugin.WatchStatePlugin
@@ -66,6 +67,7 @@ class MainActivity : ComponentActivity() {
                         WatchStatePlugin(), MetadataPlugin(), MediaInfoPlugin(),
                         // Subtitles first: the transcode plugin needs the subtitle choice (burn-in).
                         SubtitlesPlugin(), TranscodePlugin(),
+                        PhotosPlugin(),
                         JaiPlayerPlugin({ AndroidJaiPlayer.canOpen(app) }) { url, title -> AndroidJaiPlayer.open(app, url, title) },
                         AppUpdatePlugin(updates),
                     ),

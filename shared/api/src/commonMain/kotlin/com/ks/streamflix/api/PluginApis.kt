@@ -218,6 +218,11 @@ object PhotosApi {
 
     /** GET [PhotoPage]; `limit`, `cursor` (the last page's `nextCursor`) and `library` are optional. */
     const val TIMELINE = "$BASE/timeline"
+    /**
+     * A [TIMELINE] cursor that starts at the newest photo of [month] (`YYYY-MM`), for jumping to a
+     * month: a cursor is the last photo given (`<date>_<id>`), and `~` sorts after every day of the month.
+     */
+    fun monthCursor(month: String) = "$month~_${Long.MAX_VALUE}"
     /** GET [PhotoMonths]; `library` is optional. */
     const val MONTHS = "$BASE/months"
     /** GET [PhotoFolderList]; `library` is optional. */

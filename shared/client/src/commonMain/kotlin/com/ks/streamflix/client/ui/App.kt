@@ -8,6 +8,7 @@ import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.pluralStringResource
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.runtime.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.key
@@ -149,6 +150,10 @@ fun StreamflixApp(vm: AppViewModel, header: @Composable () -> Unit = {}) {
                     )
                     return@Surface
                 }
+                if (screen is Screen.Page && screen.page.fullScreen) {
+                    key(screen.page) { screen.page.Content(vm, state) }
+                    return@Surface
+                }
                 if (screen is Screen.Photo) {
                     PhotoScreen(vm, screen)
                     return@Surface
@@ -167,6 +172,7 @@ fun StreamflixApp(vm: AppViewModel, header: @Composable () -> Unit = {}) {
                         is Screen.Series -> SeriesScreen(vm, state, screen)
                         is Screen.Detail -> DetailScreen(vm, state, screen.item)
                         Screen.Settings -> SettingsScreen(vm, state)
+                        is Screen.Page -> key(screen.page) { screen.page.Content(vm, state) }
                         is Screen.Playing, is Screen.Photo -> Unit
                     }
                 }
@@ -575,7 +581,7 @@ private fun ListRow(title: String, detail: String, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun BackRow(vm: AppViewModel, title: String) {
+internal fun BackRow(vm: AppViewModel, title: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TextButton(onClick = { vm.back() }, modifier = Modifier.focusRing(PillShape)) { Text("← " + stringResource(Res.string.common_back)) }
         Heading(title)
@@ -587,7 +593,7 @@ private fun Heading(text: String, modifier: Modifier = Modifier) =
     Text(text, modifier, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
 
 @Composable
-private fun Muted(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+internal fun Muted(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
 private fun PrimaryButton(text: String, modifier: Modifier = Modifier, busy: Boolean = false, onClick: () -> Unit) {
@@ -636,7 +642,7 @@ fun formatTime(ms: Long): String {
     return if (h > 0) "$h:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}" else "$m:${s.toString().padStart(2, '0')}"
 }
 
-private fun formatSize(bytes: Long): String = when {
+internal fun formatSize(bytes: Long): String = when {
     bytes >= 1L shl 30 -> "${(bytes * 10 / (1L shl 30)) / 10.0} GB"
     bytes >= 1L shl 20 -> "${bytes / (1L shl 20)} MB"
     else -> "${bytes / 1024} KB"

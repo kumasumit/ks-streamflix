@@ -57,6 +57,7 @@ kotlin {
                 implementation(project(":shared:plugins:local-metadata"))
                 implementation(project(":shared:plugins:subtitles"))
                 implementation(project(":shared:plugins:transcode"))
+                implementation(project(":shared:plugins:photos"))
                 implementation(project(":shared:ffmpeg"))
             }
         }

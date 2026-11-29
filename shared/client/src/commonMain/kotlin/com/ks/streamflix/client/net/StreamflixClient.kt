@@ -4,6 +4,14 @@ import com.ks.streamflix.api.ApiError
 import com.ks.streamflix.api.ApiV1
 import com.ks.streamflix.api.ContinueList
 import com.ks.streamflix.api.Credentials
+import com.ks.streamflix.api.PhotoAlbum
+import com.ks.streamflix.api.PhotoAlbumList
+import com.ks.streamflix.api.PhotoFolder
+import com.ks.streamflix.api.PhotoFolderList
+import com.ks.streamflix.api.PhotoMonth
+import com.ks.streamflix.api.PhotoMonths
+import com.ks.streamflix.api.PhotoPage
+import com.ks.streamflix.api.PhotosApi
 import com.ks.streamflix.api.PlaybackDecision
 import com.ks.streamflix.api.PlaybackRequest
 import com.ks.streamflix.api.TranscodeApi
@@ -53,6 +61,19 @@ fun normaliseServer(input: String, defaultPort: Int = DiscoveryApi.PORT, scheme:
     if (hostPart.isEmpty()) return null
     if (':' !in hostPart.substringAfterLast(']')) s = s.replaceFirst(hostPart, "$hostPart:$defaultPort")
     return s
+}
+
+/** `?a=1&b=x%20y`, leaving out the null values. */
+internal fun query(vararg values: Pair<String, String?>): String =
+    values.mapNotNull { (name, value) -> value?.let { "$name=${percentEncode(it)}" } }.joinToString("&", prefix = "?")
+
+/** Everything but RFC 3986's unreserved characters, as UTF-8 bytes (a folder's name may hold anything). */
+internal fun percentEncode(text: String): String = buildString {
+    for (byte in text.encodeToByteArray()) {
+        val c = byte.toInt().toChar()
+        if (c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c in "-._~") append(c)
+        else append('%').append((byte.toInt() and 0xFF).toString(16).uppercase().padStart(2, '0'))
+    }
 }
 
 /** The StreamFlix API, for the apps. */
@@ -105,6 +126,17 @@ class StreamflixClient(private val transport: HttpTransport, val server: String,
     suspend fun playback(id: Long, request: PlaybackRequest): PlaybackDecision =
         send("POST", TranscodeApi.playback(id), ApiV1.json.encodeToString(request))
     suspend fun stopSession(sessionId: String) { runCatching { raw("DELETE", TranscodeApi.session(sessionId), null) } }
+
+    // Plugin `photos` on the server. A server without this API answers 404: the apps then show a plain grid.
+    suspend fun photoTimeline(libraryId: Long, cursor: String? = null, limit: Int = PhotosApi.DEFAULT_LIMIT): PhotoPage =
+        get(PhotosApi.TIMELINE + query("library" to libraryId.toString(), "cursor" to cursor, "limit" to limit.toString()))
+    suspend fun photoMonths(libraryId: Long): List<PhotoMonth> = get<PhotoMonths>(PhotosApi.MONTHS + query("library" to libraryId.toString())).months
+    suspend fun photoFolders(libraryId: Long): List<PhotoFolder> = get<PhotoFolderList>(PhotosApi.FOLDERS + query("library" to libraryId.toString())).folders
+    suspend fun folderPhotos(libraryId: Long, folder: String, cursor: String? = null, limit: Int = PhotosApi.DEFAULT_LIMIT): PhotoPage =
+        get(PhotosApi.FOLDER_PHOTOS + query("library" to libraryId.toString(), "folder" to folder, "cursor" to cursor, "limit" to limit.toString()))
+    suspend fun photoAlbums(): List<PhotoAlbum> = get<PhotoAlbumList>(PhotosApi.ALBUMS).albums
+    suspend fun albumPhotos(albumId: Long, cursor: String? = null, limit: Int = PhotosApi.DEFAULT_LIMIT): PhotoPage =
+        get(PhotosApi.albumPhotos(albumId) + query("cursor" to cursor, "limit" to limit.toString()))
 
     private suspend inline fun <reified T> get(path: String): T = send("GET", path, null)
 

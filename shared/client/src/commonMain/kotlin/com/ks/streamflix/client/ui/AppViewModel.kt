@@ -13,6 +13,7 @@ import com.ks.streamflix.client.net.StreamflixClient
 import com.ks.streamflix.client.net.normaliseServer
 import com.ks.streamflix.client.plugin.ClientPlugin
 import com.ks.streamflix.client.plugin.InstalledPlugins
+import com.ks.streamflix.client.plugin.PluginPage
 import com.ks.streamflix.client.settings.LanguageChoice
 import com.ks.streamflix.client.settings.SettingKeys
 import kotlinx.coroutines.Job
@@ -37,6 +38,8 @@ sealed interface Screen {
     data class Detail(val item: Item) : Screen
     /** One photo of a photo library, among the others it can step to. */
     data class Photo(val photos: List<Item>, val index: Int) : Screen
+    /** A screen a plugin brings. */
+    data class Page(val page: PluginPage) : Screen
     data class Playing(val item: Item, val request: PlayRequest) : Screen
     data object Settings : Screen
 }
@@ -136,6 +139,7 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
 
     /** Goes back one screen; false at the first screen (the app then closes or does nothing). */
     fun back(): Boolean {
+        if ((_state.value.screen as? Screen.Page)?.page?.onBack() == true) return true
         val previous = backStack.removeLastOrNull() ?: return false
         _state.update { it.copy(screen = previous, error = null) }
         // Back out of choosing another server: the one in use is as it was.
@@ -147,6 +151,27 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
         }
         if (previous == Screen.Home) refreshHome()
         return true
+    }
+
+    fun openPage(page: PluginPage) {
+        show(Screen.Page(page))
+        page.onOpen(this)
+    }
+
+    /**
+     * [page] cannot show [library] (the server has no API for it): the core's grid takes its place,
+     * and Back goes where it would have gone from the page.
+     */
+    fun showPlainLibrary(page: PluginPage, library: Library) {
+        val c = client ?: return
+        if ((_state.value.screen as? Screen.Page)?.page !== page) return
+        _state.update { it.copy(screen = Screen.LibraryPage(library), libraryItems = emptyList(), error = null) }
+        work { _state.update { it.copy(libraryItems = c.items(library.id)) } }
+    }
+
+    /** A page's request was refused: a revoked device goes back to pairing, as everywhere else. */
+    fun pageFailed(failure: ApiException) {
+        if (failure.status == 401) unpaired()
     }
 
     fun rememberFocus(screenKey: String, itemId: Long) = _state.update { it.copy(lastFocused = it.lastFocused + (screenKey to itemId)) }
@@ -298,6 +323,7 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
 
     fun openLibrary(library: Library) {
         val c = client ?: return
+        plugins.libraryPages.firstNotNullOfOrNull { it(library) }?.let { return openPage(it) }
         _state.update { it.copy(libraryItems = emptyList()) }
         show(Screen.LibraryPage(library))
         work { _state.update { it.copy(libraryItems = c.items(library.id)) } }
@@ -322,12 +348,15 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
             Screen.Home -> refreshHome()
             is Screen.LibraryPage -> work { _state.update { it.copy(libraryItems = c.items(screen.library.id)) } }
             is Screen.Series -> work { _state.update { it.copy(libraryItems = c.items(screen.library.id)) } }
+            is Screen.Page -> screen.page.onForeground(this)
             else -> Unit
         }
     }
 
     fun openItem(item: Item) {
         val c = client ?: return
+        val among = listedWith(item)
+        plugins.itemPages.firstNotNullOfOrNull { it(item, among) }?.let { return openPage(it) }
         if (item.kind == ItemKind.PHOTO) {
             openPhoto(item)
             return
@@ -338,10 +367,14 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
         plugins.detailSections.forEach { section -> viewModelScope.launch { runCatching { section.load(c, item) } } }
     }
 
+    /** The items on screen with [item]: its library's page, else its library's row on the home screen. */
+    private fun listedWith(item: Item): List<Item> = _state.value.let { s ->
+        s.libraryItems.takeIf { all -> all.any { it.id == item.id } } ?: s.rows.firstOrNull { it.library.id == item.libraryId }?.items
+    }.orEmpty()
+
     /** A photo opens on its own, among the library's photos that can be shown now. */
     private fun openPhoto(item: Item) {
-        val shown = _state.value.let { s -> s.libraryItems.takeIf { all -> all.any { it.id == item.id } } ?: s.rows.firstOrNull { it.library.id == item.libraryId }?.items }
-        val photos = shown.orEmpty().filter { it.kind == ItemKind.PHOTO && it.available }.ifEmpty { listOf(item) }
+        val photos = listedWith(item).filter { it.kind == ItemKind.PHOTO && it.available }.ifEmpty { listOf(item) }
         show(Screen.Photo(photos, photos.indexOfFirst { it.id == item.id }.coerceAtLeast(0)))
     }
 
