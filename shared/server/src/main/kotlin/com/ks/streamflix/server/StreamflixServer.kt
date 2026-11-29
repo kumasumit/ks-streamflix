@@ -79,7 +79,7 @@ class StreamflixServer(private val config: ServerConfig, plugins: List<ServerPlu
         strings = Strings(listOf("common", "core") + ids)
         val serverName = com.ks.streamflix.server.domain.ServerName(config.dataDir.resolve("server-name"), config.name)
         val pairing = com.ks.streamflix.server.domain.PairingService(auth, identity.id, { serverName.current })
-        core = Core(auth, libraries, StreamKeys(config.dataDir.resolve("stream-key"), secrets = secrets), DetailsService(config.dataDir.resolve("cache/images")), pairing, serverName, secrets) { ServerInfo(serverName.current, config.version, setupNeeded = auth.setupNeeded(), dev = config.dev, serverId = identity.id, port = networkPort) }
+        core = Core(auth, libraries, StreamKeys(config.dataDir.resolve("stream-key"), secrets = secrets), DetailsService(config.dataDir.resolve("cache/images")), pairing, serverName, secrets, identity.certificateSha256) { ServerInfo(serverName.current, config.version, setupNeeded = auth.setupNeeded(), dev = config.dev, serverId = identity.id, port = networkPort) }
         streaming = core.streaming
         contexts = plugins.map { plugin ->
             PluginContext(core, strings, config.dataDir.resolve("plugins").resolve(plugin.id)).also(plugin::install)
@@ -94,7 +94,7 @@ class StreamflixServer(private val config: ServerConfig, plugins: List<ServerPlu
                 host = config.host
                 port = config.port
             }
-        }) { coreModule(core, routes) { localPort } }
+        }) { coreModule(core, routes, { localPort }, { networkPort }) }
     }
 
     @Volatile private var localPort = -1

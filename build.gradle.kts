@@ -347,7 +347,7 @@ trimSqlite(project, "desktopRuntime", macNatives)
 trimSqlite(project, "serverRuntime", macNatives)
 dependencies {
     desktopRuntime(project(":desktop:mac"))
-    listOf(":shared:server", ":shared:plugins:web", ":shared:plugins:watch-state", ":shared:plugins:discovery", ":shared:plugins:media-info", ":shared:plugins:subtitles", ":shared:plugins:local-metadata", ":shared:plugins:tmdb", ":shared:plugins:transcode", ":shared:plugins:users", ":shared:plugins:folder-watch", ":shared:plugins:qr-pairing").forEach {
+    listOf(":shared:server", ":shared:plugins:web", ":shared:plugins:watch-state", ":shared:plugins:discovery", ":shared:plugins:media-info", ":shared:plugins:subtitles", ":shared:plugins:local-metadata", ":shared:plugins:tmdb", ":shared:plugins:transcode", ":shared:plugins:users", ":shared:plugins:folder-watch", ":shared:plugins:qr-pairing", ":shared:plugins:network-admin").forEach {
         serverRuntime(project(it))
     }
     serverRuntime(libs.slf4j.simple)
@@ -401,7 +401,7 @@ tasks.register("installerSizeReport") {
 tasks.register("check") {
     group = "verification"
     description = "Runs every module's checks and reports the measurements."
-    dependsOn(":shared:api:check", ":shared:server:check", ":shared:plugins:web:check", ":shared:plugins:watch-state:check", ":shared:plugins:discovery:check", ":shared:ffmpeg:check", ":shared:plugins:media-info:check", ":shared:plugins:subtitles:check", ":shared:plugins:local-metadata:check", ":shared:plugins:tmdb:check", ":shared:plugins:transcode:check", ":shared:plugins:users:check", ":shared:plugins:qr-pairing:check", ":shared:pairing:check", ":shared:plugins:folder-watch:check", ":shared:client:check", ":shared:desktop:check", ":mobile:android:check", ":tv:google-tv:check", ":desktop:mac:check", ":desktop:windows:check")
+    dependsOn(":shared:api:check", ":shared:server:check", ":shared:plugins:web:check", ":shared:plugins:watch-state:check", ":shared:plugins:discovery:check", ":shared:ffmpeg:check", ":shared:plugins:media-info:check", ":shared:plugins:subtitles:check", ":shared:plugins:local-metadata:check", ":shared:plugins:tmdb:check", ":shared:plugins:transcode:check", ":shared:plugins:users:check", ":shared:plugins:qr-pairing:check", ":shared:plugins:network-admin:check", ":shared:pairing:check", ":shared:plugins:folder-watch:check", ":shared:client:check", ":shared:desktop:check", ":mobile:android:check", ":tv:google-tv:check", ":desktop:mac:check", ":desktop:windows:check")
     if (desktopClient) dependsOn(":shared:desktop-client:check", ":desktop:mac:client:check", ":desktop:windows:client:check")
     dependsOn(sizeReport)
 }

@@ -38,6 +38,9 @@ class ServerIdentity private constructor(
     /** The server ID: lowercase hex SHA-256 of the public key's DER (SubjectPublicKeyInfo). */
     val id: String = fingerprintOf(certificate)
 
+    /** The certificate's own SHA-256, as a browser shows it. */
+    val certificateSha256: String = MessageDigest.getInstance("SHA-256").digest(certificate.encoded).joinToString(":") { "%02X".format(it) }
+
     companion object {
         const val ALIAS = "streamflix"
         private const val STORE_FILE = "server.p12"

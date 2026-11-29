@@ -11,6 +11,7 @@ okf_version: "0.2"
 * [Pairing by QR code](qr-pairing.md) - Phase 2, build flag B: phones and desktop clients pair with a QR code or its link, accepting only the server key it names and proving its one-time secret on that TLS connection; TVs keep the PIN.
 * [Keys and credentials in the secure store](secure-storage.md) - Phase 2, build flag B: the server's secrets and the apps' device credentials are kept in the macOS Keychain, Windows DPAPI or under the Android Keystore, with the plain copies kept until an explicit step.
 * [Device names and permissions](device-permissions.md) - Phase 2, build flag B: the administrator renames a paired device and limits which profiles and libraries it may use and whether it may connect remotely; the server enforces it.
+* [Administration from the home network](network-admin.md) - Phase 2, build flag B: a few administration tasks from a browser on the home network, off until a passphrase is set and it is turned on at the server computer.
 * [Several servers per client](several-servers.md) - Phase 2, build flag B: the phone, TV and desktop client apps keep several paired servers, each with its own pinned key, credential, addresses, profile choice and focus, and switch between them without pairing again.
 * [App updates](app-updates.md) - How KS StreamFlix finds a newer version of itself on GitHub, shows it in Settings and installs it, using the suite's shared app-update helpers.
 

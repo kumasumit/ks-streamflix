@@ -87,6 +87,12 @@ class AuthService(
         return token to stored.user
     }
 
+    /** Whether [text] is some user's password, so another credential can refuse to be the same. */
+    suspend fun isAPassword(text: String): Boolean {
+        val hashes = store.run { users().map { it.passwordHash } }
+        return cpu { hashes.any { Passwords.verify(text, it) } }
+    }
+
     suspend fun userFor(token: String): User? = principal(token)?.user
 
     /** Who a token belongs to: a session (this computer) or a paired device's credential (`sfd1.<id>.<secret>`). */

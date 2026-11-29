@@ -46,6 +46,8 @@ class Core(
     val serverName: com.ks.streamflix.server.domain.ServerName,
     /** Keys also kept in the system's secure store (phase 2, train B); null: files only. A plugin with a secret uses it. */
     val secrets: com.ks.streamflix.secrets.ProtectedSecrets? = null,
+    /** The SHA-256 of the TLS certificate, for someone who checks it in a browser. */
+    val certificateSha256: String = "",
     val info: suspend () -> ServerInfo,
 ) {
     /** Single-use tokens that open the owner's browser session on this computer. */
@@ -100,12 +102,17 @@ class Core(
         details.pictures.busy = { streaming.activeWithin(15_000) }
     }
 
+    /** Pages that also answer on the home-network listener ([PluginContext.openToHomeNetwork]). */
+    internal val homeNetworkPages: MutableList<HomeNetworkPages> = java.util.concurrent.CopyOnWriteArrayList()
+
     /** Settings pages that plugins add for the owner: (language-file key of the label, path). The `web` plugin links them. */
     val adminPages: MutableList<Pair<String, String>> = java.util.concurrent.CopyOnWriteArrayList()
 
     /** Browser pages that plugins add for every signed-in user, as [adminPages]. */
     val pages: MutableList<Pair<String, String>> = java.util.concurrent.CopyOnWriteArrayList()
 }
+
+internal class HomeNetworkPages(val paths: Set<String>, val open: () -> Boolean)
 
 class PluginContext internal constructor(
     val core: Core,
@@ -143,6 +150,16 @@ class PluginContext internal constructor(
 
     /** Adds a source of item details and images (merged by the core, served at `/api/v1/items/{id}/details` and `/image/…`). */
     fun addMetadataProvider(provider: MetadataProvider) = core.details.add(provider)
+
+    /**
+     * Lets exactly these [paths] (none under the API) answer on the home-network TLS listener, to
+     * home addresses only, while [open] says so; `call.isHomeNetworkPage` is then true. The core
+     * checks nothing else about who asks: the plugin does all of it.
+     */
+    fun openToHomeNetwork(paths: Set<String>, open: () -> Boolean) {
+        require(paths.none { it.startsWith("/api/") }) { "The API has its own checks" }
+        core.homeNetworkPages += HomeNetworkPages(paths, open)
+    }
 
     /** Called when the server stops; close what the plugin opened. */
     fun onStopped(listener: () -> Unit) {

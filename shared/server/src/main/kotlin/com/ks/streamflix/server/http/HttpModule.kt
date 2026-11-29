@@ -58,12 +58,24 @@ data class SessionPrincipal(val user: User, val token: String, val deviceId: Lon
 data class DevicePrincipal(val deviceId: Long)
 
 private val LocalCall = io.ktor.util.AttributeKey<Boolean>("streamflix.local")
+private val HomePageCall = io.ktor.util.AttributeKey<Boolean>("streamflix.homePage")
 
 /**
  * True when the request came to the loopback listener from this computer (plain HTTP: setup,
  * administration, the app's own window); false for the home-network TLS listener.
  */
 val ApplicationCall.isLocal: Boolean get() = attributes.getOrNull(LocalCall) == true
+
+/**
+ * True when a page a plugin opened to the home network ([PluginContext.openToHomeNetwork]) is being
+ * asked for there: on the home-network TLS listener, from a home address, while its gate is open.
+ */
+val ApplicationCall.isHomeNetworkPage: Boolean get() = attributes.getOrNull(HomePageCall) == true
+
+/** Loopback, link-local and private addresses (RFC 1918, IPv6 unique local): never one from the internet. */
+fun homeAddress(address: java.net.InetAddress): Boolean =
+    address.isLoopbackAddress || address.isLinkLocalAddress || address.isSiteLocalAddress ||
+        address is java.net.Inet6Address && (address.address[0].toInt() and 0xfe) == 0xfc
 
 /** Administration (the owner on this computer); everything else answers "owner only". */
 fun ApplicationCall.requireAdmin() {
@@ -79,6 +91,15 @@ private fun loopbackHost(host: String?): Boolean {
 private fun loopbackAddress(address: String): Boolean =
     runCatching { java.net.InetAddress.getByName(address).isLoopbackAddress }.getOrDefault(false)
 
+/**
+ * The one door from another computer to anything but the API. The home-network listener is named,
+ * never "not the loopback one": a later listener (phase 2, train D: remote access) must not pass.
+ */
+private fun ApplicationCall.opensToHome(core: Core, path: String, networkPort: Int): Boolean =
+    request.local.localPort == networkPort &&
+        runCatching { homeAddress(java.net.InetAddress.getByName(request.local.remoteAddress)) }.getOrDefault(false) &&
+        core.homeNetworkPages.any { path in it.paths && it.open() }
+
 /** The token of a request: `Authorization: Bearer <token>`, or the browser pages' cookie. */
 fun ApplicationCall.sessionToken(): String? =
     request.headers[HttpHeaders.Authorization]?.takeIf { it.startsWith("Bearer ", ignoreCase = true) }
@@ -86,9 +107,10 @@ fun ApplicationCall.sessionToken(): String? =
         ?: request.cookies[SESSION_COOKIE]?.ifEmpty { null }
 
 /** Installs the core: JSON, errors, sign-in, byte ranges, and the API; then the plugins' routes. */
-fun Application.coreModule(core: Core, pluginRoutes: List<Route.() -> Unit>, localPort: () -> Int) {
+fun Application.coreModule(core: Core, pluginRoutes: List<Route.() -> Unit>, localPort: () -> Int, networkPort: () -> Int) {
     // Which listener a request came to (specs/plan-phase1-security.md): the loopback one serves this
-    // computer only (setup, administration, pages); the TLS one serves paired devices the API only.
+    // computer only (setup, administration, pages); the TLS one serves paired devices the API only,
+    // and the pages a plugin has opened to the home network (specs/network-admin.md).
     intercept(io.ktor.server.application.ApplicationCallPipeline.Setup) {
         val call = context
         val local = call.request.local.localPort == localPort() && loopbackAddress(call.request.local.remoteAddress)
@@ -99,6 +121,8 @@ fun Application.coreModule(core: Core, pluginRoutes: List<Route.() -> Unit>, loc
                 call.respond(HttpStatusCode.Forbidden, ApiError("auth.error.host"))
                 finish()
             }
+        } else if (call.opensToHome(core, path, networkPort())) {
+            call.attributes.put(HomePageCall, true)
         } else if (!path.startsWith(ApiV1.BASE + "/") || path == ApiV1.SETUP || path == ApiV1.LOGIN) {
             // Setup, password sign-in and the pages exist only on the server computer.
             val code = if (path == ApiV1.LOGIN || path == ApiV1.SETUP) "auth.error.pairDevice" else "auth.error.serverComputer"

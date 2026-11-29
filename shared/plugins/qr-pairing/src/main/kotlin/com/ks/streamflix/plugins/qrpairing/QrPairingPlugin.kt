@@ -3,6 +3,7 @@ package com.ks.streamflix.plugins.qrpairing
 import com.ks.streamflix.api.QrPairingApi
 import com.ks.streamflix.api.QrProve
 import com.ks.streamflix.api.Trains
+import com.ks.streamflix.server.domain.localAddresses
 import com.ks.streamflix.server.http.ConnectionValue
 import com.ks.streamflix.server.plugin.PluginContext
 import com.ks.streamflix.server.plugin.ServerPlugin

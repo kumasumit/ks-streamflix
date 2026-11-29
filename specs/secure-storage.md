@@ -20,7 +20,7 @@ Part of [train 2B](plan-phase2.md), behind `Trains.B`. With the flag off nothing
 | Desktop client's device credentials (`credential`, `credential-<n>`) | owner-only files | also in the store (`sealed/`) | store only |
 | Phone and TV device credentials | sealed with an Android Keystore key | the same; one still saved plain is sealed once the sealed copy reads back | no step needed |
 
-Not protected, because nothing can be made of them: password, profile-PIN, session-token and device-credential hashes (database, `profiles.json`). Memory only: pairing PINs, QR secrets, dashboard and CSRF tokens, profile sessions.
+Not protected, because nothing can be made of them: password, profile-PIN, session-token and device-credential hashes (database, `profiles.json`) and the [home-network administrator passphrase](network-admin.md)’s hash. Memory only: pairing PINs, QR secrets, dashboard and CSRF tokens, profile sessions.
 
 ## The stores
 

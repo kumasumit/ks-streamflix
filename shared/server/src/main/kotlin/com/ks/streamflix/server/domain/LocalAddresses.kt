@@ -1,10 +1,10 @@
-package com.ks.streamflix.plugins.qrpairing
+package com.ks.streamflix.server.domain
 
 import java.net.Inet4Address
 import java.net.NetworkInterface
 
 /** This computer's IPv4 addresses on home networks (the server listens on IPv4), real adapters first. */
-internal fun localAddresses(): List<String> = runCatching {
+fun localAddresses(): List<String> = runCatching {
     NetworkInterface.getNetworkInterfaces().toList()
         .filter { it.isUp && !it.isLoopback && !it.isPointToPoint }
         // Wi-Fi and Ethernet before the adapters of virtual machines and containers.
