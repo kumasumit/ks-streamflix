@@ -419,7 +419,10 @@ class HomeAwayTest {
         Impostor(remotePort).use { impostor ->
             vm.onForeground()
             waitFor("given up", { vm.seen() }) { vm.state.value.link == ServerLink.LOST && !vm.state.value.busy }
-            assertTrue(impostor.connections.get() > 0, "it was tried")
+            // The accept thread counts on its own time.
+            val end = System.currentTimeMillis() + 5_000
+            while (impostor.connections.get() == 0 && System.currentTimeMillis() < end) Thread.sleep(20)
+            assertTrue(impostor.connections.get() > 0, "it was tried: probes=${pairing.probes.toList()} impostor=$remotePort ${vm.seen()}")
             assertEquals(emptyList(), impostor.heard.toList(), "it was told nothing")
             assertNotNull(credential)
             assertNotNull(saved.endpoints(key))
