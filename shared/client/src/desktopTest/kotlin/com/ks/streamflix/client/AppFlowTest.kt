@@ -1,7 +1,10 @@
 package com.ks.streamflix.client
 
 import androidx.compose.runtime.Composable
+import com.ks.streamflix.api.ApiV1
 import com.ks.streamflix.api.LibraryKind
+import com.ks.streamflix.api.ServerInfo
+import com.ks.streamflix.client.net.HttpResponse
 import com.ks.streamflix.client.net.HttpTransport
 import com.ks.streamflix.client.plugin.WatchStatePlugin as WatchStateClient
 import com.ks.streamflix.client.settings.MemorySettings
@@ -49,6 +52,37 @@ class AppFlowTest {
         while (!condition()) {
             check(System.currentTimeMillis() < end) { "Timed out waiting for $what" }
             Thread.sleep(20)
+        }
+    }
+
+    @Test fun aServerOfAnotherApiVersionSaysWhichSideToUpdate() {
+        for ((version, trainA, expected) in listOf(
+            Triple(ApiV1.VERSION + 1, true, "client.error.updateApp"),
+            Triple(ApiV1.VERSION - 1, true, "client.error.updateServer"),
+            Triple(ApiV1.VERSION + 1, false, "client.error.version"),
+        )) {
+            // A server that answers only its information, with another API version.
+            val other = object : HttpTransport {
+                override suspend fun request(method: String, url: String, headers: Map<String, String>, body: String?) = HttpResponse(
+                    200, ApiV1.json.encodeToString(ServerInfo.serializer(), ServerInfo("test", "9.9.9", version, setupNeeded = false)).encodeToByteArray(),
+                )
+            }
+            fun app(settings: SettingsStore) =
+                AppViewModel(object : PlatformHost by TestHost(settings) { override val transport = other }, emptyList(), trainA = trainA)
+
+            // Choosing the server.
+            val vm = app(MemorySettings())
+            waitFor("connect screen") { vm.state.value.screen == Screen.Connect }
+            vm.connect("http://127.0.0.1:9")
+            waitFor(expected) { vm.state.value.error == expected }
+            assertEquals(Screen.Connect, vm.state.value.screen)
+
+            // A server updated after this app signed in: said at the next start, still signed in.
+            if (!trainA) continue
+            val saved = MemorySettings().apply { putString(SettingKeys.SERVER, "http://127.0.0.1:9"); putString(SettingKeys.TOKEN, "kept") }
+            val again = app(saved)
+            waitFor("$expected at start") { again.state.value.error == expected && again.state.value.screen == Screen.Home }
+            assertEquals("kept", saved.getString(SettingKeys.TOKEN))
         }
     }
 

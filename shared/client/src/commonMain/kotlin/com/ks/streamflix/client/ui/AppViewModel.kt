@@ -2,6 +2,9 @@ package com.ks.streamflix.client.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ks.streamflix.api.Trains
+import com.ks.streamflix.api.ServerInfo
+import com.ks.streamflix.api.ApiV1
 import com.ks.streamflix.api.Item
 import com.ks.streamflix.api.ItemKind
 import com.ks.streamflix.api.Library
@@ -80,7 +83,12 @@ data class UiState(
 )
 
 /** The apps' state and navigation: one-way data flow, the screens only read [state] and call these functions. */
-class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewModel() {
+class AppViewModel(
+    val host: PlatformHost,
+    plugins: List<ClientPlugin>,
+    /** Phase 2, train A: a server of another API version says which side to update. */
+    private val trainA: Boolean = Trains.A,
+) : ViewModel() {
     val plugins = InstalledPlugins.install(plugins, host)
     private val settings = host.settings
     private val _state = MutableStateFlow(UiState(language = LanguageChoice.parse(settings.getString(SettingKeys.LANGUAGE))))
@@ -123,6 +131,8 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
                 if (pairing != null && serverId == null) pairing.begin(server)
                 val info = c.info()
                 _state.update { it.copy(serverName = info.name) }
+                // The server may have been updated since this device paired with it.
+                if (trainA) requireSameApi(info)
                 // A failure is shown on the pairing screen; a refused token says this device was revoked.
                 if (token != null) { c.libraries(); openHome() } else show(signInScreen(), root = true)
             }.also { j ->
@@ -222,7 +232,7 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
             val info = c.info()
             // A server from before pairing has no key to pin: it needs an update first.
             if (pairing != null && info.serverId.isEmpty()) throw ApiException(0, "client.error.oldServer")
-            if (info.apiVersion != com.ks.streamflix.api.ApiV1.VERSION) throw ApiException(0, "client.error.version")
+            requireSameApi(info)
             // A DEV app never reads or changes a production server's data (specs/dev-variant.md).
             if (host.isDev && !info.dev) throw ApiException(0, "client.error.devOnly")
             if (info.setupNeeded) throw ApiException(0, "client.error.setupNeeded")
@@ -236,6 +246,17 @@ class AppViewModel(val host: PlatformHost, plugins: List<ClientPlugin>) : ViewMo
             _state.update { it.copy(server = server, serverName = info.name) }
             show(signInScreen())
         }
+    }
+
+    /** Refuses a server of another API version, saying (train A) whether the app or the server is the older. */
+    private fun requireSameApi(info: ServerInfo) {
+        if (info.apiVersion == ApiV1.VERSION) return
+        val which = when {
+            !trainA -> "client.error.version"
+            info.apiVersion > ApiV1.VERSION -> "client.error.updateApp"
+            else -> "client.error.updateServer"
+        }
+        throw ApiException(0, which)
     }
 
     /** The name this device pairs under: the one typed last, else its own. */

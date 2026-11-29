@@ -31,6 +31,8 @@
   "client.error.unreachable": "Can’t reach the server. Check the address and that the server is running.",
   "client.error.address": "Enter a server address.",
   "client.error.version": "This server needs a different version of the app.",
+  "client.error.updateApp": "Update StreamFlix to keep watching.",
+  "client.error.updateServer": "Update StreamFlix on the server computer to keep watching.",
   "client.error.setupNeeded": "This server isn’t set up yet. Open it in a browser to create the owner account.",
   "client.error.devOnly": "This DEV app connects only to a DEV server.",
   "client.error.noPlayer": "No player could open this video.",

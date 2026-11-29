@@ -31,6 +31,8 @@
   "client.error.unreachable": "सर्वर तक नहीं पहुंच पा रहे। पता जांचें और देखें कि सर्वर चल रहा है।",
   "client.error.address": "सर्वर का पता दर्ज करें।",
   "client.error.version": "इस सर्वर के लिए ऐप का दूसरा वर्ज़न चाहिए।",
+  "client.error.updateApp": "देखते रहने के लिए StreamFlix अपडेट करें।",
+  "client.error.updateServer": "देखते रहने के लिए सर्वर वाले कंप्यूटर पर StreamFlix अपडेट करें।",
   "client.error.setupNeeded": "यह सर्वर अभी सेट अप नहीं हुआ है। मालिक का अकाउंट बनाने के लिए इसे ब्राउज़र में खोलें।",
   "client.error.devOnly": "यह DEV ऐप सिर्फ़ DEV सर्वर से कनेक्ट होता है।",
   "client.error.noPlayer": "कोई प्लेयर यह वीडियो नहीं खोल सका।",

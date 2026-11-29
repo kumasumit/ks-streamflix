@@ -32,7 +32,7 @@ Phase 1, Photos included, is released to production. Songs is not in the review;
 | **Separate Server and Client apps:** the current desktop app and its PROD identity become **StreamFlix Server** (no playback libraries); a new **StreamFlix** client for macOS and Windows on the libVLC engine, with its own identity; both install side by side | Packaging decision |
 | The desktop client: pairing by PIN, home, details, player, Photos screens | Desktop client decision |
 | **Skip intro, Skip recap and Next episode** as in [plan-skip-intro-next.md](plan-skip-intro-next.md) (owner, 2026-11-29); a Watch Next row on Google TV, media session and Picture-in-Picture on Android | Status table "missing"; owner's request |
-| Apps older than the trust layer show "Update StreamFlix to keep watching" | Migration decision |
+| "Update to keep watching": apps already installed before the trust layer learn of the update only through their own built-in updater (GitHub releases), whose message says the update is needed to connect; no plain-HTTP or compatibility listener is added. New apps compare the server's API version (sent over TLS) with their own and say which side to update | Migration decision |
 
 **Names and identities (orchestrator, 2026-11-30):**
 

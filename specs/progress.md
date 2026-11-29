@@ -168,7 +168,9 @@ Owner, once the Photos DEV build [46295761840](https://github.com/kumasumit/ks-s
 
 **Flags-on CI (orchestrator, 2026-11-30):** `.github/workflows/ci-phase2.yml` builds and tests with `-Pstreamflix.trains=A` on Linux, macOS and Windows, the desktop client’s playback included on macOS and Windows (a skipped playback test fails there); no release files; skipped for document-only changes; a newer push cancels the older run. `ci.yml` (flags off) is unchanged.
 
-**2A, what is left (2026-11-30):** “Update StreamFlix to keep watching” for apps older than the trust layer: **question for the orchestrator** (those apps speak plain HTTP, which the server no longer answers on the network, and have no such text; the nearest they have is “This server needs a different version of the app.”). The desktop client’s window on a real screen needs the owner’s approval for screen control or the owner’s own look; its player screen was checked drawn off screen in both languages. Releasing the client waits for ks-utility.
+**2A, “Update to keep watching” (orchestrator, 2026-11-30; [plan](plan-phase2.md)):** no plain-HTTP answer on the network. Apps installed before the trust layer learn of the update only from their own updater (GitHub releases); with flag A, new apps compare the server’s API version (sent over TLS) with theirs and say whether to update the app or the server, also when a paired server was updated since (tested both ways). **Before the first production release with pairing:** its release notes must say that older apps need this update to connect to the new server.
+
+**2A, what is left:** the desktop client’s window on a real screen, which needs the owner’s approval for screen control or the owner’s own look (its player screen was checked drawn off screen in both languages); releasing the client waits for ks-utility; the open items in the entries above.
 
 ## Night checks (2026-11-30)
 
