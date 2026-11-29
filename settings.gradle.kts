@@ -32,6 +32,9 @@ include(":mobile:android", ":tv:google-tv")
 // Phase 2, train A (specs/desktop-client.md): the desktop client, a second macOS and Windows app on
 // the playback engine. Without the flag these projects do not exist.
 val trains = providers.gradleProperty("streamflix.trains").orElse("").get()
+// Phase 2, train D (specs/browser-remote.md): browser remote access, with the ACME library. Without
+// the flag the project does not exist, so no app carries it.
+if (trains.split(',').any { it.trim().equals("D", ignoreCase = true) }) include(":shared:plugins:browser-remote")
 if (trains.split(',').any { it.trim().equals("A", ignoreCase = true) }) {
     include(":shared:desktop-client", ":desktop:mac:client", ":desktop:windows:client")
 }

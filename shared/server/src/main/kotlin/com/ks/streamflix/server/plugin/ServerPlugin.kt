@@ -67,9 +67,31 @@ class Core(
     var remote: com.ks.streamflix.server.http.RemoteListener? = null
         internal set
 
-    /** Set by the plugin that turns remote access on and off, for "Stop remote access". */
-    @Volatile var remoteSwitch: RemoteSwitch? = null
+    /** The browser listener (phase 2, train D; specs/browser-remote.md); null without the train. Only a plugin opens it. */
+    var browser: com.ks.streamflix.server.http.BrowserListener? = null
         internal set
+
+    internal val remoteSwitches: MutableList<RemoteSwitch> = java.util.concurrent.CopyOnWriteArrayList()
+
+    /**
+     * "Stop remote access": everything a plugin opened to the internet. On while any of it is, and
+     * turning it off turns all of it off; null when no plugin can open anything.
+     */
+    val remoteSwitch: RemoteSwitch?
+        get() = remoteSwitches.takeIf { it.isNotEmpty() }?.let {
+            object : RemoteSwitch {
+                override val isOn: Boolean get() = remoteSwitches.any { it.isOn }
+
+                override fun turnOff() {
+                    // One that fails must not leave another open.
+                    val failed = remoteSwitches.mapNotNull { runCatching(it::turnOff).exceptionOrNull() }
+                    failed.firstOrNull()?.let { throw it }
+                }
+            }
+        }
+
+    /** The plugins' API routes that also answer on the browser listener ([PluginContext.openToBrowser]). */
+    internal val browserRoutes: MutableList<com.ks.streamflix.server.http.RemoteRoute> = java.util.concurrent.CopyOnWriteArrayList()
 
     /** The plugins' API routes that also answer on the remote listener ([PluginContext.openToRemote]). */
     internal val remoteRoutes: MutableList<com.ks.streamflix.server.http.RemoteRoute> = java.util.concurrent.CopyOnWriteArrayList()
@@ -218,14 +240,26 @@ class PluginContext internal constructor(
         addRemote(com.ks.streamflix.server.http.RemoteRoute(route) { _, values -> device(values) })
 
     private fun addRemote(route: com.ks.streamflix.server.http.RemoteRoute) {
-        require(route.template.startsWith("${com.ks.streamflix.api.ApiV1.BASE}/plugins/$pluginId/")) { "Only the plugin's own API: ${route.template}" }
+        requireOwn(route)
         core.remoteRoutes += route
     }
 
-    /** Sets what "Stop remote access" does (phase 2, train D). */
+    private fun requireOwn(route: com.ks.streamflix.server.http.RemoteRoute) =
+        require(route.template.startsWith("${com.ks.streamflix.api.ApiV1.BASE}/plugins/$pluginId/")) { "Only the plugin's own API: ${route.template}" }
+
+    /**
+     * Lets these of the plugin's own API [routes] (as [openToRemote]) answer on the browser listener
+     * too, to a browser that signed in there. List only what playing in a browser needs.
+     */
+    fun openToBrowser(vararg routes: String) = routes.forEach { spec ->
+        val route = com.ks.streamflix.server.http.RemoteRoute(spec)
+        requireOwn(route)
+        core.browserRoutes += route
+    }
+
+    /** Adds what "Stop remote access" turns off (phase 2, train D). */
     fun setRemoteSwitch(switch: RemoteSwitch) {
-        check(core.remoteSwitch == null) { "Only one plugin turns remote access on" }
-        core.remoteSwitch = switch
+        core.remoteSwitches += switch
     }
 
     /** Called when the server stops; close what the plugin opened. */

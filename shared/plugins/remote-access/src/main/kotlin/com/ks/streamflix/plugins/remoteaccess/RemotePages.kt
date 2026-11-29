@@ -63,7 +63,8 @@ internal class RemotePages(
             post("$HOME/off") {
                 if (!call.administrator()) return@post
                 call.postedForm() ?: return@post
-                withContext(Dispatchers.IO) { remote.turnOff() }
+                // "Stop remote access" closes everything opened to the internet, a browser's port too.
+                withContext(Dispatchers.IO) { (core.remoteSwitch ?: remote).turnOff() }
                 call.respondRedirect(HOME)
             }
         }

@@ -48,10 +48,13 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 
-/** The signed-in user of a request, the token it used, and its paired device (null: a session on this computer). */
-data class SessionPrincipal(val user: User, val token: String, val deviceId: Long? = null) {
-    /** Administration: the owner, on this computer only, never through a paired device. */
-    val admin: Boolean get() = user.owner && deviceId == null
+/**
+ * The signed-in user of a request, the token it used, and its paired device (null: a session on this
+ * computer, or a [browser] on the browser listener).
+ */
+data class SessionPrincipal(val user: User, val token: String, val deviceId: Long? = null, val browser: Boolean = false) {
+    /** Administration: the owner, on this computer only, never through a paired device or from outside. */
+    val admin: Boolean get() = user.owner && deviceId == null && !browser
 }
 
 /** A paired device's request, before who watches on it is known ([DEVICE_AUTH]). */
@@ -112,15 +115,23 @@ fun ApplicationCall.sessionToken(): String? =
 
 /**
  * Installs the core: JSON, errors, sign-in, byte ranges, and the API; then the plugins' routes. With
- * [remote], for the remote listener's own server: nothing passes but what that listener admits, and
- * there are no pairing routes at all.
+ * [remote] or [browser], for that listener's own server: nothing passes but what the listener
+ * admits, and there are no pairing routes at all.
  */
-fun Application.coreModule(core: Core, pluginRoutes: List<Route.() -> Unit>, localPort: () -> Int, networkPort: () -> Int, remote: RemoteListener? = null) {
+fun Application.coreModule(
+    core: Core, pluginRoutes: List<Route.() -> Unit>, localPort: () -> Int, networkPort: () -> Int,
+    remote: RemoteListener? = null, browser: BrowserListener? = null,
+) {
     // Which listener a request came to (specs/plan-phase1-security.md): the loopback one serves this
     // computer only (setup, administration, pages); the TLS one serves paired devices the API only,
     // and the pages a plugin has opened to the home network (specs/network-admin.md).
     intercept(io.ktor.server.application.ApplicationCallPipeline.Setup) {
         val call = context
+        if (browser != null) {
+            call.markBrowser()
+            if (!browser.admit(call, core.browserRoutes)) finish()
+            return@intercept
+        }
         if (remote != null) {
             call.attributes.put(RemoteCall, true)
             if (!remote.admit(call, core.remoteRoutes)) finish()
@@ -152,6 +163,19 @@ fun Application.coreModule(core: Core, pluginRoutes: List<Route.() -> Unit>, loc
     install(Authentication) {
         provider(SESSION_AUTH) {
             authenticate { context ->
+                // On the browser listener only its own sign-in counts, which its admission checked.
+                if (context.call.isBrowser) {
+                    val visitor = context.call.browserVisitor
+                    if (visitor != null) {
+                        context.principal(SessionPrincipal(visitor.user, "", browser = true))
+                    } else {
+                        context.challenge(SESSION_AUTH, AuthenticationFailedCause.NoCredentials) { challenge, call ->
+                            call.respond(HttpStatusCode.Unauthorized, ApiError("auth.error.signIn"))
+                            challenge.complete()
+                        }
+                    }
+                    return@authenticate
+                }
                 val token = context.call.sessionToken()
                 // On the home network only a paired device's credential counts; sessions live on this computer.
                 val usable = token?.takeIf { context.call.isLocal || it.startsWith(PairingApi.CREDENTIAL_PREFIX) }
@@ -183,7 +207,8 @@ fun Application.coreModule(core: Core, pluginRoutes: List<Route.() -> Unit>, loc
         }
         provider(DEVICE_AUTH) {
             authenticate { context ->
-                val token = context.call.sessionToken()?.takeIf { it.startsWith(PairingApi.CREDENTIAL_PREFIX) }
+                val token = context.call.sessionToken()
+                    ?.takeIf { !context.call.isBrowser && it.startsWith(PairingApi.CREDENTIAL_PREFIX) }
                 val deviceId = token?.let { core.auth.principal(it) }?.deviceId
                 if (deviceId != null) {
                     context.principal(DevicePrincipal(deviceId))
@@ -198,7 +223,7 @@ fun Application.coreModule(core: Core, pluginRoutes: List<Route.() -> Unit>, loc
     }
     routing {
         apiRoutes(core)
-        if (remote == null) pairingRoutes(core)
+        if (remote == null && browser == null) pairingRoutes(core)
         pluginRoutes.forEach { it() }
     }
 }

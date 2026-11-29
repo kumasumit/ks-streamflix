@@ -22,7 +22,7 @@ object LogRedaction {
         Regex("""sfd1\.\d+\.[A-Za-z0-9_-]+""") to GONE,
         Regex("""(\bBearer\s+)(?!\[)[A-Za-z0-9._~+/=-]{8,}""", RegexOption.IGNORE_CASE) to "$1$GONE",
         // The pages' cookies and the profile session.
-        Regex("""((?:__Host-)?sf_(?:session|csrf|admin)[A-Za-z_]*=)[^;,\s"]+""") to "$1$GONE",
+        Regex("""((?:__Host-)?sf_(?:session|csrf|admin|remote)[A-Za-z_]*=)[^;,\s"]+""") to "$1$GONE",
         Regex("""(X-StreamFlix-Profile["']?\s*[:=,]\s*\[?)[A-Za-z0-9_-]{8,}""", RegexOption.IGNORE_CASE) to "$1$GONE",
         // A conversion's ID is the key to its files.
         Regex("""(plugins/transcode/sessions/)[0-9a-f]{32}""") to "$1$GONE",

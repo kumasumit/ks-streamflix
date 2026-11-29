@@ -8,6 +8,8 @@ serialization = "1.13.0"
 ktor = "3.6.1"
 # Bouncy Castle: the server certificate and EC J-PAKE pairing (specs/plan-phase1-security.md).
 bouncycastle = "1.82"
+# Public certificates for browser remote access, only in the server apps (phase 2, train D).
+acme4j = "5.1.0"
 sqldelight = "2.4.1"
 slf4j = "2.0.17"
 composeMultiplatform = "1.12.2"
@@ -36,6 +38,9 @@ ktor-serialization-kotlinx-json = { module = "io.ktor:ktor-serialization-kotlinx
 ktor-server-partial-content = { module = "io.ktor:ktor-server-partial-content", version.ref = "ktor" }
 ktor-server-auth = { module = "io.ktor:ktor-server-auth", version.ref = "ktor" }
 ktor-server-status-pages = { module = "io.ktor:ktor-server-status-pages", version.ref = "ktor" }
+
+# Browser remote access (specs/browser-remote.md): the ACME client, Apache-2.0; brings jose4j (Apache-2.0).
+acme4j-client = { module = "org.shredzone.acme4j:acme4j-client", version.ref = "acme4j" }
 
 # Server database: SQLDelight (Apache-2.0) on SQLite through sqlite-jdbc.
 sqldelight-sqlite-driver = { module = "app.cash.sqldelight:sqlite-driver", version.ref = "sqldelight" }

@@ -9,6 +9,8 @@ import com.ks.streamflix.api.TranscodeStatus
 import com.ks.streamflix.ffmpeg.Ffmpeg
 import com.ks.streamflix.server.domain.DomainException
 import com.ks.streamflix.server.http.SessionPrincipal
+import com.ks.streamflix.server.http.browserVisitor
+import com.ks.streamflix.server.http.isBrowser
 import com.ks.streamflix.server.http.isLocal
 import com.ks.streamflix.server.http.isRemote
 import com.ks.streamflix.server.http.visibleItem
@@ -77,6 +79,8 @@ class TranscodePlugin(
         val itemId: Long,
         /** Asked for on the remote listener (phase 2, train D). */
         val remote: Boolean,
+        /** The browser sign-in that asked for it on the browser listener, or null. */
+        val browser: String?,
     ) {
         @Volatile var lastUsed = System.currentTimeMillis()
         @Volatile var process: Process? = null
@@ -117,6 +121,12 @@ class TranscodePlugin(
         context.core.remote?.onEnded { ids ->
             scope.launch { sessions.values.filter { it.remote && (ids == null || it.deviceId in ids) }.forEach { stop(it.id) } }
         }
+        // In a browser outside the home too, with the same rule when its sign-in ends.
+        context.openToBrowser("POST ${TranscodeApi.BASE}/items/{id}/playback", "DELETE ${TranscodeApi.BASE}/sessions/{name}")
+        context.openToBrowser("GET ${TranscodeApi.BASE}/sessions/{name}/{file}")
+        context.core.browser?.onEnded { ids ->
+            scope.launch { sessions.values.filter { s -> s.browser != null && (ids == null || s.browser in ids) }.forEach { stop(it.id) } }
+        }
 
         context.routes {
             authenticate(SESSION_AUTH) {
@@ -148,14 +158,15 @@ class TranscodePlugin(
                         val starts = Decision.segmentStarts(seconds, keyframes)
                         val start = request.startMs.coerceIn(0, duration)
                         val viewer = call.principal<SessionPrincipal>()!!
-                        val session = startSession(root, plan, file, starts, Decision.playlist(starts, seconds), indexAt(starts, start / 1000.0), viewer.deviceId, viewer.user.id, id, call.isRemote)
+                        val session = startSession(root, plan, file, starts, Decision.playlist(starts, seconds), indexAt(starts, start / 1000.0), viewer.deviceId, viewer.user.id, id, call.isRemote, call.browserVisitor?.session)
                         call.respond(
                             PlaybackDecision(plan.method, "${TranscodeApi.session(session.id)}/index.m3u8", session.id, start, duration, plan.reasons),
                         )
                     }
                     delete("sessions/{sid}") {
                         val session = sessions[call.parameters["sid"]]
-                        if (session != null && session.deviceId == call.principal<SessionPrincipal>()?.deviceId) stop(session.id)
+                        val asking = call.principal<SessionPrincipal>()
+                        if (session != null && session.deviceId == asking?.deviceId && session.browser == call.browserVisitor?.session) stop(session.id)
                         call.respond(HttpStatusCode.NoContent)
                     }
                 }
@@ -164,7 +175,14 @@ class TranscodePlugin(
             // device's session answers only while the device is paired, and only on the home network.
             get("${TranscodeApi.BASE}/sessions/{sid}/{file}") {
                 val session = sessions[call.parameters["sid"]] ?: throw DomainException("transcode.error.gone", DomainException.Kind.NOT_FOUND)
-                val owned = if (session.deviceId != null) !call.isLocal && mayWatch(context.core, session.deviceId, session) else call.isLocal
+                val visitor = call.browserVisitor
+                val owned = when {
+                    // A browser's conversion: only for that sign-in, while it may still see the item.
+                    session.browser != null || call.isBrowser ->
+                        visitor != null && visitor.session == session.browser && runCatching { context.core.access.item(visitor.user, session.itemId) }.isSuccess
+                    session.deviceId != null -> !call.isLocal && mayWatch(context.core, session.deviceId, session)
+                    else -> call.isLocal
+                }
                 if (!owned) throw DomainException("transcode.error.gone", DomainException.Kind.NOT_FOUND)
                 session.lastUsed = System.currentTimeMillis()
                 call.response.header(HttpHeaders.CacheControl, "no-cache")
@@ -263,7 +281,7 @@ class TranscodePlugin(
             ?: throw DomainException("transcode.error.failed", DomainException.Kind.CONFLICT)
     }
 
-    private fun startSession(root: Path, plan: Plan, file: Path, starts: List<Double>, playlist: String, firstIndex: Int, deviceId: Long?, userId: Long, itemId: Long, remote: Boolean): Session {
+    private fun startSession(root: Path, plan: Plan, file: Path, starts: List<Double>, playlist: String, firstIndex: Int, deviceId: Long?, userId: Long, itemId: Long, remote: Boolean, browser: String?): Session {
         if (ffmpeg.ffmpeg == null) throw DomainException("transcode.error.noFfmpeg", DomainException.Kind.CONFLICT)
         synchronized(sessions) {
             if (sessions.size >= maxRunning) {
@@ -273,7 +291,7 @@ class TranscodePlugin(
                 else throw DomainException("transcode.error.busy", DomainException.Kind.TOO_MANY)
             }
             val id = ByteArray(16).also(random::nextBytes).joinToString("") { "%02x".format(it) }
-            val session = Session(id, Files.createDirectories(root.resolve(id)), plan, file, starts, playlist, deviceId, userId, itemId, remote)
+            val session = Session(id, Files.createDirectories(root.resolve(id)), plan, file, starts, playlist, deviceId, userId, itemId, remote, browser)
             run(session, firstIndex)
             sessions[id] = session
             return session

@@ -1,5 +1,6 @@
 package com.ks.streamflix.mac
 
+import com.ks.streamflix.browserremote.browserRemotePlugins
 import com.ks.streamflix.client.DesktopJaiPlayer
 import com.ks.streamflix.client.DesktopVariant
 import com.ks.streamflix.client.plugin.JaiPlayerPlugin
@@ -40,7 +41,7 @@ fun main(args: Array<String>) = runDesktopApp(
         RemoteAccessPlugin(),
         // Skip intro marks: does nothing unless phase 2 train A is on.
         PlaybackMarksPlugin(),
-    ),
+    ) + browserRemotePlugins(),
     clientPlugins = listOf(
         WatchStateClient(), MetadataClient(), MediaInfoClient(),
         JaiPlayerPlugin(DesktopJaiPlayer::isInstalled) { url, _ -> DesktopJaiPlayer.open(url) },

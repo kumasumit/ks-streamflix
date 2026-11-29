@@ -9,6 +9,11 @@ plugins {
 
 kotlin { jvmToolchain(17) }
 
+// Browser remote access (specs/browser-remote.md) exists only when phase 2 train D is on: without
+// it this app compiles an empty list and carries no ACME library.
+val browserRemote = findProject(":shared:plugins:browser-remote") != null
+sourceSets.main { kotlin.srcDir(rootProject.file("shared/browser-remote-wiring/" + if (browserRemote) "on" else "off")) }
+
 val desktopModules = listOf("java.desktop", "java.instrument", "java.management", "java.net.http", "java.prefs", "java.sql", "java.xml", "jdk.unsupported", "jdk.crypto.ec")
 
 // The same exclusions as shared/server (see there).
@@ -41,6 +46,7 @@ dependencies {
     implementation(project(":shared:plugins:backup"))
     implementation(project(":shared:plugins:remote-access"))
     implementation(project(":shared:plugins:folder-watch"))
+    if (browserRemote) implementation(project(":shared:plugins:browser-remote"))
     runtimeOnly(libs.slf4j.simple)
     testImplementation(kotlin("test"))
     testImplementation(testFixtures(project(":shared:ffmpeg")))

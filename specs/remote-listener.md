@@ -39,7 +39,7 @@ Refusals: 404 not listed, 401 no good credential, 403 `remote.error.notAllowed`,
 ## On, off and stop
 
 - Dashboard page `/plugins/remote-access`, administrator on the server computer only: port (1024 to 65535), trusted proxies, on, stop. Off until turned on; left on, it opens again at the next start. If the port cannot open then, the page says so.
-- **Stop remote access:** that page, the dashboard's first page, and the macOS menu bar / Windows tray. The port and every connection on it close at once, conversions made from outside stop, and the choice is saved. Home playback goes on.
+- **Stop remote access:** that page, the dashboard's first page, and the macOS menu bar / Windows tray. The port and every connection on it close at once, conversions made from outside stop, and the choice is saved. Home playback goes on. The same switch stops [browser remote access](browser-remote.md).
 - Taking remote access from a device closes its remote connections at the next check (every 5 s; limit 15 s); revoking it closes them at once. Home connections stay.
 - The page never says it is reachable by itself: it says "Verified" only after [an allowed device came in from the internet](endpoints.md).
 
@@ -80,5 +80,5 @@ A device that is merely not allowed, or asks for a home-only route with its good
 - Anyone on the internet can fill the 48 waiting places for 15 s at a time, or lock out an address they share (carrier NAT).
 - A request admitted in the instant before a change may still be answered.
 - IPv6 beside IPv4 is tested on loopback only (`::1`), not bound to every address.
-- **Not built yet (the rest of train 2D):** browser remote (acme4j).
+- A browser outside the home uses another listener: [Browser remote access](browser-remote.md). Its connection and request limits are these.
 - Not checked: from another network, through a router or a real proxy, the menu bar and tray items by hand.

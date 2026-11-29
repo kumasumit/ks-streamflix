@@ -11,7 +11,7 @@ Second part of [train 2D](plan-phase2.md), behind `Trains.D`, with B as for the 
 
 ## Signed addresses
 
-`GET /api/v1/plugins/remote-access/endpoints`, on the home listener and the remote one, answers only a paired device that sends its credential in the `Authorization` header. A browser (cookie, owner session, no credential) gets 401, so **home addresses are on no page and in no list a browser gets**; a later browser remote must keep that.
+`GET /api/v1/plugins/remote-access/endpoints`, on the home listener and the remote one, answers only a paired device that sends its credential in the `Authorization` header. A browser (cookie, owner session, no credential) gets 401, so **home addresses are on no page and in no list a browser gets** ([browser remote access](browser-remote.md) does not open this route).
 
 Answer: `payload` (JSON), the server's public key (DER) and an ECDSA P-256 / SHA-256 signature, made with the identity key, over `KS-STREAMFLIX-ENDPOINTS/1`, a newline and the payload.
 
@@ -60,4 +60,4 @@ If the system refuses the home network permission (Android), only the remote add
 - External players (a stream link) are not part of this.
 - Decided here: lifetime 30 days; home answer time 2 s; the 30 s rest; two IPv6 addresses; the date renewed hourly.
 - **Not checked:** another network, mobile data, a real router, CGNAT or IPv6 route, any device, emulator or window, the page in a browser, Windows, the IPv4 + IPv6 port bound to all addresses (tests use loopback).
-- **Not built:** browser remote (acme4j).
+- [Browser remote access](browser-remote.md) never gives a browser these addresses.

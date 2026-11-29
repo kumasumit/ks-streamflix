@@ -117,6 +117,7 @@ class SubtitlesPlugin(private val ffmpeg: Ffmpeg = Ffmpeg.locate()) : ServerPlug
 
         // Also away from home (phase 2, train D).
         context.openToRemote("GET ${SubtitlesApi.BASE}/items/{id}", "GET ${SubtitlesApi.BASE}/items/{id}/tracks/{name}.vtt")
+        context.openToBrowser("GET ${SubtitlesApi.BASE}/items/{id}", "GET ${SubtitlesApi.BASE}/items/{id}/tracks/{name}.vtt")
         context.routes {
             authenticate(SESSION_AUTH) {
                 route(SubtitlesApi.BASE) {

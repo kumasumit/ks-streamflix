@@ -106,6 +106,9 @@ class StreamflixServer(private val config: ServerConfig, plugins: List<ServerPlu
                 core.remote = com.ks.streamflix.server.http.RemoteListener(
                     core, identity, config.host, config.remoteLimits, { setOf(localPort, networkPort) }, { contexts.flatMap { it.routes } },
                 )
+                core.browser = com.ks.streamflix.server.http.BrowserListener(
+                    core, config.host, config.remoteLimits, { setOfNotNull(localPort, networkPort, core.remote?.port) }, { contexts.flatMap { it.routes } },
+                )
             }
             contexts = plugins.map { plugin ->
                 PluginContext(core, strings, pluginDir(plugin.id), plugin.id).also(plugin::install)
@@ -163,6 +166,7 @@ class StreamflixServer(private val config: ServerConfig, plugins: List<ServerPlu
             ?: libraries.addLibrary(name, kind, listOf(folder))
 
     override fun close() {
+        core.browser?.stop()
         core.remote?.stop()
         contexts.forEach { c -> c.stopListeners.forEach { runCatching(it) } }
         engine.stop(gracePeriodMillis = 200, timeoutMillis = 2_000)
