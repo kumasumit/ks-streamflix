@@ -99,6 +99,22 @@ Built on `dev`: series show as one card each with the episode count and open to 
 - **Tests:** `./gradlew check` passes (78 tests on this Mac, where the Windows-only ones return early; budgets, since removed, within limits); `ks-suite-check` passes. The DEV and production Android manifests were checked.
 - **Not yet checked:** DEV installers and APKs (first DEV build), side-by-side install on the emulators and the Mac, and on a real phone, TV and Windows PC (the owner).
 
+## Test files on the devices
+
+Owner's rule (relayed 2026-11-29): delete none while JaiPlayer or StreamFlix development is going on; afterwards delete only what is listed here, and leave anything unsure.
+
+| Device | Path | Added |
+|---|---|---|
+| Mac | session scratch folder `…/6d4008fb-d311-42c8-ab6f-1e3410fe7051/scratchpad/`: `tm/` (4 test videos, 2 subtitle files), `tdata/` (test server data), `drive.dmg` | 2026-11-29 |
+| Mac | `~/Downloads/ks-test-films/` (Sintel Dolby samples, HDR10 samples): used by StreamFlix tests; who added it is to be confirmed, so leave it | 2026-11-28 |
+| Pixel 11 | `/sdcard/ui.xml` (screen dump of the test script) | 2026-11-29 |
+| Lumio TV | `/sdcard/ui.xml` (screen dump of the test script) | 2026-11-29 |
+
+## Next round (not pushed yet)
+
+- **macOS Apple Silicon only** (KS-Suite release cycle): the `0568abf` app carries Intel code in `skiko-awt-runtime-macos-arm64` (`libskiko-macos-x64.dylib`, 22.2 MB), `sqlite-jdbc` (`Mac/x86_64`, 1.3 MB) and the `netty-codec-native-quic` `osx-x86_64` jar (6.8 MB); remove them, fail the build on any x86_64 code, record the size saved.
+- **Playback engine** (orchestrator's relay of the owner's "switch first"; to be confirmed with the owner): move to ks-utility's playback-engine module when it is on ks-utility's `dev`, drop the `ks-jaiplayer` submodule, then retest playback.
+
 ## Pending
 
 - [KS JaiPlayer as the default player](plan-jaiplayer-default.md): on hold; replaced by the [playback engine](playback-engine.md) on JaiPlayer's module.
