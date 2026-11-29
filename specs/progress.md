@@ -20,6 +20,18 @@ Updated 2026-11-29. How it is kept: KS-Suite [working method](https://github.com
 - **ks-utility:** `v0.20.0` on `dev`.
 - **DEV build and release pull request:** see below; the pull request from `dev` to `main` is open, not merged.
 
+## DEV build, phase 1 (2026-11-29)
+
+[Run 46246806002](https://github.com/kumasumit/ks-streamflix/actions/runs/46246806002), commit `87adf53` (all builds succeeded). Later commits change only specs and the CI start-up checks, not the apps. **Next action:** the owner's manual test and approval of an exact commit; nothing is merged, tagged or released.
+
+**Built:** TLS with a persistent server identity, setup and pages on this computer only, PIN pairing and device credentials, revocation that closes streams, device-bound stream links, external drives, encoder detection with a software fallback ([Phase 1 plan](plan-phase1-security.md)); Android 17's local network permission.
+
+**Checked:** `./gradlew check` and `ks-suite-check` pass at `87adf53`; phone and TV emulators (pairing, direct and HLS playback, revocation). Pixel 11 (Android 17, this DEV build, Wi-Fi): permission asked, refusal explained and asked again, discovery, PIN pairing, an AC-3 film with sound, revocation returns to pairing. CI at `87adf53` failed on macOS and Windows because its start-up checks still asked the TLS port in plain HTTP; the checks now use the loopback port and also require TLS on the network port (the CI result is on pull request #1).
+
+**Not checked:** the Lumio TV with phase 1, the macOS DEV window and tray, the Windows `.msi` by hand, your own drives and films.
+
+**Known limitations:** no backup and restore (owner-accepted, [Phase 1 plan](plan-phase1-security.md#not-in-this-phase-from-the-review-still-open)); apps older than this release cannot connect and are not told why; no Windows firewall rule is added.
+
 ## DEV build 1.5.0 (2026-11-29)
 
 [Run 46235959021](https://github.com/kumasumit/ks-streamflix/actions/runs/46235959021), commit `e060e8a` (all four builds succeeded; it replaces run 46231077081 at `05da348`): the player on JaiPlayer's playback module, pinned to its HLS commit `be62c80`; the detail screen keeps Play and Resume visible. The one later commit (`26b1923`) changes only the release version check. [CI](https://github.com/kumasumit/ks-streamflix/actions/runs/46236169407) passes on Linux, Windows and macOS at `26b1923`.

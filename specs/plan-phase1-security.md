@@ -36,4 +36,6 @@ Client playback on JaiPlayer's tagged playback module (pinned transport for ever
 
 ## Not in this phase (from the review, still open)
 
-QR pairing; the server key and the device credential in DPAPI or Keychain (the server key is a password-protected file readable by its user only; the phone and TV use the Android Keystore); administration from the home network with its own credential; browser playback from another device (the pages are on the server computer only); viewing profiles; several servers per app; backups and the encrypted identity export; remote access. Each needs its own go-ahead before it is built.
+QR pairing; the server key and the device credential in DPAPI or Keychain (the server key is a password-protected file readable by its user only; the phone and TV use the Android Keystore); administration from the home network with its own credential; browser playback from another device (the pages are on the server computer only); viewing profiles; several servers per app; remote access. Each needs its own go-ahead before it is built.
+
+**Backup and restore: owner-accepted known gap** (2026-11-29, "Leave it out for now"). The review's P1 blocker, backups with the encrypted identity export, stays out of phase 1, and phase 1 may release without it; it comes in a later phase. Until then a lost or damaged data folder loses libraries, users, watch progress and the server's identity, so every device must pair again.

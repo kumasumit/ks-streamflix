@@ -1,4 +1,5 @@
 # 2026-11-29
+* **Update**: [Phase 1](plan-phase1-security.md): backup and restore recorded as an owner-accepted known gap, to come in a later phase. [Progress](progress.md): phase 1 DEV build checkpoint.
 * **Update**: [Constraints](constraints.md): Android 17 discovery, pairing and playback verified on the Pixel 11 over Wi-Fi.
 * **Update**: [Constraints](constraints.md): the Android apps declare and request Android 17's local network permission.
 * **Update**: `ks-utility` moved to `v0.20.0` (release checks; the DEV rehearsal refused the old pin).
