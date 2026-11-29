@@ -17,6 +17,10 @@ status: draft
 - **Separate phone and Google TV apps** (KS-Suite [platform folders](https://github.com/kumasumit/ks-suite/blob/main/specs/platform-folders.md)): `mobile/android` and `tv/google-tv`, same package name, version and keystore, the TV versionCode plus 1,000,000,000. The TV app requires `android.software.leanback`, does not require `android.hardware.touchscreen`, has a banner (320×180) for the TV home row and the `com.ks.streamflix.FORM_FACTOR` meta-data; the layout follows the app, not the device.
 - Watch progress and favourites live on the server, per user. Any local database in the apps needs a `Migration` plus an exported schema for every schema change.
 
+## Media folders and macOS privacy
+
+macOS guards Desktop, Documents, Downloads, removable and network volumes per app. The first access asks the owner; a refusal looks like a folder that cannot be opened. The server checks that a folder opens when it is added, keeps the items of anything it cannot open (unavailable, never removed), and names it on the dashboard. The app's `Info.plist` says why it asks (`desktop/mac/build.gradle.kts`). The Mac apps are not signed with a Developer ID, so a new install may ask again. Folder browsing on the dashboard lists folder names for the signed-in owner on this computer only.
+
 ## Network, ports and discovery
 
 Read from the code on `dev` (2026-11-29, phase 1, not released). Production v1.3.1 still serves plain HTTP on 8742.

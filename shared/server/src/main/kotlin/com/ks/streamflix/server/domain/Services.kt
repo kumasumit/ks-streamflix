@@ -212,6 +212,8 @@ class LibraryService(private val store: Store, private val volumes: Volumes = Vo
         val paths = io { folders.map { folder ->
             val path = runCatching { Paths.get(folder.trim()).toAbsolutePath().normalize() }.getOrNull()
             if (path == null || !path.isDirectory()) throw DomainException("library.error.folder", DomainException.Kind.BAD_REQUEST)
+            // Opening it now also makes macOS ask for its permission, the first time.
+            if (!readable(path)) throw DomainException("library.error.noAccess", DomainException.Kind.BAD_REQUEST)
             path.toRealPath().toString()
         } }
         return store.run {
@@ -224,7 +226,21 @@ class LibraryService(private val store: Store, private val volumes: Volumes = Vo
     suspend fun removeLibrary(id: Long) {
         library(id)
         store.run { removeLibrary(id) }
+        unreadable.remove(id)
     }
+
+    /** What each library's last scan could not open. */
+    private val unreadable = java.util.concurrent.ConcurrentHashMap<Long, List<String>>()
+
+    /** The folders (or files) of [library] that the server may not open now: nothing in them is listed. */
+    suspend fun unreadableFolders(library: Library): List<String> = io {
+        (library.folders + unreadable[library.id].orEmpty()).distinct().filter { val p = Paths.get(it); Files.exists(p) && !readable(p) }
+    }
+
+    /** Whether [path] can really be opened: macOS privacy refuses that even when its permissions allow it. */
+    private fun readable(path: Path): Boolean = runCatching {
+        if (path.isDirectory()) Files.newDirectoryStream(path).use { it.iterator().hasNext() } else Files.newByteChannel(path).close()
+    }.isSuccess
 
     suspend fun items(libraryId: Long): List<Item> {
         library(libraryId)
@@ -260,10 +276,12 @@ class LibraryService(private val store: Store, private val volumes: Volumes = Vo
     suspend fun scan(libraryId: Long): ScanResult {
         val (library, result) = scanLock.withLock {
             val library = relink(library(libraryId))
-            val (found, missing) = io { walk(library) }
+            val (found, missing, denied) = io { walk(library) }
+            unreadable[library.id] = denied
             val existing = store.run { items(library.id) }
-            val moves = io { findMoves(library, existing, found, missing) }
-            val result = store.run { write(library, found, missing, moves) }
+            // Where nothing could be looked at, nothing is known: those items are kept.
+            val moves = io { findMoves(library, existing, found, missing + denied) }
+            val result = store.run { write(library, found, missing, denied, moves) }
             fingerprint(library.id)
             library to result
         }
@@ -319,10 +337,13 @@ class LibraryService(private val store: Store, private val volumes: Volumes = Vo
 
     private data class Found(val path: String, val size: Long, val modified: Long, val name: ParsedName)
 
-    /** The video files in [library]'s folders, and the folders that are missing. */
-    private fun walk(library: Library): Pair<Map<String, Found>, List<String>> {
+    private data class Walked(val found: Map<String, Found>, val missing: List<String>, val denied: List<String>)
+
+    /** The video files in [library]'s folders, the folders that are missing, and what could not be opened. */
+    private fun walk(library: Library): Walked {
         val found = LinkedHashMap<String, Found>()
         val missing = mutableListOf<String>()
+        val denied = mutableListOf<String>()
         for (folder in library.folders) {
             val root = Paths.get(folder)
             if (!root.isDirectory()) {
@@ -344,13 +365,24 @@ class LibraryService(private val store: Store, private val volumes: Volumes = Vo
                     return java.nio.file.FileVisitResult.CONTINUE
                 }
 
-                override fun visitFileFailed(file: Path, exc: java.io.IOException) = java.nio.file.FileVisitResult.CONTINUE
+                override fun visitFileFailed(file: Path, exc: java.io.IOException): java.nio.file.FileVisitResult {
+                    // Gone meanwhile is not an error; Windows and macOS keep folders of their own that nobody may open.
+                    val name = file.fileName?.toString().orEmpty()
+                    val system = file != root && (name.startsWith(".") || name.startsWith("$") || name == "System Volume Information")
+                    if (exc !is java.nio.file.NoSuchFileException && !system) denied += file.toString()
+                    return java.nio.file.FileVisitResult.CONTINUE
+                }
+
+                override fun postVisitDirectory(dir: Path, exc: java.io.IOException?): java.nio.file.FileVisitResult {
+                    if (exc != null) denied += dir.toString()
+                    return java.nio.file.FileVisitResult.CONTINUE
+                }
             })
         }
-        return found to missing
+        return Walked(found, missing, denied)
     }
 
-    private fun Store.write(library: Library, found: Map<String, Found>, missing: List<String>, moves: Map<Long, String>): ScanResult {
+    private fun Store.write(library: Library, found: Map<String, Found>, missing: List<String>, denied: List<String>, moves: Map<Long, String>): ScanResult {
         var added = 0
         var updated = 0
         var removed = 0
@@ -379,15 +411,16 @@ class LibraryService(private val store: Store, private val volumes: Volumes = Vo
             }
             for ((path, old) in byPath) {
                 if (path in found) continue
-                // A missing folder (an unplugged drive) never removes its items: they are unavailable until it is back.
-                if (missing.any { under(path, it) }) {
+                // A missing folder (an unplugged drive) or one that may not be opened never removes its
+                // items: they are unavailable until it can be looked at again.
+                if ((missing + denied).any { under(path, it) }) {
                     if (old.item.available) setAvailable(old.item.id, false)
                 } else {
                     removeItem(old.item.id); removed++
                 }
             }
         }
-        return ScanResult(added, updated, removed, missing)
+        return ScanResult(added, updated, removed, missing, denied)
     }
 }
 

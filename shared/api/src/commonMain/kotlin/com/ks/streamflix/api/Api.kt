@@ -70,7 +70,14 @@ data class Library(
 )
 
 @Serializable
-data class ScanResult(val added: Int, val updated: Int, val removed: Int, val missingFolders: List<String> = emptyList())
+data class ScanResult(
+    val added: Int,
+    val updated: Int,
+    val removed: Int,
+    val missingFolders: List<String> = emptyList(),
+    /** Folders or files the server may not open (macOS privacy, file permissions); their items are kept. */
+    val unreadableFolders: List<String> = emptyList(),
+)
 
 @Serializable
 enum class ItemKind {

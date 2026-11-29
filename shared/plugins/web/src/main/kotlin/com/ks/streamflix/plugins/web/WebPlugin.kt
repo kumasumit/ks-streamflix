@@ -34,6 +34,8 @@ import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Plugin `web`: setup, sign-in, libraries, browsing and playing in a browser. */
 class WebPlugin : ServerPlugin {
@@ -114,6 +116,14 @@ private class Pages(private val core: Core, private val strings: Strings) {
             )
             val back = call.request.queryParameters["back"]?.takeIf { it.startsWith("/") && !it.startsWith("//") } ?: "/"
             call.respondRedirect(back)
+        }
+
+        // Folder browsing and path suggestions for "Add a library": the owner on this computer only.
+        get("/folders") {
+            if (call.principal<SessionPrincipal>()?.admin != true) return@get call.respondText("", status = HttpStatusCode.Forbidden)
+            val listing = withContext(Dispatchers.IO) { listFolders(call.request.queryParameters["path"].orEmpty()) }
+            call.response.header(HttpHeaders.CacheControl, "no-store")
+            call.respondText(ApiV1.json.encodeToString(FolderListing.serializer(), listing), ContentType.Application.Json)
         }
 
         post("/libraries") {
@@ -264,6 +274,7 @@ private class Pages(private val core: Core, private val strings: Strings) {
         val admin = principal<SessionPrincipal>()?.admin == true
         val devices = if (admin) core.auth.devices() else emptyList()
         val users = if (admin) core.auth.users() else emptyList()
+        val unreadable = if (user.owner) libraries.associate { it.id to core.libraries.unreadableFolders(it) } else emptyMap()
         page(t(lang, "web.libraries.heading")) {
             append("<h1>").esc(t(lang, "web.libraries.heading")).append("</h1>")
             error?.let { append("<p class=error role=alert>").esc(t(lang, it)).append("</p>") }
@@ -274,6 +285,9 @@ private class Pages(private val core: Core, private val strings: Strings) {
                 append("<li class=card><a class=title href=\"/library/${library.id}\">").esc(library.name).append("</a>")
                 append("<span class=muted>").esc(t(lang, "web.libraries.items", mapOf("count" to library.itemCount))).append("</span>")
                 append("<span class=muted>").esc(library.folders.joinToString(", ")).append("</span>")
+                unreadable[library.id]?.takeIf { it.isNotEmpty() }?.let {
+                    append("<span class=error role=alert>").esc(unreadableText(lang, it)).append("</span>")
+                }
                 if (user.owner) {
                     append("<form method=post action=\"/libraries/${library.id}/scan\"><button class=secondary>")
                         .esc(t(lang, "web.library.scan")).append("</button></form>")
@@ -292,7 +306,7 @@ private class Pages(private val core: Core, private val strings: Strings) {
                 append("</ul>")
             }
             if (user.owner) {
-                val example = if (System.getProperty("os.name").startsWith("Windows")) "D:\\Films" else "/Users/me/Movies"
+                val example = if (System.getProperty("os.name").startsWith("Windows")) "D:\\Movies" else "/Users/me/Movies"
                 append("<h2>").esc(t(lang, "web.library.add")).append("</h2><form method=post action=\"/libraries\" class=stack>")
                 field(t(lang, "web.library.name"), "<input name=name required maxlength=100>")
                 field(
@@ -300,7 +314,8 @@ private class Pages(private val core: Core, private val strings: Strings) {
                     "<select name=kind><option value=movies>${escaped(t(lang, "web.library.kind.movies"))}</option>" +
                         "<option value=shows>${escaped(t(lang, "web.library.kind.shows"))}</option></select>",
                 )
-                field(t(lang, "web.library.folder"), "<input name=folder required placeholder=\"${escaped(example)}\">")
+                field(t(lang, "web.library.folder"), "<input name=folder id=folder required list=folder-list autocomplete=off spellcheck=false placeholder=\"${escaped(example)}\">")
+                if (admin) folderBrowser(lang)
                 append("<p class=muted>").esc(t(lang, "web.library.folderHint", mapOf("example" to example))).append("</p>")
                 append("<button>").esc(t(lang, "common.add")).append("</button></form>")
             }
@@ -311,14 +326,40 @@ private class Pages(private val core: Core, private val strings: Strings) {
     private fun StringBuilder.devicesSection(lang: Language, devices: List<com.ks.streamflix.api.Device>, users: List<User>) {
         append("<h2>").esc(t(lang, "web.devices.heading")).append("</h2>")
         if (devices.isEmpty()) append("<p class=muted>").esc(t(lang, "web.devices.empty")).append("</p>")
-        append("<ul class=list>")
-        devices.forEach { d ->
-            append("<li><b>").esc(d.name).append("</b> <span class=muted>").esc(t(lang, "web.devices.of", mapOf("user" to d.userName))).append("</span> ")
-            append("<form method=post action=\"/devices/${d.id}/revoke\" style=\"display:inline\"><button class=ghost>").esc(t(lang, "web.devices.revoke")).append("</button></form></li>")
+        if (devices.isNotEmpty()) {
+            // A table, so the names, the users and the buttons line up from row to row.
+            append("<table class=devices>")
+            devices.forEach { d ->
+                append("<tr><td><b>").esc(d.name).append("</b></td><td class=muted>").esc(t(lang, "web.devices.of", mapOf("user" to d.userName))).append("</td>")
+                append("<td><form method=post action=\"/devices/${d.id}/revoke\"><button class=ghost>").esc(t(lang, "web.devices.revoke")).append("</button></form></td></tr>")
+            }
+            append("</table>")
         }
-        append("</ul><form method=post action=\"/devices/pair\" class=stack>")
+        append("<form method=post action=\"/devices/pair\" class=stack>")
         field(t(lang, "web.devices.for"), "<select name=user>" + users.joinToString("") { "<option value=${it.id}>${escaped(it.name)}</option>" } + "</select>")
         append("<p class=muted>").esc(t(lang, "web.devices.pairHint")).append("</p><button>").esc(t(lang, "web.devices.pair")).append("</button></form>")
+    }
+
+    /**
+     * Suggestions while a path is typed, and "Browse": the server computer's folders, from `/folders`.
+     * Names are only ever set as text.
+     */
+    private fun StringBuilder.folderBrowser(lang: Language) {
+        fun js(key: String) = ApiV1.json.encodeToString(kotlinx.serialization.serializer<String>(), t(lang, key)).replace("</", "<\\/")
+        append("<datalist id=folder-list></datalist><div><button type=button class=secondary id=browse>").esc(t(lang, "web.folder.browse")).append("</button></div>")
+        append("<div id=browser class=browser hidden></div><script>(()=>{")
+        append("const input=document.getElementById('folder'),list=document.getElementById('folder-list'),box=document.getElementById('browser');")
+        append("const T={up:${js("web.folder.up")},empty:${js("web.folder.empty")},denied:${js("library.error.noAccess")}};")
+        append("const get=async p=>{const r=await fetch('/folders?path='+encodeURIComponent(p));if(!r.ok)throw new Error(r.status);return r.json()};")
+        append("let timer,last=0;input.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(async()=>{const n=++last;try{const d=await get(input.value);if(n!==last)return;")
+        append("list.replaceChildren(...d.folders.map(f=>{const o=document.createElement('option');o.value=f.path;return o}))}catch(e){}},250)});")
+        append("const row=(text,act,cls)=>{const b=document.createElement('button');b.type='button';b.className=cls||'ghost';b.textContent=text;b.onclick=act;return b};")
+        append("const note=(text,cls)=>{const p=document.createElement('p');p.className=cls;p.textContent=text;return p};")
+        append("const show=async p=>{let d;try{d=await get(p)}catch(e){return}input.value=d.path;const parts=[note(d.path,'muted')];")
+        append("if(d.parent)parts.push(row('\u2191 '+T.up,()=>show(d.parent),'secondary'));d.roots.filter(r=>r!==d.path&&d.roots.length>1).forEach(r=>parts.push(row(r,()=>show(r),'secondary')));")
+        append("if(d.denied)parts.push(note(T.denied,'error'));else if(!d.folders.length)parts.push(note(T.empty,'muted'));")
+        append("d.folders.forEach(f=>parts.push(row(f.name,()=>show(f.path))));box.replaceChildren(...parts);box.hidden=false};")
+        append("document.getElementById('browse').onclick=()=>{if(box.hidden)show(input.value);else box.hidden=true}})()</script>")
     }
 
     /** The open pairing window: its PIN in large digits, until it pairs, expires or fails 3 times. */
@@ -413,8 +454,15 @@ private class Pages(private val core: Core, private val strings: Strings) {
 
     private fun scannedText(lang: Language, r: com.ks.streamflix.api.ScanResult): String {
         val text = t(lang, "web.library.scanned", mapOf("added" to r.added, "updated" to r.updated, "removed" to r.removed))
-        return if (r.missingFolders.isEmpty()) text
-        else text + " " + t(lang, "web.library.missingFolders", mapOf("folders" to r.missingFolders.joinToString(", ")))
+        val missing = if (r.missingFolders.isEmpty()) "" else " " + t(lang, "web.library.missingFolders", mapOf("folders" to r.missingFolders.joinToString(", ")))
+        val denied = if (r.unreadableFolders.isEmpty()) "" else " " + unreadableText(lang, r.unreadableFolders)
+        return text + missing + denied
+    }
+
+    /** What could not be opened, the first few by name, and what to do about it. */
+    private fun unreadableText(lang: Language, folders: List<String>): String {
+        val named = folders.take(3).joinToString(", ") + if (folders.size > 3) ", …" else ""
+        return t(lang, "web.library.unreadable", mapOf("folders" to named))
     }
 
     // ---- Helpers ---------------------------------------------------------------------------------
@@ -480,6 +528,9 @@ grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}.card{display:grid;gap
 border-radius:var(--radius);background:var(--card);box-shadow:0 1px 2px rgb(0 0 0/.05)}.card .title{font-weight:600;text-decoration:none}
 .card form{margin-top:.5rem}.list{list-style:none;padding:0;margin:0;border:1px solid var(--border);border-radius:var(--radius)}
 .list li{display:flex;justify-content:space-between;gap:1rem;padding:.6rem 1rem;border-bottom:1px solid var(--border)}
-.list li:last-child{border-bottom:0}.item{display:flex;align-items:center;gap:.75rem}.thumb{width:40px;height:60px;object-fit:cover;border-radius:4px}.list a{text-decoration:none}.list a:hover{text-decoration:underline}
+.list li:last-child{border-bottom:0}.devices{border-collapse:collapse;border:1px solid var(--border);margin-bottom:1rem;min-width:min(100%,420px)}
+.devices td{padding:.4rem 1rem;border-bottom:1px solid var(--border);vertical-align:middle}.devices td:last-child{text-align:right}
+.browser{display:grid;gap:.25rem;max-height:20rem;overflow:auto;padding:.75rem;border:1px solid var(--border);border-radius:var(--radius)}
+.browser[hidden]{display:none}.browser button{text-align:left}.browser p{margin:0;overflow-wrap:anywhere}.item{display:flex;align-items:center;gap:.75rem}.thumb{width:40px;height:60px;object-fit:cover;border-radius:4px}.list a{text-decoration:none}.list a:hover{text-decoration:underline}
 video{width:100%;max-height:70vh;background:#000;border-radius:var(--radius)}
 """.trimIndent().replace("\n", "")

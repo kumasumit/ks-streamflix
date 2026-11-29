@@ -65,6 +65,6 @@
   "client.error.oldServer": "This server is an older version without secure pairing. Update StreamFlix on the server computer first.",
   "client.error.unpaired": "This device is no longer paired with the server. Pair it again with a new PIN.",
   "client.item.unavailable": "Drive not connected",
-  "client.item.driveMissing": "This film’s drive or folder is not connected to the server. Connect it and it plays again.",
+  "client.item.driveMissing": "This video’s drive or folder is not available on the server. Make it available and it plays again.",
   "client.error.localNetwork": "StreamFlix needs access to your local network to find the server. Allow “Nearby devices” for StreamFlix in the system settings, then try again."
 }

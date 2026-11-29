@@ -1,6 +1,7 @@
 // Plugin `web`: setup, sign-in, libraries, browsing and playing in a browser.
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 kotlin { jvmToolchain(17) }

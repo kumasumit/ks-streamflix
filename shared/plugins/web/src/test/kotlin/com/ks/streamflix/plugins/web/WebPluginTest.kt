@@ -82,7 +82,7 @@ class WebPluginTest {
         cookie = (cookie.split("; ").filter { it.startsWith("sf_csrf=") } + setCookie.substringBefore(';')).joinToString("; ")
         get("/")
 
-        val media = Files.createTempDirectory("sf-media")
+        val media = Files.createDirectory(Files.createTempDirectory("sf-media").resolve("Cinema"))
         Files.write(media.resolve("The Long Road (2019).mp4"), ByteArray(1000))
         assertEquals(403, post("/libraries", mapOf("name" to "x"), origin = "http://evil.example").statusCode(), "posts from other sites are refused")
         val added = post("/libraries", mapOf("name" to "Films <b>", "kind" to "movies", "folder" to media.toString()))
@@ -91,6 +91,11 @@ class WebPluginTest {
         assertFalse("Films <b>" in added.body())
 
         assertContains(added.body(), "<option value=shows>Series</option>", message = "the add form renders cleanly")
+        assertContains(added.body(), "<option value=movies>Movies</option>")
+        assertContains(added.body(), ">Browse</button>")
+        val folders = get("/folders?path=" + URLEncoder.encode(media.parent.toString(), Charsets.UTF_8))
+        assertEquals(200, folders.statusCode())
+        assertContains(folders.body(), "\"name\":\"Cinema\"")
         val library = Regex("""href="/library/(\d+)"""").find(added.body())!!.groupValues[1]
         val list = get("/library/$library")
         assertContains(list.body(), "The Long Road (2019)")
@@ -107,6 +112,7 @@ class WebPluginTest {
         assertEquals("/login", post("/logout", emptyMap()).location())
         cookie = cookie.split("; ").filter { it.startsWith("sf_csrf=") }.joinToString("; ")
         assertEquals("/login", get("/").location())
+        assertEquals(403, get("/folders?path=").statusCode(), "folders are listed to the signed-in owner only")
         get("/login")
         assertEquals(401, post("/login", mapOf("name" to "owner", "password" to "nope-nope")).statusCode())
     }

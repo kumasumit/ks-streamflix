@@ -114,7 +114,11 @@ class AndroidHost(private val context: Context, override val isTv: Boolean, over
     override val preferredLanguages: List<String> = LocaleList.getDefault().toLanguageTags().split(',')
     override val hasPlayer = true
     // Pairing by PIN, TLS with the server's pinned key (specs/plan-phase1-security.md).
-    override val pairing: DevicePairing = AndroidPairing(listOfNotNull(android.os.Build.MANUFACTURER?.replaceFirstChar(Char::uppercase), android.os.Build.MODEL).distinct().joinToString(" ").take(64))
+    // The name the owner gave the device ("Living Room TV"), else its maker and model.
+    override val pairing: DevicePairing = AndroidPairing(
+        (android.provider.Settings.Global.getString(context.contentResolver, android.provider.Settings.Global.DEVICE_NAME)?.trim()?.ifEmpty { null }
+            ?: listOfNotNull(android.os.Build.MANUFACTURER?.replaceFirstChar(Char::uppercase), android.os.Build.MODEL).distinct().joinToString(" ")).take(64),
+    )
     // The playback module gets no headers (they need its server pins, phase 2): it plays a stream link.
     override val playerSendsHeaders = false
     override val isDev = context.packageName.endsWith(".dev")

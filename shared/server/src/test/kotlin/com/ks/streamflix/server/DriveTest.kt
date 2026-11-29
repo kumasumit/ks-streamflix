@@ -2,12 +2,15 @@ package com.ks.streamflix.server
 
 import com.ks.streamflix.api.LibraryKind
 import com.ks.streamflix.server.data.Store
+import com.ks.streamflix.server.domain.DomainException
 import com.ks.streamflix.server.domain.LibraryService
 import com.ks.streamflix.server.domain.Volumes
 import kotlinx.coroutines.runBlocking
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import java.nio.file.attribute.PosixFilePermissions
+import kotlin.test.assertFailsWith
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -36,6 +39,47 @@ class DriveTest {
         libraries.scan(library.id)
         assertTrue(libraries.item(id).available)
         assertEquals(listOf(id), libraries.items(library.id).map { it.id })
+    }
+
+    /** macOS privacy and file permissions refuse a folder that exists: the scan says so and removes nothing. */
+    @Test
+    fun `a folder the server may not open is reported, and its items are kept`() = runBlocking {
+        val folder = mediaFolder("Film.2020.mkv" to 3_000_000)
+        val season = Files.createDirectories(folder.resolve("Show/Season 1"))
+        Files.write(season.resolve("Show.S01E01.mkv"), ByteArray(1_000))
+        // Permissions as on macOS and Linux; Windows keeps its own, and root opens everything.
+        if ("posix" !in folder.fileSystem.supportedFileAttributeViews()) return@runBlocking
+        val closed = PosixFilePermissions.fromString("---------")
+        val open = PosixFilePermissions.fromString("rwx------")
+        fun refused(path: Path) = runCatching { Files.newDirectoryStream(path).close() }.isFailure
+        val libraries = service()
+        val library = libraries.addLibrary("Films", LibraryKind.MOVIES, listOf(folder.toString()))
+        assertEquals(2, libraries.scan(library.id).added)
+        val real = Path.of(library.folders.single())
+        try {
+            // One folder inside is closed: the rest is scanned, and its item stays, unavailable.
+            Files.setPosixFilePermissions(season, closed)
+            if (!refused(season)) return@runBlocking
+            val part = libraries.scan(library.id)
+            assertEquals(0, part.removed)
+            assertEquals(listOf(real.resolve("Show/Season 1").toString()), part.unreadableFolders)
+            assertEquals(listOf(false, true), libraries.items(library.id).map { it.available }.sorted())
+            assertEquals(part.unreadableFolders, libraries.unreadableFolders(library))
+
+            // The library's own folder is closed: nothing is removed, and the folder is named.
+            Files.setPosixFilePermissions(folder, closed)
+            val all = libraries.scan(library.id)
+            assertEquals(0, all.removed)
+            assertEquals(listOf(real.toString()), all.unreadableFolders)
+            assertTrue(libraries.items(library.id).none { it.available })
+            assertEquals("library.error.noAccess", assertFailsWith<DomainException> { libraries.addLibrary("Again", LibraryKind.MOVIES, listOf(folder.toString())) }.code)
+        } finally {
+            Files.setPosixFilePermissions(folder, open)
+            Files.setPosixFilePermissions(season, open)
+        }
+        assertTrue(libraries.unreadableFolders(library).isEmpty(), "allowed again: no warning, even before the next scan")
+        libraries.scan(library.id)
+        assertEquals(2, libraries.items(library.id).count { it.available })
     }
 
     @Test

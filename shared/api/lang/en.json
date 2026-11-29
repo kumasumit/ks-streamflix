@@ -11,6 +11,7 @@
   "library.error.name": "Enter a library name of 1 to 100 characters.",
   "library.error.noFolder": "Choose at least one folder.",
   "library.error.folder": "This folder doesn’t exist on the server.",
+  "library.error.noAccess": "StreamFlix may not open this folder. On a Mac, open System Settings › Privacy & Security › Files and Folders and allow it for StreamFlix, then try again. Otherwise check the folder’s permissions.",
   "library.error.exists": "A library with this name already exists.",
   "item.error.notFound": "This video doesn’t exist.",
   "item.error.missing": "The video file is missing. Scan the library again.",
@@ -33,5 +34,5 @@
   "pair.error.tooMany": "Too many pairing attempts. Start a new pairing on the server computer later.",
   "pair.error.invalid": "The pairing request could not be read.",
   "devices.error.notFound": "This device isn’t paired.",
-  "transcode.error.noEncoder": "This film needs its picture converted, and this server has no video encoder that works. Play it on a device that supports it."
+  "transcode.error.noEncoder": "This video needs its picture converted, and this server has no video encoder that works. Play it on a device that supports it."
 }

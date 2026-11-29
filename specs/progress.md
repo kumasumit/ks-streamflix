@@ -20,6 +20,12 @@ Updated 2026-11-29. How it is kept: KS-Suite [working method](https://github.com
 - **ks-utility:** `v0.20.0` on `dev`.
 - **DEV build and release pull request:** see below; the pull request from `dev` to `main` is open, not merged.
 
+## Owner's Mac test of `5aa6fde` (2026-11-29)
+
+Found and fixed on `dev`: (1) **a library scan found nothing** (blocker): macOS had refused the DEV app the Downloads folder (system privacy log, 18:13) and the scanner silently skipped what it could not open; the same folder gives 40 episodes to a process that may read it. Now adding a folder the server may not open is refused with what to do, a scan and the dashboard name what could not be opened, nothing there is removed (before, items were removed if access was taken away), and the app declares why it asks for Desktop, Documents, Downloads and drives. (2) The device list is a table; Android devices pair under the name the owner gave them (from the next pairing). (3) "Add a library" has Browse and path suggestions, for the signed-in owner on the server computer. (4) The kind "Films" is "Movies". Songs and Photos: proposed, not approved, not built.
+
+**Known:** the DEV and production Mac apps are not signed with a stable identity, so macOS may ask for folder access again after each new install; an already refused folder is allowed in System Settings › Privacy & Security › Files and Folders. **Next action:** a new DEV build, the owner's retest and approval of an exact commit.
+
 ## Module tag (2026-11-29)
 
 `ks-jaiplayer` is pinned to `playback-v1.0.0` (`1f2fb25`, owner: "Yes, move and rebuild"), 19 commits after `be62c80`; no app code changes beyond comments. `./gradlew check` and `ks-suite-check` pass. Phone emulator (debug build): PIN pairing, a transcoded AVI, a remuxed MKV, a direct-play MP4 with seeking, revocation back to pairing (video already buffered kept playing). The emulator has no Dolby decoder, so Dolby audio arrives converted, and it cannot decode the HEVC HDR sample; both behave the same on `be62c80`. Not checked: Dolby sound on a real device with this pin. **Next action:** the new DEV build, the owner's test and approval of an exact commit.

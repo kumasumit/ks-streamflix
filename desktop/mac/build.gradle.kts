@@ -69,6 +69,13 @@ compose.desktop {
                 bundleID = if (dev) "com.ks.streamflix.dev" else "com.ks.streamflix"
                 appCategory = "public.app-category.video"
                 iconFile.set(project.file(if (dev) "packaging/icon-dev.icns" else "packaging/icon.icns"))
+                // What macOS shows when it asks to let the server open a media folder.
+                infoPlist {
+                    extraKeysRawXml = listOf("Desktop", "Documents", "Downloads", "RemovableVolumes", "NetworkVolumes").joinToString("\n") {
+                        val key = if (it.endsWith("Volumes")) "NS${it}UsageDescription" else "NS${it}FolderUsageDescription"
+                        "<key>$key</key><string>StreamFlix needs this to scan and play the media folders you add as libraries.</string>"
+                    }
+                }
             }
         }
         buildTypes.release.proguard { isEnabled.set(false) }
