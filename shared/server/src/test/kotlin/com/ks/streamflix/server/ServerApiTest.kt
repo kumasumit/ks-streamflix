@@ -1,5 +1,6 @@
 package com.ks.streamflix.server
 
+import com.ks.streamflix.server.domain.DomainException
 import com.ks.streamflix.api.ApiV1
 import com.ks.streamflix.api.Credentials
 import com.ks.streamflix.api.ItemKind
@@ -83,6 +84,19 @@ class ServerApiTest {
         assertEquals(404, s.send(ApiV1.item(99_999)).statusCode())
         assertEquals(204, s.send(ApiV1.LOGOUT, "POST").statusCode())
         assertEquals(401, s.send(ApiV1.LIBRARIES).statusCode(), "the token no longer works")
+    }
+
+    @Test fun aFolderBelongsToOneLibrary() = TestServer().use { s ->
+        s.setupOwner()
+        val media = mediaFolder("Films/One (2020).mkv" to 100)
+        fun add(name: String, folder: java.nio.file.Path) = runCatching {
+            kotlinx.coroutines.runBlocking { s.server.libraries.addLibrary(name, LibraryKind.MOVIES, listOf(folder.toString())) }
+        }
+        assertTrue(add("Films", media.resolve("Films")).isSuccess)
+        for ((name, folder) in listOf("Same" to media.resolve("Films"), "Around" to media)) {
+            assertEquals("library.error.folderUsed", (add(name, folder).exceptionOrNull() as DomainException).code)
+        }
+        assertEquals(1, kotlinx.coroutines.runBlocking { s.server.libraries.libraries() }.size, "nothing half added")
     }
 
     @Test fun seriesLibrary() = TestServer().use { s ->

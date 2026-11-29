@@ -218,6 +218,11 @@ class LibraryService(private val store: Store, private val volumes: Volumes = Vo
         } }
         return store.run {
             if (libraryByName(clean) != null) throw DomainException("library.error.exists", DomainException.Kind.CONFLICT)
+            // A video belongs to one library, so folders of two libraries never overlap.
+            val used = libraries().flatMap { it.folders }.map { Paths.get(it) }
+            if (paths.map { Paths.get(it) }.any { new -> used.any { new.startsWith(it) || it.startsWith(new) } }) {
+                throw DomainException("library.error.folderUsed", DomainException.Kind.CONFLICT)
+            }
             addLibrary(clean, kind, paths)
         }
     }

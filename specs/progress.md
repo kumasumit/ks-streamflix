@@ -32,7 +32,7 @@ Two requests, fixed on `dev`: the pairing screen has a **Device name** box, fill
 
 ## Test round on `0568abf` (2026-11-29)
 
-TV (Lumio): posters, pause, ±10 s, audio switch, subtitles, speed and sound worked; found and fixed: Back did not close a player list, and subtitle tracks of one file all had the same name (now language first). Added 2.5× (owner). Test server on the Mac (the `0568abf` app, own data): wrong PIN, three tries; pairing under a custom name; rename and move keep progress; a disk image unplugged and replugged is noticed (12 s, 20 s). CI keeps the built FFmpeg and Gradle's caches. **Next action:** the DEV build with these fixes, the owner's retest and approval of its exact commit. **Phase 2 list:** TMDB match for same-named series ("Love"); TMDB logo; hint for episodes in a Movies library; try ks-utility's faster DEV builds.
+TV (Lumio): posters, pause, ±10 s, audio switch, subtitles, speed and sound worked; found and fixed: Back did not close a player list, subtitle tracks of one file all had the same name (now language first), and adding a folder another library uses showed a raw database error and left an empty library (now refused). Added 2.5× (owner). Test server on the Mac (the `0568abf` app, own data): wrong PIN, three tries; pairing under a custom name; rename and move keep progress; a disk image unplugged and replugged is noticed (12 s, 20 s). CI keeps the built FFmpeg and Gradle's caches. **Next action:** the DEV build with these fixes, the owner's retest and approval of its exact commit. **Phase 2 list:** TMDB match for same-named series ("Love"); TMDB logo; hint for episodes in a Movies library; try ks-utility's faster DEV builds.
 
 ## Next build after the owner's device tests (2026-11-29)
 
