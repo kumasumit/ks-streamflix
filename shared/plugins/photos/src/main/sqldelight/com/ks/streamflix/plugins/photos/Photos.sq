@@ -1,0 +1,105 @@
+-- What the plugin knows about each photo item. Item ids are the core's; a move keeps them.
+CREATE TABLE photo (
+    item_id INTEGER NOT NULL PRIMARY KEY,
+    library_id INTEGER NOT NULL,
+    -- The file when it was read: only a new or changed file is read again.
+    size INTEGER NOT NULL,
+    modified INTEGER NOT NULL,
+    -- Relative to the library folder, with "/" ("" for the folder itself).
+    path TEXT NOT NULL,
+    folder TEXT NOT NULL,
+    -- Local time as the camera wrote it, "YYYY-MM-DDTHH:MM:SS", so text order is date order.
+    taken_at TEXT NOT NULL,
+    width INTEGER,
+    height INTEGER
+);
+
+CREATE INDEX photo_taken ON photo(taken_at, item_id);
+
+CREATE INDEX photo_folder ON photo(library_id, folder);
+
+-- Albums made on the server (folder albums come from photo.folder).
+CREATE TABLE album (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
+
+CREATE TABLE album_photo (
+    album_id INTEGER NOT NULL REFERENCES album(id) ON DELETE CASCADE,
+    item_id INTEGER NOT NULL,
+    PRIMARY KEY (album_id, item_id)
+);
+
+CREATE INDEX album_photo_item ON album_photo(item_id);
+
+upsert:
+INSERT OR REPLACE INTO photo(item_id, library_id, size, modified, path, folder, taken_at, width, height)
+VALUES ?;
+
+forItem:
+SELECT * FROM photo WHERE item_id = ?;
+
+inLibrary:
+SELECT * FROM photo WHERE library_id = ?;
+
+inLibraries:
+SELECT * FROM photo WHERE library_id IN ? ORDER BY taken_at DESC, item_id DESC;
+
+setPath:
+UPDATE photo SET path = ?, folder = ? WHERE item_id = ?;
+
+deletePhoto:
+DELETE FROM photo WHERE item_id = ?;
+
+libraryIds:
+SELECT DISTINCT library_id FROM photo;
+
+-- Pages, newest first: the photos after (taken_at, item_id).
+timelinePage:
+SELECT * FROM photo
+WHERE library_id IN :libraries AND (taken_at < :takenAt OR (taken_at = :takenAt AND item_id < :itemId))
+ORDER BY taken_at DESC, item_id DESC LIMIT :count;
+
+folderPage:
+SELECT * FROM photo
+WHERE library_id = :library AND folder = :folder AND (taken_at < :takenAt OR (taken_at = :takenAt AND item_id < :itemId))
+ORDER BY taken_at DESC, item_id DESC LIMIT :count;
+
+albumPage:
+SELECT photo.* FROM photo JOIN album_photo ON album_photo.item_id = photo.item_id
+WHERE album_photo.album_id = :album AND (photo.taken_at < :takenAt OR (photo.taken_at = :takenAt AND photo.item_id < :itemId))
+ORDER BY photo.taken_at DESC, photo.item_id DESC LIMIT :count;
+
+albums:
+SELECT * FROM album ORDER BY name COLLATE NOCASE, id;
+
+albumById:
+SELECT * FROM album WHERE id = ?;
+
+insertAlbum:
+INSERT INTO album(name, created_at) VALUES (?, ?);
+
+lastId:
+SELECT last_insert_rowid();
+
+renameAlbum:
+UPDATE album SET name = ? WHERE id = ?;
+
+deleteAlbum:
+DELETE FROM album WHERE id = ?;
+
+-- Every membership, newest photo first.
+memberships:
+SELECT album_photo.album_id, photo.item_id, photo.library_id FROM album_photo
+JOIN photo ON photo.item_id = album_photo.item_id
+ORDER BY photo.taken_at DESC, photo.item_id DESC;
+
+addToAlbum:
+INSERT OR IGNORE INTO album_photo(album_id, item_id) VALUES (?, ?);
+
+removeFromAlbum:
+DELETE FROM album_photo WHERE album_id = ? AND item_id = ?;
+
+deleteMemberships:
+DELETE FROM album_photo WHERE item_id = ?;

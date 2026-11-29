@@ -3,6 +3,7 @@ package com.ks.streamflix.plugins.photos
 import com.ks.streamflix.api.ImageKind
 import com.ks.streamflix.api.Item
 import com.ks.streamflix.api.ItemKind
+import com.ks.streamflix.api.LibraryKind
 import com.ks.streamflix.ffmpeg.Ffmpeg
 import com.ks.streamflix.server.details.MetadataProvider
 import com.ks.streamflix.server.details.PartialDetails
@@ -11,7 +12,6 @@ import com.ks.streamflix.server.plugin.ServerPlugin
 import java.awt.RenderingHints
 import java.awt.geom.AffineTransform
 import java.awt.image.BufferedImage
-import java.io.DataInputStream
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -19,9 +19,9 @@ import java.security.MessageDigest
 import javax.imageio.ImageIO
 import kotlin.io.path.fileSize
 import kotlin.io.path.getLastModifiedTime
-import kotlin.io.path.inputStream
 import kotlin.io.path.isRegularFile
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -30,14 +30,36 @@ import kotlinx.coroutines.withContext
  * Plugin `photos`: a photo's own file is its picture. A JPEG that a camera or phone saved on its side
  * (EXIF orientation) is turned upright once, at most [MAX_SIDE] pixels; HEIC and WebP, which Java
  * cannot read, are made into JPEG by FFmpeg. Both are kept until the file changes.
+ *
+ * It also keeps, in its own database, each photo's date taken and size and the albums made on the
+ * server, and serves the timeline, the month index, folders and albums.
  */
-class PhotosPlugin(private val ffmpeg: Ffmpeg = Ffmpeg.locate()) : ServerPlugin {
+class PhotosPlugin(
+    private val ffmpeg: Ffmpeg = Ffmpeg.locate(),
+    private val clock: () -> Long = System::currentTimeMillis,
+) : ServerPlugin {
     override val id = "photos"
 
     private val lock = Mutex()
 
+    internal lateinit var index: PhotoIndex
+        private set
+
     override fun install(context: PluginContext) {
         val dir = context.dataDir
+        val core = context.core
+        val store = PhotoStore(dir)
+        index = PhotoIndex(core.libraries, store)
+        core.libraries.onScanned { library, _ -> index.request(library.id) }
+        // Libraries scanned before (by an earlier version, say) are caught up without waiting for a scan.
+        context.onStarted {
+            runBlocking { core.libraries.libraries() }.filter { it.kind == LibraryKind.PHOTOS }.forEach { index.request(it.id) }
+        }
+        context.onStopped {
+            index.close()
+            store.close()
+        }
+        context.routes { photoRoutes(core, store, index, clock) }
         context.addMetadataProvider(object : MetadataProvider {
             override val id = "photos"
             // Before the others: a poster file beside a photo is another photo, not its picture.
@@ -110,30 +132,7 @@ class PhotosPlugin(private val ffmpeg: Ffmpeg = Ffmpeg.locate()) : ServerPlugin 
     }
 
     /** The EXIF orientation of a JPEG (1 to 8), or 1 when it says nothing. */
-    internal fun orientation(file: Path): Int = runCatching {
-        DataInputStream(file.inputStream().buffered()).use { input ->
-            if (input.readUnsignedShort() != 0xFFD8) return 1
-            while (true) {
-                val marker = input.readUnsignedShort()
-                if (marker and 0xFF00 != 0xFF00 || marker == 0xFFDA) return 1
-                val length = input.readUnsignedShort() - 2
-                val segment = ByteArray(length).also(input::readFully)
-                if (marker == 0xFFE1 && segment.size > 14 && String(segment, 0, 4) == "Exif") return tiffOrientation(segment, 6)
-            }
-            @Suppress("UNREACHABLE_CODE") 1
-        }
-    }.getOrDefault(1)
-
-    private fun tiffOrientation(b: ByteArray, start: Int): Int {
-        val little = b[start] == 'I'.code.toByte()
-        fun number(at: Int, size: Int) = (0 until size).fold(0) { v, i -> (v shl 8) or (b[at + if (little) size - 1 - i else i].toInt() and 255) }
-        val directory = start + number(start + 4, 4)
-        for (i in 0 until number(directory, 2)) {
-            val entry = directory + 2 + i * 12
-            if (number(entry, 2) == 0x0112) return number(entry + 8, 2)
-        }
-        return 1
-    }
+    internal fun orientation(file: Path): Int = PhotoFacts.read(file).orientation
 
     private fun sha(s: String) = MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
 

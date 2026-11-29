@@ -1,6 +1,8 @@
-// Plugin `photos`: the pictures of a photo library, upright, as its items' images.
+// Plugin `photos`: the pictures of a photo library, upright, as its items' images; the timeline and
+// albums, in its own database.
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.sqldelight)
 }
 
 kotlin { jvmToolchain(17) }
@@ -14,7 +16,20 @@ configurations.matching { it.name in setOf("compileClasspath", "runtimeClasspath
 dependencies {
     implementation(project(":shared:server"))
     implementation(project(":shared:ffmpeg"))
+    implementation(libs.sqldelight.sqlite.driver)
     testImplementation(kotlin("test"))
+    testImplementation(testFixtures(project(":shared:server")))
+    testImplementation(project(":shared:plugins:users"))
 }
 
 tasks.test { useJUnitPlatform() }
+
+sqldelight {
+    databases {
+        create("PhotosDb") {
+            packageName.set("com.ks.streamflix.plugins.photos")
+            schemaOutputDirectory.set(file("src/main/sqldelight/databases"))
+            verifyMigrations.set(true)
+        }
+    }
+}

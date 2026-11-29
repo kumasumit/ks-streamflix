@@ -204,3 +204,74 @@ data class UserUpdate(val libraries: List<Long>? = null, val maxAge: Int? = null
 
 @Serializable
 data class PasswordChange(val current: String, val new: String)
+
+/**
+ * Plugin `photos`: the timeline by date taken (newest first), folders as albums, and albums made on
+ * the server. Everyone gets only what they may see; only the owner, on the server computer, changes albums.
+ */
+object PhotosApi {
+    const val BASE = "${ApiV1.BASE}/plugins/photos"
+    const val DEFAULT_LIMIT = 100
+    const val MAX_LIMIT = 500
+    /** The most photos one request adds to an album. */
+    const val MAX_ADD = 1000
+
+    /** GET [PhotoPage]; `limit`, `cursor` (the last page's `nextCursor`) and `library` are optional. */
+    const val TIMELINE = "$BASE/timeline"
+    /** GET [PhotoMonths]; `library` is optional. */
+    const val MONTHS = "$BASE/months"
+    /** GET [PhotoFolderList]; `library` is optional. */
+    const val FOLDERS = "$BASE/folders"
+    /** GET [PhotoPage] of one folder: `library` and `folder` (URL-encoded) are required. */
+    const val FOLDER_PHOTOS = "$FOLDERS/photos"
+    /** GET [PhotoAlbumList]; POST [AlbumName] makes one. */
+    const val ALBUMS = "$BASE/albums"
+    /** PUT [AlbumName] renames; DELETE removes the album (never a file). */
+    fun album(id: Long) = "$ALBUMS/$id"
+    /** GET [PhotoPage]; POST [AlbumPhotos] adds. */
+    fun albumPhotos(id: Long) = "${album(id)}/photos"
+    /** DELETE takes the photo out of the album. */
+    fun albumPhoto(id: Long, itemId: Long) = "${albumPhotos(id)}/$itemId"
+}
+
+@Serializable
+data class PhotoEntry(
+    val item: Item,
+    /** Local time as the camera wrote it (`2024-03-15T14:22:01`), else the file's modified time. */
+    val takenAt: String,
+    /** The pixel size as shown, when the file says. */
+    val width: Int? = null,
+    val height: Int? = null,
+)
+
+/** [nextCursor] is null on the last page. */
+@Serializable
+data class PhotoPage(val photos: List<PhotoEntry>, val nextCursor: String? = null)
+
+/** [month] is `YYYY-MM`. */
+@Serializable
+data class PhotoMonth(val month: String, val count: Int)
+
+/** Newest first. */
+@Serializable
+data class PhotoMonths(val months: List<PhotoMonth>)
+
+/** [folder] is relative to the library folder, with `/`; empty for the library folder itself (named as the library). */
+@Serializable
+data class PhotoFolder(val libraryId: Long, val folder: String, val name: String, val count: Int, val coverItemId: Long)
+
+@Serializable
+data class PhotoFolderList(val folders: List<PhotoFolder>)
+
+/** An album made on the server; [count] and [coverItemId] (its newest photo) are of what the user sees. */
+@Serializable
+data class PhotoAlbum(val id: Long, val name: String, val count: Int, val coverItemId: Long? = null)
+
+@Serializable
+data class PhotoAlbumList(val albums: List<PhotoAlbum>)
+
+@Serializable
+data class AlbumName(val name: String)
+
+@Serializable
+data class AlbumPhotos(val itemIds: List<Long>)
