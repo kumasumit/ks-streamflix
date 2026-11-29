@@ -130,4 +130,43 @@ class WebPluginTest {
         assertEquals(403, get(path).statusCode(), "the token works once")
         assertEquals(403, get("/admin?t=made-up").statusCode())
     }
+
+    @Test fun anEpisodesPageLeadsToTheNextOneOnlyWithTrainA() {
+        for (on in listOf(true, false)) {
+            val other = StreamflixServer(
+                ServerConfig(Files.createTempDirectory("sf-web"), port = 0, host = "127.0.0.1", name = "test", passwordIterations = 1_000),
+                listOf(WebPlugin(trainA = on)),
+            )
+            val at = "http://127.0.0.1:${other.start().local}"
+            try {
+                val media = Files.createTempDirectory("sf-shows")
+                val season = Files.createDirectories(media.resolve("Show/Season 01"))
+                listOf(1, 2).forEach { Files.write(season.resolve("Show S01E0$it.mp4"), ByteArray(1000 + it)) }
+                val browser = HttpClient.newBuilder().cookieHandler(java.net.CookieManager()).followRedirects(HttpClient.Redirect.NORMAL).build()
+                fun send(request: HttpRequest.Builder) = browser.send(request.build(), HttpResponse.BodyHandlers.ofString()).body()
+                fun open(path: String) = send(HttpRequest.newBuilder(URI("$at$path")).header("Accept-Language", "en"))
+                fun submit(path: String, form: Map<String, String>, token: String) = send(
+                    HttpRequest.newBuilder(URI("$at$path")).header("Content-Type", "application/x-www-form-urlencoded")
+                        .POST(HttpRequest.BodyPublishers.ofString((form + ("csrf" to token)).entries.joinToString("&") { "${it.key}=${URLEncoder.encode(it.value, Charsets.UTF_8)}" })),
+                )
+                fun token(page: String) = Regex("name=csrf value=\"([^\"]+)\"").find(page)!!.groupValues[1]
+                val home = submit("/setup", mapOf("name" to "owner", "password" to "secret-pass"), token(open("/setup")))
+                val added = submit("/libraries", mapOf("name" to "Shows", "kind" to "shows", "folder" to media.toString()), token(open("/").ifEmpty { home }))
+                val library = Regex("""href="/library/(\d+)"""").find(added)!!.groupValues[1]
+                val ids = Regex("""href="/watch/(\d+)"""").findAll(open("/library/$library")).map { it.groupValues[1] }.toList()
+                assertEquals(2, ids.size)
+                val first = open("/watch/${ids[0]}")
+                val last = open("/watch/${ids[1]}")
+                if (on) {
+                    assertContains(first, "const next={id:${ids[1]},")
+                    assertContains(first, "Skip intro")
+                    assertContains(last, "const next=null,")
+                } else {
+                    assertFalse("id=guide" in first)
+                }
+            } finally {
+                other.close()
+            }
+        }
+    }
 }

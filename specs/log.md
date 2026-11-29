@@ -1,4 +1,5 @@
 # 2026-11-30
+* **Update**: [Progress](progress.md): Skip and Next episode in the browser pages; what is left of train 2A.
 * **Update**: [Progress](progress.md): CI also builds and tests with the phase 2 flags on (`ci-phase2.yml`), without release files.
 * **Added**: [Desktop client](desktop-client.md), built behind flag A; [Progress](progress.md), [Dependencies](dependencies.md), [App updates](app-updates.md) and [DEV builds](dev-variant.md) updated. No new third-party library: the macOS and Windows client takes libVLC and JNA with ks-utility's playback engine.
 * **Update**: [Phase 2](plan-phase2.md): names and identities of the Server and the desktop client (orchestrator).

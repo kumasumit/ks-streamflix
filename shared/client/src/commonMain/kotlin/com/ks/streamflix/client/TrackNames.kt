@@ -9,7 +9,7 @@ expect fun languageName(code: String): String
  */
 fun trackNames(tracks: List<Pair<String?, String?>>): List<String> {
     val names = tracks.map { (language, title) ->
-        listOfNotNull(language?.let(::languageName), title?.takeIf { !it.equals(language, ignoreCase = true) })
+        listOfNotNull(language?.let(::languageName), title?.takeIf { it.isNotBlank() && !it.equals(language, ignoreCase = true) })
             .distinct().joinToString(" · ")
     }
     val times = names.groupingBy { it }.eachCount()

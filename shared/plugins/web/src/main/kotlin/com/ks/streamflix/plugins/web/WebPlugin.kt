@@ -4,6 +4,7 @@ import com.ks.streamflix.api.ApiV1
 import com.ks.streamflix.api.Item
 import com.ks.streamflix.api.ItemKind
 import com.ks.streamflix.api.LibraryKind
+import com.ks.streamflix.api.Trains
 import com.ks.streamflix.api.User
 import com.ks.streamflix.server.domain.DomainException
 import com.ks.streamflix.server.http.SessionPrincipal
@@ -38,11 +39,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** Plugin `web`: setup, sign-in, libraries, browsing and playing in a browser. */
-class WebPlugin : ServerPlugin {
+class WebPlugin(private val trainA: Boolean = Trains.A) : ServerPlugin {
     override val id = "web"
 
     override fun install(context: PluginContext) {
-        val pages = Pages(context.core, context.strings)
+        val pages = Pages(context.core, context.strings, trainA)
         context.routes {
             authenticate(SESSION_AUTH, optional = true) { pages.routes(this) }
         }
@@ -50,7 +51,7 @@ class WebPlugin : ServerPlugin {
 }
 
 
-private class Pages(private val core: Core, private val strings: Strings) {
+private class Pages(private val core: Core, private val strings: Strings, private val trainA: Boolean) {
 
     private fun ApplicationCall.lang() = Language.resolve(request.cookies[LANG_COOKIE], request.headers[HttpHeaders.AcceptLanguage])
     private fun ApplicationCall.user(): User? = principal<SessionPrincipal>()?.user
@@ -260,6 +261,19 @@ private class Pages(private val core: Core, private val strings: Strings) {
                 }
                 // Back from a video among photos returns to its place in the grid.
                 val place = if (item.kind == ItemKind.VIDEO) "#i${item.id}" else ""
+                // Phase 2, train A: Skip intro, Skip recap and Next episode.
+                val guide = if (!trainA || item.kind != ItemKind.EPISODE) null else {
+                    val next = episodeAfter(core.libraries.items(item.libraryId), item)
+                        ?.takeIf { runCatching { core.access.item(call.user()!!, it.id) }.isSuccess }
+                    episodeGuide(
+                        item, next?.let { it to displayTitle(lang, it) }, 0,
+                        GuideTexts(
+                            t(lang, "web.watch.skipIntro"), t(lang, "web.watch.skipRecap"),
+                            t(lang, "web.watch.nextIn", mapOf("seconds" to "{seconds}")), t(lang, "web.watch.playNow"),
+                            t(lang, "web.watch.watchCredits"), t(lang, "web.watch.stillWatching"), t(lang, "web.watch.keepWatching"),
+                        ),
+                    )
+                }
                 call.page(displayTitle(lang, item)) {
                     append("<p><a href=\"/library/${item.libraryId}$place\">← ").esc(t(lang, "web.libraries.heading")).append("</a></p>")
                     append("<h1>").esc(displayTitle(lang, item)).append("</h1>")
@@ -287,6 +301,7 @@ private class Pages(private val core: Core, private val strings: Strings) {
                     append("try{const d=await (await fetch('/api/v1/items/'+id+'/details')).json();if(d.plot)document.getElementById('plot').textContent=d.plot}catch(e){}")
                     append("try{const r=await fetch('/api/v1/plugins/subtitles/items/'+id);if(r.ok){(await r.json()).tracks.forEach((t,i)=>{const e=document.createElement('track');")
                     append("e.kind='subtitles';e.label=t.label;if(t.language)e.srclang=t.language;e.src=t.path;if(t.default)e.default=true;v.appendChild(e)})}}catch(e){}})()</script>")
+                    if (guide != null) append(guide)
                 }
             } catch (e: DomainException) {
                 call.home(e.code, null)
