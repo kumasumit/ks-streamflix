@@ -151,10 +151,29 @@ fun higherVersion(a: String, b: String): String {
 }
 val plainTagVersion: String? = git("describe", "--tags", "--abbrev=0", "--match", "v[0-9]*")?.removePrefix("v")
 
+// A production build on a release tag takes its version from that tag only (v1.5.0, android-v1.5.0, …);
+// -PversionName must agree with it. KS JaiPlayer 1.12.0 shipped calling itself 1.12.0-dev+<commit>
+// and so never found its updates: a production version never contains "-dev".
+val releaseTagVersion: String? = providers.environmentVariable("GITHUB_REF_TYPE").orNull?.takeIf { it == "tag" }
+    ?.let { providers.environmentVariable("GITHUB_REF_NAME").orNull }
+    ?.let { Regex("""(?:^|-)v(\d+\.\d+\.\d+)$""").find(it)?.groupValues?.get(1) }
+
 /** Platforms: android, google-tv, mac, windows (the tag prefixes). */
-fun appVersionNameOf(platform: String): String =
-    providers.gradleProperty("versionName").orNull
-        ?: listOfNotNull(
+fun appVersionNameOf(platform: String): String {
+    val requested = providers.gradleProperty("versionName").orNull
+    if (devVariant) return requested ?: fallbackVersionOf(platform)
+    if (releaseTagVersion != null && requested != null && requested != releaseTagVersion) {
+        throw GradleException("Production version $requested differs from the release tag's $releaseTagVersion.")
+    }
+    val version = releaseTagVersion ?: requested ?: fallbackVersionOf(platform)
+    if (!Regex("""\d+\.\d+\.\d+""").matches(version) || version.contains("-dev")) {
+        throw GradleException("A production build needs a release version X.Y.Z, not \"$version\" (a DEV version needs -PksVariant=dev).")
+    }
+    return version
+}
+
+fun fallbackVersionOf(platform: String): String =
+    listOfNotNull(
             plainTagVersion,
             git("describe", "--tags", "--abbrev=0", "--match", "$platform-v[0-9]*")?.removePrefix("$platform-v"),
         ).reduceOrNull(::higherVersion)
@@ -175,6 +194,63 @@ for (platform in listOf("android", "google-tv", "mac", "windows")) {
         else providers.gradleProperty("ksDevVersion").orNull?.takeIf { it.isNotBlank() } ?: "${version.substringBefore('-')}-dev"
 }
 extra["appVersionCode"] = appVersionCode
+
+// ---- Release version check: before anything is published ------------------------------------------
+// After a production build's release packaging (APK, AAB, .dmg, .msi), every built file is read for
+// the version it reports; "-dev" or any other version than the build's own fails the build, so the
+// release workflow stops before its publish job.
+abstract class VerifyReleaseVersions : DefaultTask() {
+    @get:InputFiles abstract val built: ConfigurableFileCollection
+    @get:Input abstract val expected: Property<String>
+    @get:Input @get:Optional abstract val aapt2: Property<String>
+
+    @TaskAction
+    fun verify() {
+        val want = expected.get()
+        val rows = built.files.filter { it.isFile }.sortedBy { it.name }.map { file -> file to reportedVersion(file) }
+        if (rows.isEmpty()) throw GradleException("No release files to check.")
+        rows.forEach { (file, version) -> logger.lifecycle("  ${version ?: "?"}  ${file.name}") }
+        val wrong = rows.filter { (_, v) -> v == null || v.contains("-dev") || v != want }
+        if (wrong.isNotEmpty()) throw GradleException("Release files that do not report $want: " + wrong.joinToString { "${it.first.name} (${it.second})" })
+        logger.lifecycle("All ${rows.size} release files report $want.")
+    }
+
+    private fun reportedVersion(file: File): String? = when {
+        file.name.endsWith(".apk") -> {
+            val out = ProcessBuilder(aapt2.get(), "dump", "badging", file.path).redirectErrorStream(true).start().inputStream.bufferedReader().readText()
+            Regex("""versionName='([^']*)'""").find(out)?.groupValues?.get(1)
+        }
+        // The bundle's manifest is a protocol buffer: its strings are plain UTF-8.
+        file.name.endsWith(".aab") -> java.util.zip.ZipFile(file).use { zip ->
+            val manifest = zip.getInputStream(zip.getEntry("base/manifest/AndroidManifest.xml")).readBytes().toString(Charsets.ISO_8859_1)
+            Regex("""\d+\.\d+\.\d+(?:-dev[+\w.]*)?""").findAll(manifest).map { it.value }.firstOrNull { it == expected.get() || it.contains("-dev") }
+        }
+        file.name == "Info.plist" -> Regex("""<key>CFBundleShortVersionString</key>\s*<string>([^<]*)</string>""").find(file.readText())?.groupValues?.get(1)
+        file.name.endsWith(".cfg") -> Regex("""-Dstreamflix\.version=(\S+)""").find(file.readText())?.groupValues?.get(1)
+        else -> Regex("""(\d+\.\d+\.\d+[^-_ ]*?)\.(dmg|msi)$""").find(file.name)?.groupValues?.get(1)
+    }
+}
+
+if (!devVariant) {
+    val sdkDir = providers.environmentVariable("ANDROID_HOME").orNull
+        ?: rootProject.file("local.properties").takeIf { it.exists() }?.readLines()?.firstOrNull { it.startsWith("sdk.dir=") }?.substringAfter('=')
+    val aapt2Path = sdkDir?.let { File(it, "build-tools").listFiles()?.filter { d -> File(d, "aapt2").exists() }?.maxByOrNull { d -> d.name }?.let { d -> File(d, "aapt2").path } }
+    fun Project.verifyAfter(platform: String, packaging: List<String>, files: (Project) -> Any) {
+        val verify = tasks.register<VerifyReleaseVersions>("verifyReleaseVersions") {
+            group = "verification"
+            description = "Fails when a release file reports another version than this build's."
+            built.from(files(this@verifyAfter))
+            expected.set(rootProject.extra["appVersionName.$platform"] as String)
+            aapt2Path?.let(aapt2::set)
+            mustRunAfter(packaging)
+        }
+        tasks.matching { it.name in packaging }.configureEach { finalizedBy(verify) }
+    }
+    project(":mobile:android") { verifyAfter("android", listOf("assembleRelease", "bundleRelease")) { p -> p.fileTree(p.layout.buildDirectory.dir("outputs")) { include("apk/release/*.apk", "bundle/release/*.aab") } } }
+    project(":tv:google-tv") { verifyAfter("google-tv", listOf("assembleRelease", "bundleRelease")) { p -> p.fileTree(p.layout.buildDirectory.dir("outputs")) { include("apk/release/*.apk", "bundle/release/*.aab") } } }
+    project(":desktop:mac") { verifyAfter("mac", listOf("packageReleaseDmg")) { p -> p.fileTree(p.layout.buildDirectory.dir("compose/binaries/main-release")) { include("dmg/*.dmg", "app/*.app/Contents/Info.plist", "app/*.app/Contents/app/*.cfg") } } }
+    project(":desktop:windows") { verifyAfter("windows", listOf("packageReleaseMsi")) { p -> p.fileTree(p.layout.buildDirectory.dir("compose/binaries/main-release")) { include("msi/*.msi", "app/*/app/*.cfg") } } }
+}
 
 // ---- Measurements (specs/quality-budgets.md): reported, never failing the build ------------------
 // Tests (Measurement.record) and the size reports write one file per value into this folder; the

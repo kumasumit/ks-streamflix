@@ -1,4 +1,5 @@
 # 2026-11-29
+* **Update**: [DEV builds side by side](dev-variant.md): a production build takes its version from the tag only, and `verifyReleaseVersions` fails the release build before publishing when a built file reports `-dev` or another version (after JaiPlayer 1.12.0 shipped with a DEV version).
 * **Added**: [Playback engine on the phone and Google TV](playback-engine.md): the built-in player runs on KS JaiPlayer's playback module (new first-party dependency `com.ks.jaiplayer:playback`, submodule `ks-jaiplayer/` at `a926a89`; no new third-party library; FFmpeg AC-3 / E-AC-3 decoder, LGPL-2.1; APK +1.2 MB). [Dependencies](dependencies.md) lists it.
 - [JaiPlayer plan](plan-jaiplayer-default.md): on hold for good (owner): the built-in player runs on JaiPlayer’s playback module; no hand-off.
 

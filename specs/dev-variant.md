@@ -42,6 +42,14 @@ A server keeps watch progress and users, so a DEV app must not use a production 
 
 The Android app's own headings still read "KS StreamFlix".
 
+## A production build never carries a DEV version
+
+KS JaiPlayer 1.12.0 was published calling itself `1.12.0-dev+<commit>`, so it never found its updates. Two protections here (root `build.gradle.kts`, 2026-11-29):
+- **Version from the tag only:** without `-PksVariant=dev`, a build on a release tag (`GITHUB_REF_TYPE=tag`) takes its version from that tag; a `-PversionName` that differs, or any version that is not `X.Y.Z` (such as one containing `-dev`), fails the build. `-PksDevVersion` is read only by the DEV variant.
+- **Every built file is checked before publishing:** after a production `assembleRelease`, `bundleRelease`, `packageReleaseDmg` or `packageReleaseMsi`, `verifyReleaseVersions` reads the version each file reports (APK by `aapt2`, AAB manifest, the `.app`'s `Info.plist`, the app's `.cfg` with `-Dstreamflix.version`, the `.dmg` and `.msi` names) and fails on `-dev` or any other version than the build's, so the release workflow stops before its publish job.
+
+Checked locally (production 1.5.0): the phone and TV APKs and AABs, and the macOS `Info.plist`, `.dmg` and `.cfg`, all report 1.5.0; a DEV version, a version that differs from the tag, and a DEV-built APK among the release files each fail the build.
+
 ## Where it is set
 
 The root `build.gradle.kts` (Android ID, label, banner, resources, versions), `desktop/*/build.gradle.kts` (name, bundle ID, upgrade code, icon, `-Dstreamflix.variant`), `DesktopVariant` in `shared/client` (desktop names, settings, port) and the application ID on Android (`AndroidHost.isDev`).
