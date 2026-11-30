@@ -1023,6 +1023,9 @@ class AppViewModel(
 
     fun openSettings() = show(Screen.Settings)
 
+    /** The search page, over the screen shown; nothing in an app without one. */
+    fun openSearch() { plugins.searchPage?.let { openPage(it()) } }
+
     // ---- Browsing ---------------------------------------------------------------------------------
 
     private suspend fun openHome() {
@@ -1242,6 +1245,11 @@ class AppViewModel(
         var request = PlayRequest(url, c.authHeaders, item.title, startMs, serverPins = pins, convert = convert)
         // A decorator may refuse with a reason the user should see (the server is busy, no FFmpeg).
         plugins.playDecorators.forEach { d -> request = d(c, item, request) }
+        // Only the TV player has buttons for them. Without the list the video still plays.
+        if (host.isTv && item.kind == ItemKind.EPISODE) {
+            val items = try { c.items(item.libraryId) } catch (e: ApiException) { emptyList() }
+            request = request.copy(previous = previousEpisode(items, item), next = nextEpisode(items, item))
+        }
         return request
     }
 
@@ -1321,6 +1329,34 @@ class AppViewModel(
                 plugins.playbackListeners.forEach { runCatching { it.started(c, next) } }
             } catch (e: ApiException) {
                 // The next episode cannot be played: leave the player, saying why.
+                if (_state.value.screen === playing) back()
+                throw e
+            }
+        }
+    }
+
+    /**
+     * The player’s Previous and Next episode buttons: [item] is saved where it was left (not counted
+     * as watched), and [to] takes the player’s place, from where it was last left.
+     */
+    fun skipTo(item: Item, to: Item, positionMs: Long, durationMs: Long) {
+        val c = client ?: return
+        val playing = _state.value.screen as? Screen.Playing ?: return
+        if (playing.item.id != item.id || leaving === playing) return
+        if (to != playing.request.previous && to != playing.request.next) return
+        leaving = playing
+        unattended = 0
+        work {
+            plugins.playbackListeners.forEach { runCatching { it.stopped(c, item, positionMs, durationMs) } }
+            try {
+                val resume = plugins.resumeProviders.firstNotNullOfOrNull { runCatching { it(c, to) }.getOrNull() } ?: 0
+                val request = playRequest(c, to, resume)
+                if (_state.value.screen !== playing) return@work
+                heard = resume to 0L
+                _state.update { it.copy(screen = Screen.Playing(to, request), error = null) }
+                movedOn(c, item, to)
+                plugins.playbackListeners.forEach { runCatching { it.started(c, to) } }
+            } catch (e: ApiException) {
                 if (_state.value.screen === playing) back()
                 throw e
             }

@@ -6,7 +6,11 @@ import com.ks.streamflix.api.LibraryKind
 import com.ks.streamflix.api.ServerInfo
 import com.ks.streamflix.client.net.HttpResponse
 import com.ks.streamflix.client.net.HttpTransport
+import com.ks.streamflix.client.playback.endsAt
+import com.ks.streamflix.client.plugin.SearchPage
+import com.ks.streamflix.client.plugin.SearchPlugin
 import com.ks.streamflix.client.plugin.WatchStatePlugin as WatchStateClient
+import com.ks.streamflix.client.plugin.searchItems
 import com.ks.streamflix.client.settings.MemorySettings
 import com.ks.streamflix.client.settings.SettingKeys
 import com.ks.streamflix.client.settings.SettingsStore
@@ -36,8 +40,7 @@ class AppFlowTest {
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
     @AfterTest fun tearDown() { Dispatchers.resetMain(); main.close() }
 
-    private class TestHost(override val settings: SettingsStore, var played: String? = null) : PlatformHost {
-        override val isTv = false
+    private class TestHost(override val settings: SettingsStore, var played: String? = null, override val isTv: Boolean = false) : PlatformHost {
         override val transport: HttpTransport = UrlConnectionTransport()
         override val preferredLanguages = listOf("en")
         override val appVersion = "test"
@@ -109,6 +112,43 @@ class AppFlowTest {
         // Back goes where it went before the step, not to the episode before.
         vm.back()
         assertEquals(Screen.Home, vm.state.value.screen)
+    }
+
+    @Test fun theTvPlayersEpisodeButtonsAndSearch() = TestServer(plugins = listOf(WatchStatePlugin())).use { s ->
+        s.setupOwner()
+        val media = mediaFolder("Show/Season 01/Show S01E01.mp4" to 1000, "Show/Season 01/Show S01E02.mp4" to 1001)
+        runBlocking { s.server.ensureLibrary("Series", LibraryKind.SHOWS, media.toString()).also { s.server.libraries.scan(it.id) } }
+        val settings = MemorySettings().apply { putString(SettingKeys.SERVER, s.base); putString(SettingKeys.TOKEN, s.token) }
+        val vm = AppViewModel(TestHost(settings, isTv = true), listOf(WatchStateClient(), SearchPlugin()))
+        waitFor("home") { vm.state.value.screen == Screen.Home }
+        val (one, two) = vm.state.value.rows.single().items.sortedBy { it.episode }
+
+        vm.openItem(one)
+        vm.play(one, 0)
+        waitFor("the first episode playing") { (vm.state.value.screen as? Screen.Playing)?.request?.next?.id == two.id }
+        vm.skipTo(one, two, 5_000, 100_000)
+        waitFor("the second episode playing") { (vm.state.value.screen as? Screen.Playing)?.item?.id == two.id }
+        assertEquals(null, (vm.state.value.screen as Screen.Playing).request.next)
+        // And back again, to where the first one was left.
+        assertEquals(one.id, (vm.state.value.screen as Screen.Playing).request.previous?.id)
+        vm.skipTo(two, one, 2_000, 100_000)
+        waitFor("the first episode again") { (vm.state.value.screen as? Screen.Playing)?.let { it.item.id == one.id && it.request.startMs > 0 } == true }
+        vm.skipTo(one, two, 5_000, 100_000)
+        waitFor("the second episode again") { (vm.state.value.screen as? Screen.Playing)?.item?.id == two.id }
+
+        // Back from the player, then search from the page it was played from.
+        vm.playbackStopped(two, 6_000, 100_000)
+        vm.openSearch()
+        val page = (vm.state.value.screen as Screen.Page).page as SearchPage
+        waitFor("the lists") { page.items?.size == 2 }
+        assertEquals(listOf(one.id, two.id), searchItems(page.items!!, " show ").map { it.id })
+        assertEquals(emptyList(), searchItems(page.items!!, "nothing here"))
+        assertEquals(emptyList(), searchItems(page.items!!, "  "))
+        vm.back()
+        assertEquals(two.id, (vm.state.value.screen as Screen.Detail).item.id)
+
+        // At twice the speed, a minute that is left takes half a minute.
+        assertEquals(31_000, endsAt(1_000, 40_000, 100_000, 2f))
     }
 
     @Test fun connectSignInBrowsePlayResume() = TestServer(plugins = listOf(WatchStatePlugin())).use { s ->

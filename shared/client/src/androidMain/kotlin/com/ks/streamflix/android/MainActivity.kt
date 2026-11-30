@@ -1,5 +1,6 @@
 package com.ks.streamflix.android
 
+import com.ks.streamflix.client.plugin.SearchPlugin
 import com.ks.streamflix.client.plugin.WatchNextPlugin
 import com.ks.streamflix.client.TvWatchNextRow
 import com.ks.streamflix.client.EXTRA_ITEM_ID
@@ -102,7 +103,7 @@ class MainActivity : ComponentActivity() {
                         WatchStatePlugin(), MetadataPlugin(), MediaInfoPlugin(),
                         // Subtitles first: the transcode plugin needs the subtitle choice (burn-in).
                         SubtitlesPlugin(), TranscodePlugin(),
-                        PhotosPlugin(),
+                        PhotosPlugin(), SearchPlugin(),
                         PlaybackMarksPlugin(),
                         JaiPlayerPlugin({ AndroidJaiPlayer.canOpen(app) }) { url, title -> AndroidJaiPlayer.open(app, url, title) },
                         AppUpdatePlugin(updates),

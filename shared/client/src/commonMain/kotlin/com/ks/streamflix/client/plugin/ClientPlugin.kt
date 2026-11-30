@@ -100,6 +100,7 @@ class ClientPluginContext internal constructor(val host: PlatformHost) {
     internal val homeSections = mutableListOf<HomeSection>()
     internal val itemActions = mutableListOf<ItemAction>()
     internal var watched: WatchedState? = null
+    internal var searchPage: (() -> PluginPage)? = null
     internal val playbackListeners = mutableListOf<PlaybackListener>()
     internal val resumeProviders = mutableListOf<suspend (StreamflixClient, Item) -> Long?>()
     internal val cardImages = mutableListOf<suspend (StreamflixClient, Item, Int) -> ImageBitmap?>()
@@ -115,6 +116,9 @@ class ClientPluginContext internal constructor(val host: PlatformHost) {
     fun addHomeSection(section: HomeSection) { homeSections += section }
     fun addItemAction(action: ItemAction) { itemActions += action }
     fun setWatchedState(state: WatchedState) { watched = state }
+    /** The page the home screen’s Search button opens. */
+    fun setSearchPage(page: () -> PluginPage) { searchPage = page }
+
     fun addPlaybackListener(listener: PlaybackListener) { playbackListeners += listener }
 
     /**
@@ -162,6 +166,7 @@ class InstalledPlugins(
     val itemPages: List<(Item, List<Item>) -> PluginPage?> = emptyList(),
     val signOutListeners: List<(String?) -> Unit> = emptyList(),
     val serverListeners: List<ServerListener> = emptyList(),
+    val searchPage: (() -> PluginPage)? = null,
 ) {
     companion object {
         fun install(plugins: List<ClientPlugin>, host: PlatformHost): InstalledPlugins {
@@ -173,6 +178,7 @@ class InstalledPlugins(
                 context.homeSections, context.itemActions, context.watched, context.playbackListeners, context.resumeProviders,
                 context.cardImages, context.detailSections, context.playDecorators, context.settingsSections,
                 context.libraryPages, context.itemPages, context.signOutListeners, context.serverListeners,
+                context.searchPage,
             )
         }
     }

@@ -51,7 +51,7 @@
   "client.player.pause": "Pause",
   "client.player.rewind": "Back 10 seconds",
   "client.player.forward": "Forward 10 seconds",
-  "client.player.optionsHint": "Press Up for audio, subtitles, speed and sound.",
+  "client.player.optionsHint": "Press Up for the buttons: episodes, audio, subtitles, speed and sound.",
   "client.sound.original": "Original",
   "client.sound.dialogue": "Clear dialogue",
   "client.sound.loud": "Loud and clear",
@@ -184,5 +184,10 @@
   "client.servers.inUse": "In use",
   "client.servers.signedOut": "Pair again to use it",
   "client.servers.removeQuestion": "Remove {name}?",
-  "client.servers.removeHelp": "This device forgets the server. To end its access there too, revoke it on the server computer."
+  "client.servers.removeHelp": "This device forgets the server. To end its access there too, revoke it on the server computer.",
+  "client.player.endsAt": "Ends at {time}",
+  "client.search.title": "Search",
+  "client.search.hint": "Film, series or episode name",
+  "client.search.none": "Nothing found.",
+  "client.search.failed": "Couldn’t read the libraries. Go back and try again."
 }

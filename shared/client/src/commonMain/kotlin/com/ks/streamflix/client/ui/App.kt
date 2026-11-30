@@ -1,6 +1,9 @@
 package com.ks.streamflix.client.ui
 
 import androidx.compose.foundation.background
+import com.ks.streamflix.client.playback.LocalPlayerJumps
+import com.ks.streamflix.client.playback.PlayerJumps
+import com.ks.streamflix.client.resources.client_search_title
 import com.ks.streamflix.client.resources.client_series_episodes
 import com.ks.streamflix.client.resources.client_series_season
 import com.ks.streamflix.client.resources.client_library_unavailable
@@ -184,13 +187,16 @@ fun StreamflixApp(vm: AppViewModel, header: @Composable () -> Unit = {}) {
                 if (screen is Screen.Playing) {
                     // A new request (the conversion asked for after a failure) gets a new player.
                     key(screen.request) {
-                        host.Player(
-                            screen.request,
-                            onProgress = { p, d -> vm.playbackProgress(screen.item, p, d) },
-                            onExit = { p, d -> vm.playbackStopped(screen.item, p, d) },
-                            onFailure = { problem, p -> vm.playbackFailed(screen.item, p, problem) },
-                            onNext = { d, viewer -> vm.playNext(screen.item, d, viewer) },
-                        )
+                        val jumps = PlayerJumps { to, p, d -> vm.skipTo(screen.item, to, p, d) }
+                        CompositionLocalProvider(LocalPlayerJumps provides jumps) {
+                            host.Player(
+                                screen.request,
+                                onProgress = { p, d -> vm.playbackProgress(screen.item, p, d) },
+                                onExit = { p, d -> vm.playbackStopped(screen.item, p, d) },
+                                onFailure = { problem, p -> vm.playbackFailed(screen.item, p, problem) },
+                                onNext = { d, viewer -> vm.playNext(screen.item, d, viewer) },
+                            )
+                        }
                     }
                     return@Surface
                 }
@@ -486,6 +492,9 @@ private fun HomeScreen(vm: AppViewModel, state: UiState) {
                         Text(stringResource(Res.string.client_profiles_current, name), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
+                if (vm.plugins.searchPage != null) {
+                    OutlinedButton(onClick = vm::openSearch, modifier = Modifier.padding(end = 8.dp).focusRing(PillShape)) { Text(stringResource(Res.string.client_search_title)) }
+                }
                 OutlinedButton(onClick = vm::openSettings, modifier = Modifier.focusRing(PillShape)) { Text(stringResource(Res.string.common_settings)) }
             }
         }
@@ -776,7 +785,7 @@ fun ChoiceButton(label: String, selected: Boolean, modifier: Modifier = Modifier
 private const val POSTER_RETRY_MILLIS = 8_000L
 
 /** One width and one picture shape (a poster's, 2:3) for every card, with or without a picture. */
-private val CARD_WIDTH = 168.dp
+internal val CARD_WIDTH = 168.dp
 private val CARD_PICTURE_WIDTH = 144.dp
 private val CARD_PICTURE_HEIGHT = 144.dp
 private val PosterShape = RoundedCornerShape(20.dp)

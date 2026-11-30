@@ -3,6 +3,7 @@ package com.ks.streamflix.client
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.text.format.DateFormat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -78,7 +79,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.ks.streamflix.api.Item
 import com.ks.streamflix.api.MarkKind
+import com.ks.streamflix.client.playback.LocalPlayerJumps
+import com.ks.streamflix.client.playback.endsAt
 import com.ks.streamflix.client.playback.watchingSpeeds
 import com.ks.streamflix.client.playback.GuideRun
 import com.ks.streamflix.client.playback.GuideStep
@@ -86,6 +90,8 @@ import com.ks.streamflix.client.playback.Prompt
 import com.ks.streamflix.client.playback.Viewer
 import com.ks.streamflix.client.resources.Res
 import com.ks.streamflix.client.resources.client_item_episode
+import com.ks.streamflix.client.resources.client_item_previous_episode
+import com.ks.streamflix.client.resources.client_player_ends_at
 import com.ks.streamflix.client.resources.client_player_keep_watching
 import com.ks.streamflix.client.resources.client_player_next_episode
 import com.ks.streamflix.client.resources.client_player_notification_channel
@@ -122,6 +128,7 @@ import com.ks.streamflix.client.resources.client_subtitles_heading
 import com.ks.streamflix.client.resources.client_subtitles_off
 import com.ks.streamflix.client.resources.common_back
 import com.ks.streamflix.client.ui.formatTime
+import java.util.Date
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 
@@ -215,6 +222,16 @@ fun PlayerScreen(
         val d = engine.state.value.durationMs
         engine.release()
         onExit(p, d)
+    }
+
+    val jumps = LocalPlayerJumps.current
+    /** The Previous or Next episode button: this player only waits to be replaced. */
+    fun skipTo(episode: Item) {
+        if (left || exited || jumps == null) return
+        left = true
+        step = GuideStep()
+        engine.pause()
+        jumps.episode(episode, engine.positionMs, engine.state.value.durationMs)
     }
 
     LaunchedEffect(state.ended) { if (state.ended && !left) { if (guide?.nextAtEnd() == true) next() else exit() } }
@@ -370,17 +387,23 @@ fun PlayerScreen(
                     else -> false
                 }
                 if (prompt is Prompt.Next && (e.key == Key.DirectionLeft || e.key == Key.DirectionRight)) return@onKeyEvent false
-                // In a list or the row of choices the arrows and OK belong to the focused button.
+                // The remote's own play and seek keys work wherever the focus is.
+                when (e.key) {
+                    Key.MediaPlayPause -> { togglePlay(); return@onKeyEvent true }
+                    Key.MediaPlay -> { engine.play(); showControls(); return@onKeyEvent true }
+                    Key.MediaPause -> { engine.pause(); showControls(); return@onKeyEvent true }
+                    Key.MediaRewind -> { seek(-SEEK_MS); return@onKeyEvent true }
+                    Key.MediaFastForward -> { seek(SEEK_MS); return@onKeyEvent true }
+                }
+                // In a list or the buttons the arrows and OK belong to the focused button.
                 if (menu != null || inOptions) {
                     controlsShownAt = System.currentTimeMillis()
                     return@onKeyEvent false
                 }
                 when (e.key) {
-                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.Spacebar, Key.MediaPlayPause -> { togglePlay(); true }
-                    Key.MediaPlay -> { engine.play(); showControls(); true }
-                    Key.MediaPause -> { engine.pause(); showControls(); true }
-                    Key.DirectionLeft, Key.MediaRewind -> { seek(-SEEK_MS); true }
-                    Key.DirectionRight, Key.MediaFastForward -> { seek(SEEK_MS); true }
+                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.Spacebar -> { togglePlay(); true }
+                    Key.DirectionLeft -> { seek(-SEEK_MS); true }
+                    Key.DirectionRight -> { seek(SEEK_MS); true }
                     Key.DirectionUp, Key.Menu -> { showControls(); inOptions = true; true }
                     Key.DirectionDown -> { nextAudio(); true }
                     else -> false
@@ -459,10 +482,31 @@ fun PlayerScreen(
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text((if (playing) "▶ " else "❚❚ ") + formatTime(shown), color = Color.White)
-                    Text(formatTime(duration), color = Color.White)
+                    // At the speed chosen; while paused it moves on with the clock.
+                    val end = if (isTv && duration > 0) endsAt(System.currentTimeMillis(), shown, duration, state.speed) else null
+                    Text(
+                        (end?.let { stringResource(Res.string.client_player_ends_at, clockTime(context, it)) + "   ·   " } ?: "") + formatTime(duration),
+                        color = Color.White,
+                    )
+                }
+                if (isTv) {
+                    // The remote enters the buttons here, on play and pause.
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PlayerButton(if (playing) "❚❚" else "▶", stringResource(if (playing) Res.string.client_player_pause else Res.string.client_player_play), Modifier.focusRequester(firstOption)) { togglePlay() }
+                        PlayerButton("« 10", stringResource(Res.string.client_player_rewind)) { seek(-SEEK_MS) }
+                        PlayerButton("10 »", stringResource(Res.string.client_player_forward)) { seek(SEEK_MS) }
+                        request.previous?.takeIf { jumps != null }?.let { episode ->
+                            val label = stringResource(Res.string.client_item_previous_episode)
+                            PlayerButton("‹ $label", label) { skipTo(episode) }
+                        }
+                        request.next?.takeIf { jumps != null }?.let { episode ->
+                            val label = stringResource(Res.string.client_player_next_episode)
+                            PlayerButton("$label ›", label) { skipTo(episode) }
+                        }
+                    }
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    var first = true
+                    var first = !isTv
                     @Composable
                     fun option(text: String, open: () -> Unit) {
                         val modifier = if (first) Modifier.focusRequester(firstOption) else Modifier
@@ -482,6 +526,16 @@ fun PlayerScreen(
                 }
                 if (isTv && !inOptions) Text(stringResource(Res.string.client_player_options_hint), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall)
             }
+        }
+
+        // The time of day, top right, while the controls show; a list takes that place.
+        if (isTv && visible && menu == null && state.error == null) {
+            Text(
+                clockTime(context, if (tick >= 0) System.currentTimeMillis() else 0),
+                Modifier.align(Alignment.TopEnd).padding(horizontal = 48.dp, vertical = 27.dp)
+                    .clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 14.dp, vertical = 6.dp),
+                color = Color.White, style = MaterialTheme.typography.titleMedium,
+            )
         }
 
         if (prompt != null && guide != null) {
@@ -553,6 +607,9 @@ fun PlayerScreen(
         }
     }
 }
+
+/** The time of day, in the device's 12 or 24 hour form. */
+private fun clockTime(context: Context, atMs: Long): String = DateFormat.getTimeFormat(context).format(Date(atMs))
 
 private fun speedLabel(speed: Float): String = (if (speed == speed.toInt().toFloat()) speed.toInt().toString() else speed.toString()) + "×"
 
@@ -638,7 +695,8 @@ private fun StillWatching(title: String, keep: () -> Unit, stop: () -> Unit) {
 private fun ChoiceList(title: String, choices: List<Choice>, isTv: Boolean, modifier: Modifier, close: () -> Unit) {
     val chosen = choices.indexOfFirst { it.selected }.coerceAtLeast(0)
     val focus = remember { FocusRequester() }
-    val list = rememberLazyListState(chosen)
+    // The chosen line is in view with the two above it, so a short list starts at its top.
+    val list = rememberLazyListState((chosen - 2).coerceAtLeast(0))
     Column(
         modifier.safeDrawingPadding().padding(16.dp).widthIn(min = 220.dp, max = 360.dp)
             .clip(RoundedCornerShape(16.dp)).background(Color.Black.copy(alpha = 0.85f)).padding(12.dp),

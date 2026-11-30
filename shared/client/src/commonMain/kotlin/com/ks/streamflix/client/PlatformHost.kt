@@ -3,6 +3,7 @@ package com.ks.streamflix.client
 import androidx.compose.runtime.Composable
 import com.ks.streamflix.api.DeviceProfile
 import com.ks.streamflix.api.DiscoveryApi
+import com.ks.streamflix.api.Item
 import com.ks.streamflix.client.net.HttpTransport
 import com.ks.streamflix.client.playback.PlayGuide
 import com.ks.streamflix.client.playback.Viewer
@@ -83,6 +84,9 @@ data class PlayRequest(
     val guide: PlayGuide? = null,
     /** Which try this is after the server was lost and found again (train D): each gets a new player. */
     val attempt: Int = 0,
+    /** The episodes before and after this one, for the TV player’s buttons; null: none. */
+    val previous: Item? = null,
+    val next: Item? = null,
 )
 
 /** Why the built-in player could not play. */
