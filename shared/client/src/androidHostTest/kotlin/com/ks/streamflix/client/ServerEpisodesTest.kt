@@ -71,6 +71,20 @@ class ServerEpisodesTest {
         assertTrue(named.all { it.language == null })
     }
 
+    @Test fun theChosenAudioAndSubtitleCarryOverByName() {
+        val first = com.ks.utility.playbackengine.player.PlaybackState(
+            audioTracks = listOf(Track(1, "Hindi"), Track(2, "English")), audioTrackId = 2,
+            subtitleTracks = listOf(Track(3, "Hindi 1"), Track(4, "Hindi 2")), subtitleTrackId = 4,
+        )
+        val next = com.ks.utility.playbackengine.player.PlaybackState(
+            audioTracks = listOf(Track(10, "Hindi"), Track(11, "English")), audioTrackId = 10,
+            subtitleTracks = listOf(Track(12, "English"), Track(13, "Hindi 2")),
+        )
+        assertEquals(11, chosenTracks(first).audioIn(next))
+        assertEquals(13, chosenTracks(first).subtitleIn(next))
+        assertNull(chosenTracks(first.copy(subtitleTrackId = null)).subtitleIn(next))
+    }
+
     @Test fun theSoundChoicesAreKeptAndAnEarlierBuildsChoiceCarriesOver() {
         val settings = object : SettingsStore {
             val values = mutableMapOf<String, String?>()

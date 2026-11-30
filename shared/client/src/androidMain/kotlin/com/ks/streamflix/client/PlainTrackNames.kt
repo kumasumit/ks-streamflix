@@ -25,3 +25,17 @@ class PlainNamedState(private val engine: StateFlow<EngineState>) : StateFlow<En
     override val replayCache: List<EngineState> get() = listOf(value)
     override suspend fun collect(collector: FlowCollector<EngineState>): Nothing = engine.collect { collector.emit(plainTrackNames(it)) }
 }
+
+/** The audio and subtitle chosen on one video, by their names, to choose the same on another. */
+data class ChosenTracks(val audio: String?, val subtitle: String?) {
+    /** The track of [state] to hear, or null to leave its own choice. */
+    fun audioIn(state: EngineState): Int? = state.audioTracks.firstOrNull { it.name != null && it.name == audio }?.id?.takeIf { it != state.audioTrackId }
+
+    /** The track of [state] to read, or null for none like it (or none was read). */
+    fun subtitleIn(state: EngineState): Int? = state.subtitleTracks.firstOrNull { it.name != null && it.name == subtitle }?.id
+}
+
+fun chosenTracks(state: EngineState) = ChosenTracks(
+    state.audioTracks.firstOrNull { it.id == state.audioTrackId }?.name,
+    state.subtitleTracks.firstOrNull { it.id == state.subtitleTrackId }?.name,
+)

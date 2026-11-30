@@ -66,10 +66,13 @@ import com.ks.utility.playbackui.SoundStore
 import com.ks.utility.playbackui.ui.PlayerScreen as SharedPlayerScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.stringResource
 
 /** How long an ended video waits for what follows it (the next episode) before the player closes. */
 private const val END_WAIT_MS = 700L
+/** How long the next video's tracks are waited for, to choose among them as before. */
+private const val TRACKS_WAIT_MS = 15_000L
 /** The key and the system's back of one press arrive within this. */
 private const val ONE_PRESS_MS = 400L
 
@@ -143,6 +146,8 @@ fun PlayerScreen(
 
     LaunchedEffect(request) {
         val sameItem = episodes.request?.item?.id != null && episodes.request?.item?.id == request.item?.id
+        // What is heard and read now carries over to the video that takes this one's place.
+        val chosen = if (episodes.request == null) null else chosenTracks(engine.shared.state.value)
         val pins = request.serverPins.map(::ServerPin).toSet()
         engine.prepare(request.source())
         episodes.show(request)
@@ -152,6 +157,16 @@ fun PlayerScreen(
         engine.shared.open(video, request.startMs)
         switching = false
         retrying = false
+        if (chosen != null) {
+            val opened = withTimeoutOrNull(TRACKS_WAIT_MS) {
+                engine.shared.state.first { it.media?.uri == video.uri && it.audioTracks.isNotEmpty() }
+            }
+            if (opened != null) {
+                chosen.audioIn(opened)?.let(engine.shared::selectAudioTrack)
+                // A subtitle chosen for this very video (below) comes first.
+                if (request.subtitle == null) chosen.subtitleIn(opened)?.let(engine.shared::selectSubtitleTrack)
+            }
+        }
         val subtitle = request.subtitle ?: return@LaunchedEffect
         if (sameItem) {
             engine.shared.addSubtitle(subtitle.url)
