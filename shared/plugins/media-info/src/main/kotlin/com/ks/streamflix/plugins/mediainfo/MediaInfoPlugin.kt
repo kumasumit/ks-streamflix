@@ -40,7 +40,7 @@ class MediaInfoPlugin(private val ffmpeg: Ffmpeg = Ffmpeg.locate()) : ServerPlug
     override fun storedData(dir: java.nio.file.Path, secrets: com.ks.streamflix.secrets.ProtectedSecrets?) = StoredData(replaced = listOf("items"))
 
     @Serializable
-    private data class Cached(val size: Long, val modified: Long, val info: MediaInfo)
+    private data class Cached(val size: Long, val modified: Long, val info: MediaInfo, val format: Int = 0)
 
     override fun install(context: PluginContext) {
         val dir = context.dataDir.resolve("items")
@@ -57,10 +57,10 @@ class MediaInfoPlugin(private val ffmpeg: Ffmpeg = Ffmpeg.locate()) : ServerPlug
             val cache = cacheFile(itemId)
             if (cache.exists()) {
                 runCatching { ApiV1.json.decodeFromString<Cached>(cache.readText()) }.getOrNull()
-                    ?.takeIf { it.size == size && it.modified == modified }?.let { return it.info }
+                    ?.takeIf { it.size == size && it.modified == modified && it.format == CACHE_FORMAT }?.let { return it.info }
             }
             val probed = ffmpeg.probe(itemId, file) ?: return null
-            cache.writeText(ApiV1.json.encodeToString(Cached(size, modified, probed)))
+            cache.writeText(ApiV1.json.encodeToString(Cached(size, modified, probed, CACHE_FORMAT)))
             return probed
         }
 
@@ -93,3 +93,6 @@ class MediaInfoPlugin(private val ffmpeg: Ffmpeg = Ffmpeg.locate()) : ServerPlug
         }
     }
 }
+
+/** Raised when more is read from a file, so what was kept before is read again (1: Dolby Atmos). */
+private const val CACHE_FORMAT = 1

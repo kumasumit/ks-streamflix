@@ -138,6 +138,11 @@ class ClientPluginContext internal constructor(val host: PlatformHost) {
 
     fun addDetailSection(section: DetailSection) { detailSections += section }
 
+    internal var showsVersion = false
+
+    /** A Settings section names the app's version, so the screen does not name it again. */
+    fun showsVersion() { showsVersion = true }
+
     /** A section of the Settings screen (app updates, for example). */
     fun addSettingsSection(content: @Composable () -> Unit) { settingsSections += content }
 
@@ -167,6 +172,7 @@ class InstalledPlugins(
     val signOutListeners: List<(String?) -> Unit> = emptyList(),
     val serverListeners: List<ServerListener> = emptyList(),
     val searchPage: (() -> PluginPage)? = null,
+    val showsVersion: Boolean = false,
 ) {
     companion object {
         fun install(plugins: List<ClientPlugin>, host: PlatformHost): InstalledPlugins {
@@ -178,7 +184,7 @@ class InstalledPlugins(
                 context.homeSections, context.itemActions, context.watched, context.playbackListeners, context.resumeProviders,
                 context.cardImages, context.detailSections, context.playDecorators, context.settingsSections,
                 context.libraryPages, context.itemPages, context.signOutListeners, context.serverListeners,
-                context.searchPage,
+                context.searchPage, context.showsVersion,
             )
         }
     }

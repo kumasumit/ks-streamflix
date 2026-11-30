@@ -114,7 +114,16 @@ data class MediaInfo(
 data class VideoStream(val codec: String, val width: Int, val height: Int, val frameRate: Double? = null, val hdr: Boolean = false)
 
 @Serializable
-data class AudioStream(val index: Int, val codec: String, val channels: Int? = null, val language: String? = null, val title: String? = null, val default: Boolean = false)
+data class AudioStream(
+    val index: Int,
+    val codec: String,
+    val channels: Int? = null,
+    val language: String? = null,
+    val title: String? = null,
+    val default: Boolean = false,
+    /** The track carries Dolby Atmos. */
+    val atmos: Boolean = false,
+)
 
 @Serializable
 data class SubtitleStream(val index: Int, val codec: String, val language: String? = null, val title: String? = null, val forced: Boolean = false, val default: Boolean = false)

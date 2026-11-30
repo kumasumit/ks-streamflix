@@ -81,6 +81,7 @@ class AppUpdatePlugin(private val updater: AppUpdater) : ClientPlugin {
 
     override fun install(context: ClientPluginContext) {
         context.addSettingsSection { Section(updater) }
+        if (updater.shownVersion != null) context.showsVersion()
     }
 }
 

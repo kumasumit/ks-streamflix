@@ -49,10 +49,21 @@ class MainActivity : ComponentActivity(), InUse {
     private val used = MutableStateFlow(true)
     override val inUse: StateFlow<Boolean> = used
 
-    // Android 10 and later; the app switcher calls this where it does not pause the app.
+    private var topResumed = true
+    private var focused = true
+
+    // The app switcher does not always pause the app: on some phones another activity becomes the
+    // top one (Android 10 and later), on others only the window's focus is taken.
     override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
         super.onTopResumedActivityChanged(isTopResumedActivity)
-        used.value = isTopResumedActivity
+        topResumed = isTopResumedActivity
+        used.value = topResumed && focused
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        focused = hasFocus
+        used.value = topResumed && focused
     }
 
     private var updater: GitHubUpdater? = null

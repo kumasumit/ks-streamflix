@@ -9,6 +9,10 @@ tags: [ui, android, google-tv, audio, subtitles]
 
 Owner’s approval (2026-11-30, “Approve episode page”, passed on by the orchestrator session): mockup `TvItemPageB.dc.html` on the [mockups canvas](https://claude.ai/artifact/Kr55isCixJtXkgEcA5fK6U). It replaces the sideways row of subtitle buttons.
 
+## Video quality
+
+Owner’s request (2026-11-30): the page names the video’s quality as labels: **SD, 720p HD, 1080p Full HD or 4K Ultra HD** (by width or height, so a wide film keeps its class), **HDR** when the video is HDR, and **Dolby Atmos** when a sound track carries it (ffprobe’s profile). `qualityLabels`; the server reads files again once after the update.
+
 ## What the page shows
 
 - Two buttons: **“Audio: <current> ▾”** with a count badge (“2 tracks”, “1 track”) and **“Subtitles: <current> ▾”** with a count badge (“43 subtitles”).

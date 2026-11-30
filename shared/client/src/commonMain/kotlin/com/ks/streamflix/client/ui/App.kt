@@ -622,7 +622,8 @@ private fun DetailScreen(vm: AppViewModel, state: UiState, item: Item) {
     // Previous or Next was used: the remote stays on that button while the next page loads.
     var stepping by remember { mutableStateOf(false) }
     // The page scrolls: on a phone held sideways, or a TV with a long plot, its end is off the screen.
-    Column(Modifier.widthIn(max = 720.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // Wide enough for the whole row of buttons on a TV; the text sections keep to a readable width.
+    Column(Modifier.widthIn(max = 860.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         BackRow(vm, item.series ?: item.title)
         Text(displayTitle(item), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         when {
@@ -672,7 +673,7 @@ private fun SettingsScreen(vm: AppViewModel, state: UiState) {
     // The D-pad focus starts on the chosen language. Choosing one rebuilds the screen in the new
     // language (ProvideLanguage), so this also keeps the focus on the button just pressed.
     val chosen = remember { FocusRequester() }
-    Column(Modifier.widthIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.widthIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         BackRow(vm, stringResource(Res.string.common_settings))
         Text(stringResource(Res.string.common_language), style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -700,7 +701,8 @@ private fun SettingsScreen(vm: AppViewModel, state: UiState) {
                 Text(stringResource(if (vm.keepsSeveralServers) Res.string.client_servers_heading else Res.string.client_settings_change_server))
             }
         }
-        Muted(stringResource(Res.string.client_settings_version, vm.host.appVersion))
+        // Once: the app updates section says it where there is one.
+        if (!vm.plugins.showsVersion) Muted(stringResource(Res.string.client_settings_version, vm.host.appVersion))
         vm.plugins.settingsSections.forEach { it() }
     }
     LaunchedEffect(Unit) {

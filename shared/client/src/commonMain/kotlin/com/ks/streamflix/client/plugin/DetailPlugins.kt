@@ -26,6 +26,7 @@ import com.ks.streamflix.api.SubtitleTrack
 import com.ks.streamflix.client.ChosenAudio
 import com.ks.streamflix.client.EmbeddedSubtitle
 import com.ks.streamflix.client.PlaySubtitle
+import com.ks.streamflix.client.qualityLabels
 import com.ks.streamflix.client.TrackChoice
 import com.ks.streamflix.client.trackNames
 import com.ks.streamflix.client.net.StreamflixClient
@@ -126,7 +127,19 @@ class MediaInfoPlugin : ClientPlugin {
                     if (m.audio.isNotEmpty()) add(pluralStringResource(Res.plurals.client_media_audio, m.audio.size, m.audio.size.toString()))
                     if (m.subtitles.isNotEmpty()) add(pluralStringResource(Res.plurals.client_media_subtitles, m.subtitles.size, m.subtitles.size.toString()))
                 }
-                if (parts.isNotEmpty()) Text(parts.joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val quality = qualityLabels(m)
+                    if (quality.isNotEmpty()) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            quality.forEach { label ->
+                                Surface(shape = PillShape, color = MaterialTheme.colorScheme.surfaceVariant) {
+                                    Text(label, Modifier.padding(horizontal = 12.dp, vertical = 4.dp), style = MaterialTheme.typography.labelLarge)
+                                }
+                            }
+                        }
+                    }
+                    if (parts.isNotEmpty()) Text(parts.joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         })
     }

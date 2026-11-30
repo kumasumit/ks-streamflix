@@ -220,7 +220,11 @@ class Ffmpeg(val ffprobe: File?, val ffmpeg: File?) {
                 bitrate = format?.str("bit_rate")?.toLongOrNull(),
                 video = video,
                 audio = streams.filter { it.str("codec_type") == "audio" }.map {
-                    AudioStream(it.index(), it.str("codec_name") ?: "unknown", it["channels"]?.jsonPrimitive?.intOrNull, language(it), it.tag("title"), it.flag("default"))
+                    AudioStream(
+                        it.index(), it.str("codec_name") ?: "unknown", it["channels"]?.jsonPrimitive?.intOrNull, language(it), it.tag("title"), it.flag("default"),
+                        // ffprobe names it in the profile, e.g. "Dolby Digital Plus + Dolby Atmos".
+                        atmos = it.str("profile")?.contains("Atmos") == true,
+                    )
                 },
                 subtitles = streams.filter { it.str("codec_type") == "subtitle" }.map {
                     SubtitleStream(it.index(), it.str("codec_name") ?: "unknown", language(it), it.tag("title"), it.flag("forced"), it.flag("default"))

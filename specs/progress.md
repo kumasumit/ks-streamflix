@@ -273,6 +273,12 @@ Built on `dev`, not committed when written ([Phase 2](plan-phase2.md#decisions-d
 
 - **Release candidate ks-utility `0b0e1f71`** (2026-11-30). On `baef2a6` (`1b91319`) the TV retest passed for the chosen audio, subtitles listed once, the list and focus fixes, the equalizer’s Reset, Previous and Next, Home and subtitle position; the Pixel was locked. Added for later: “Watched” wrapping on the TV and Mac page; video quality on item pages (owner).
 
+## Full round on `f5182a2` and the next fixes (2026-11-30)
+
+- **Passed** on `f5182a2` (ks-utility `0b0e1f71`), TV, Pixel and Mac: episode page, Back on lists, chosen audio and subtitles listed once, Next, Previous, resume, the next-episode card and “Watch credits”, focus after moving onto the last episode, Home, Search, Hindi, the Mac window and its settings in Hindi.
+- **Found, fixed for the next build:** the app switcher kept playing (window focus); “Watched” wrapped on TV and Mac; the settings page did not scroll and named the version twice; a subtitle behind the centre buttons on an upright phone (ks-utility `aad7ac5`). Added: video quality labels (owner).
+- **Owner:** saving a server name in the Mac window; Search on the Mac window or not; “Are you still watching?”; Dolby, HDR and conversion files.
+
 ## Next action
 
 Build phase 1 on `dev` (one consolidated pull request, [#1](https://github.com/kumasumit/ks-streamflix/pull/1)), then one DEV build, a consolidated report and the owner's approval of the exact commit. `v1.4.0` stays untouched; the next release takes a new version.

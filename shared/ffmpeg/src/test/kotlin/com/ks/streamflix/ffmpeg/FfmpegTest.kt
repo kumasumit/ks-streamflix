@@ -50,6 +50,12 @@ class FfmpegTest {
         assertEquals(File(onPath, "ffmpeg"), Ffmpeg.locate(mapOf("PATH" to onPath.path), windows = false, bundled = null).ffmpeg)
     }
 
+    @Test fun dolbyAtmosIsReadFromTheProfile() {
+        val json = """{"streams":[{"index":0,"codec_type":"audio","codec_name":"eac3","profile":"Dolby Digital Plus + Dolby Atmos"},
+            {"index":1,"codec_type":"audio","codec_name":"eac3"}]}"""
+        assertEquals(listOf(true, false), Ffmpeg.parseProbe(1, json).audio.map { it.atmos })
+    }
+
     /** Runs only where FFmpeg is installed (the owner's Mac, CI with FFmpeg). */
     @Test fun realProbeWhenInstalled() {
         val ff = Ffmpeg.locate()
