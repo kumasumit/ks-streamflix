@@ -50,8 +50,14 @@ jobs:
       display-name: KS StreamFlix
       android-module: ":mobile:android"
       tv-module: ":tv:google-tv"
-      mac-module: ":desktop:mac"
-      windows-module: ":desktop:windows"
+      # DEV trial of two desktop apps (phase 2, train A); reverted after the run.
+      desktop-apps: |
+        [
+          {"name": "KS StreamFlix Server", "file-infix": "server", "mac-module": ":desktop:mac", "windows-module": ":desktop:windows",
+           "bundle-id": "com.ks.streamflix", "former": true, "renamed-from": "KS StreamFlix"},
+          {"name": "KS StreamFlix", "mac-module": ":desktop:mac:client", "windows-module": ":desktop:windows:client",
+           "bundle-id": "com.ks.streamflix.client"}
+        ]
       # Every test, lint and the language files, before the Android build.
       test-tasks: "check"
       desktop-test-tasks: ":shared:server:test :shared:client:desktopTest"
