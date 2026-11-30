@@ -16,7 +16,7 @@ tags: [plan, photos, songs, music, libraries]
 | Movies | built | MKV, MP4, AVI and the rest | title and year; optional TMDB | the playback engine |
 | Series | built | the same | series, season, episode | the playback engine |
 | Photos | planned | JPEG, HEIC/HEIF, PNG, WebP, GIF; phone videos (MOV, MP4) in photo folders | date taken (timeline); folders as albums | the app's image viewer; videos through the playback engine |
-| Songs | planned | MP3, AAC/M4A, FLAC, ALAC, Opus, Ogg Vorbis, WAV | artists, albums, songs, folders, playlists | the playback engine's audio path |
+| Songs | planned | audio (MP3, AAC/M4A, FLAC, ALAC, Opus, Ogg Vorbis, WAV) and music videos (MP4, MKV and the other video files in a Songs folder) | artists, albums, songs, folders, playlists | the playback engine's audio path |
 
 "Add a library" keeps one form; its Kind list reads Movies, Series, Songs and Photos.
 
@@ -49,6 +49,7 @@ tags: [plan, photos, songs, music, libraries]
 
 ## Songs
 
+- **Audio and video songs** (owner, 2026-11-30: “songs will have audio and video songs both”): a Songs library takes audio files and music-video files. A video song plays as video on the shared player with the song controls (queue, next, previous); an audio song uses the audio-only view with the cover.
 - Browse by artist, album, song, folder or playlist; albums in disc and track order with their cover.
 - Now playing with queue, shuffle, repeat, and resume where the song stopped.
 - Phone: background play with lock-screen and notification controls (media session). TV: a now-playing screen. Desktop: media keys and menu-bar or tray controls.
@@ -87,4 +88,5 @@ Sizes and start-up stay within the suite's [performance budgets](https://github.
 - 2026-11-29, Claude Opus 5.5 · medium: SP9a, albums are changed only on the server computer's dashboard in phase 1; SP9b, folder albums are never merged across library folders.
 - 2026-11-29, Claude Opus 5.5 · medium: SP9 serves cached JPEG instead of WebP, keeping SP3 (no new library).
 - 2026-11-30, Claude Sonnet 5.5 · medium (ks-streamflix session): Songs moves to the DEV build after the 2026-11-30 release; the same player screen as films and series.
+- 2026-11-30, Claude Sonnet 5.5 · medium (ks-streamflix session): Songs takes music videos too (owner).
 - 2026-11-29, Claude Opus 5.5 · medium: SP6a, location removed from JPEG originals, other formats refused with a clear message; SP4a, on-screen pictures are still made while someone streams.

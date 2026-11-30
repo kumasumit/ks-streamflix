@@ -1,5 +1,6 @@
 # 2026-11-30
 
+- [Songs and Photos](plan-songs-photos.md): Songs takes audio and video songs (owner).
 - [Phase 2 plan](plan-phase2.md): the phone’s brightness swipe (owner).
 - [Phase 2 plan](plan-phase2.md): identifying a title and matching regional series (owner).
 - [Playback engine](playback-engine.md), [Progress](progress.md): the Sound panel keeps playing (ks-utility `6663e7e`).
