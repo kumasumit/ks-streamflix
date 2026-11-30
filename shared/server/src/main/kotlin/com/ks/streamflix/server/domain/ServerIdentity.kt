@@ -83,7 +83,7 @@ class ServerIdentity private constructor(
 
         /**
          * Loads the identity in [dir], or makes it the first time. With [secrets] the key store's
-         * password, which protects the private key, is also kept in the system's secure store
+         * password, which protects the private key, is moved to the system's secure store
          * (specs/secure-storage.md). An identity whose password cannot be had is never replaced.
          */
         fun loadOrCreate(dir: Path, secrets: ProtectedSecrets? = null): ServerIdentity {
@@ -94,7 +94,7 @@ class ServerIdentity private constructor(
             val sealedFile = dir.resolve("$SECRET_FILE.sealed")
             val protected = secrets?.secret("the server's key", sealedFile, object : PlainCopy {
                 override fun read() = if (Files.exists(secretFile)) Files.readAllBytes(secretFile) else null
-                // Never removed: a build that does not know the secure store finds both files, so it
+                // The file stays, without the password: a build that does not know the secure store finds it, so it
                 // stops with an error rather than make a new identity over this one.
                 override fun write(value: ByteArray?) = writeOwnerOnly(secretFile, value ?: REMOVED.toByteArray())
             })

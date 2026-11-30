@@ -59,7 +59,7 @@ Every app keeps a bare-minimum core and adds every other feature as a plugin (ow
 | Users | `users` | More users, per-library access, parental ratings | 5 |
 | Folder watching | `folder-watch` | Rescan when files change | 5 |
 | Skip intro marks | `playback-marks` | Intro, recap and credits times (does nothing without flag A) | phase 2 |
-| QR pairing | `qr-pairing` | Pairing by QR code or link (flag B) | phase 2 |
+| QR pairing | `qr-pairing` | Pairing by QR code or link (flag B and the QR flag, off) | phase 2 |
 | Network administration | `network-admin` | A few tasks from the home network (flag B) | phase 2 |
 | Backup | `backup` | Backup, restore and moving a server (flag C) | phase 2 |
 | Remote access | `remote-access` | The remote listener and signed addresses (flags B and D) | phase 2 |
@@ -131,7 +131,7 @@ Each stage is built and tested on `dev` and ends in something that works on its 
   - **HLS, as a normal video:** the server writes the whole playlist at once (VOD, segments of about 4 s, fMP4), so every player sees the length and can seek anywhere. FFmpeg makes the segments in order; a request far ahead of it, or behind where it started, restarts FFmpeg at that segment with the item's own timestamps. A transcode cuts every 4 s (a keyframe forced there); a remux cuts at the file's keyframes, read from its packets beforehand. Subtitles keep the item's timeline.
   - **Encoders:** the first H.264 encoder that works, tested on a few frames: hardware (VideoToolbox on macOS; NVENC or AMF on Windows), else software from the bundled build (VideoToolbox with software allowed; Media Foundation), or `libx264` from an installed FFmpeg. Quick Sync is not built in. On the owner's Mac: VideoToolbox.
   - **Limits:** two sessions at once by default (`transcode.error.busy` beyond; a session quiet for a minute gives way), a session idle for 10 minutes is stopped, the app stops its session when playback stops, the browser page when it is closed, and every session's files are deleted when it stops and when the server starts.
-  - **Session files** are reached by the session id alone (128 random bits), as a stream link is.
+  - **Session files** need more than the session id: every playlist and segment request carries the paired device's credential, or a key for that device and session in its address (it expires like a stream link and is renewed by use; the playlist puts it on every segment address). The server computer's and the browser listener's pages send their sign-in cookie ([Phase 2](plan-phase2.md), B1).
   - **Browser pages:** the watch page asks the same question with the browser's `canPlayType` answers and plays the HLS stream natively (Chrome 156 and Safari do; Firefox does not, and says so).
   - The desktop apps keep handing playback to KS JaiPlayer or the browser (decision 5).
   - Name parsing: a title may start with a word that is also a release tag ("DTS Test"); a rescan now also updates items whose parsed name changed.

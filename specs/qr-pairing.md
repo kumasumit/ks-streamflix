@@ -1,13 +1,15 @@
 ---
 type: Specification
 title: Pairing by QR code
-description: "Phase 2, build flag B: phones and desktop clients pair with a QR code or its link, accepting only the server key it names and proving its one-time secret on that TLS connection; TVs keep the PIN."
+description: "Phase 2, behind its own QR flag, off in every build: phones and desktop clients pair with a QR code or its link, accepting only the server key it names and proving its one-time secret on that TLS connection; phase 2 pairs by PIN."
 tags: [pairing, security, phase-2, flag-b]
 ---
 
 # Pairing by QR code
 
-Second item of [train 2B](plan-phase2.md), behind `Trains.B`. With the flag off the plugin installs nothing, the apps show nothing and the phone app takes no pairing link. PIN pairing ([Phase 1](plan-phase1-security.md)) is unchanged and stays the TV's way.
+Second item of [train 2B](plan-phase2.md), built, and then put behind a switch of its own (owner, 2026-11-30: "No QR for now"; [Phase 2](plan-phase2.md), B6). **Phase 2 pairs by PIN on every device** ([Phase 1](plan-phase1-security.md)).
+
+It needs `Trains.B` **and** `Flags.QR` (`streamflix.flags=QR` in `gradle.properties` or `-Pstreamflix.flags=QR`, generated beside the trains; empty, so off in every build, also with B). Off, the plugin installs nothing, the apps show nothing and the phone app takes no pairing link (`mobile/android/src/qr`). `QrPairingPlugin(enabled = …)` and `AppViewModel(qr = …)` take it as a default, so tests inject it; the flags-on CI also builds with the flag. No library is added.
 
 ## The code
 

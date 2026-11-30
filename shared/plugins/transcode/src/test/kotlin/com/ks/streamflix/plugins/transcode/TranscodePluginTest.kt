@@ -1,5 +1,9 @@
 package com.ks.streamflix.plugins.transcode
 
+import kotlin.test.assertFalse
+import com.ks.streamflix.server.plugin.SESSION_COOKIE
+import com.ks.streamflix.server.domain.StreamKeys
+import com.ks.streamflix.api.StreamLink
 import com.ks.streamflix.api.ApiError
 import com.ks.streamflix.api.ApiV1
 import com.ks.streamflix.api.DeviceProfile
@@ -103,5 +107,112 @@ class TranscodePluginTest {
             assertTrue(direct.contains("\"direct\"") || plugin.running == 1, direct)
         }
         assertEquals(0, plugin.running, "stopping the server stops its sessions")
+    }
+
+    /** Every playlist and segment needs who the conversion is for (specs/plan-phase2.md, B1). */
+    @Test fun aConversionsFilesNeedItsDevicesCredentialOrKeyNeverTheIdAlone() {
+        val ff = Ffmpeg.locate()
+        if (ff.ffmpeg == null || ff.ffprobe == null) return
+        val media = Files.createTempDirectory("sf-media")
+        runBlocking {
+            ff.ffmpegOutput(listOf("-f", "lavfi", "-i", "testsrc2=size=320x240:rate=25", "-t", "12", "-c:v", "mpeg4", "-y", media.resolve("Film (2020).mkv").toString()))
+        }
+        var now = System.currentTimeMillis()
+        TestServer(plugins = listOf(TranscodePlugin(ff, maxRunning = 3)), streamClock = { now }).use { s ->
+            s.setupOwner()
+            val lib = runBlocking { s.server.ensureLibrary("Films", LibraryKind.MOVIES, media.toString()).also { s.server.libraries.scan(it.id) } }
+            val item = s.send("${ApiV1.ITEMS}?library=${lib.id}").body().decode<ItemList>().items.single()
+            val (phoneId, phone) = runBlocking { s.server.auth.addDevice(1, "Phone") }
+            val (_, tv) = runBlocking { s.server.auth.addDevice(1, "TV") }
+            val client = s.pinnedClient()
+            val ask = ApiV1.json.encodeToString(PlaybackRequest(DeviceProfile(listOf("mp4"), listOf("mpeg4"), listOf("aac")), 0))
+            fun start(credential: String) = s.networkSend(client, TranscodeApi.playback(item.id), credential, "POST", ask).body().decode<PlaybackDecision>()
+            fun get(path: String, credential: String? = null) = s.networkSend(client, path, credential)
+
+            val mine = start(phone)
+            val theirs = start(tv)
+            val key = mine.path.substringAfter("?key=")
+            val bare = mine.path.substringBefore('?')
+            val base = bare.substringBeforeLast('/')
+
+            // By key, as a player that sends no header: the playlist hands the key to every address.
+            val playlist = get(mine.path)
+            assertEquals(200, playlist.statusCode())
+            val addresses = playlist.body().lines().filter { it.startsWith("seg_") } +
+                Regex("""URI="([^"]+)"""").find(playlist.body())!!.groupValues[1]
+            assertTrue(addresses.size >= 3 && addresses.all { it.endsWith("?key=$key") }, playlist.body())
+            addresses.forEach { assertEquals(200, get("$base/$it").statusCode(), it) }
+            assertEquals(200, get("$base/stream.mp4?at=4&key=$key").statusCode())
+
+            // By credential, as a pinned player: no key needed, and none is added.
+            assertEquals(200, get(bare, phone).statusCode())
+            assertFalse("key=" in get(bare, phone).body())
+            assertEquals(200, get("$base/init.mp4", phone).statusCode())
+            assertEquals(200, get("$base/seg_00000.m4s", phone).statusCode())
+
+            // The ID alone, another device, another conversion's key, an item's stream link: all refused.
+            val link = s.networkSend(client, ApiV1.link(item.id), phone, "POST").body().decode<StreamLink>().path.substringAfter("?key=")
+            for (file in listOf("index.m3u8", "init.mp4", "seg_00000.m4s", "stream.mp4")) {
+                assertEquals(404, get("$base/$file").statusCode(), "the ID alone: $file")
+                assertEquals(404, get("$base/$file", tv).statusCode(), "another device's credential: $file")
+                assertEquals(404, get("$base/$file?key=$key", tv).statusCode(), "another device with this key: $file")
+                assertEquals(404, get("$base/$file?key=${theirs.path.substringAfter("?key=")}").statusCode(), "another device's key: $file")
+                assertEquals(404, get("$base/$file?key=$link").statusCode(), "an item's link: $file")
+                assertEquals(404, get("$base/$file?key=$key", "sfd1.$phoneId.wrong").statusCode(), "a bad credential: $file")
+            }
+            // Nor on this computer, as its signed-in owner or with the key; and the key opens no item.
+            assertEquals(404, s.send(bare).statusCode())
+            assertEquals(404, s.send(mine.path).statusCode())
+            assertEquals(401, get("${ApiV1.stream(item.id)}?key=$key").statusCode())
+
+            // A long film: each use renews the key. Unused past its lifetime, it ends; the credential goes on.
+            repeat(6) {
+                now += StreamKeys.LIFETIME_MILLIS - 1_000
+                assertEquals(200, get("$base/seg_00000.m4s?key=$key").statusCode(), "renewed by use")
+            }
+            now += StreamKeys.LIFETIME_MILLIS + 1_000
+            assertEquals(404, get("$base/seg_00000.m4s?key=$key").statusCode(), "expired")
+            assertEquals(404, get(mine.path).statusCode())
+            assertEquals(200, get("$base/seg_00000.m4s", phone).statusCode())
+
+            // Revocation ends both ways.
+            val again = start(tv)
+            assertEquals(200, get(again.path).statusCode())
+            runBlocking { s.server.auth.revokeDevice(phoneId) }
+            assertEquals(404, get("$base/init.mp4", phone).statusCode())
+            assertEquals(404, get(mine.path).statusCode())
+            assertEquals(200, get(again.path).statusCode(), "another device's goes on")
+        }
+    }
+
+    /** The server computer's pages play with the sign-in's cookie; the ID alone, or another user, is refused. */
+    @Test fun thisComputersPagesPlayWithTheirCookie() {
+        val ff = Ffmpeg.locate()
+        if (ff.ffmpeg == null || ff.ffprobe == null) return
+        val media = Files.createTempDirectory("sf-media")
+        runBlocking {
+            ff.ffmpegOutput(listOf("-f", "lavfi", "-i", "testsrc2=size=320x240:rate=25", "-t", "8", "-c:v", "mpeg4", "-y", media.resolve("Film (2020).mkv").toString()))
+        }
+        TestServer(plugins = listOf(TranscodePlugin(ff))).use { s ->
+            s.setupOwner()
+            val lib = runBlocking { s.server.ensureLibrary("Films", LibraryKind.MOVIES, media.toString()).also { s.server.libraries.scan(it.id) } }
+            val item = s.send("${ApiV1.ITEMS}?library=${lib.id}").body().decode<ItemList>().items.single()
+            runBlocking { s.server.auth.addUser("other", "other-password") }
+            val owner = s.token!!
+            val other = runBlocking { s.server.auth.signIn("other", "other-password", "test") }.first
+            val ask = ApiV1.json.encodeToString(PlaybackRequest(DeviceProfile(listOf("mp4"), listOf("mpeg4"), listOf("aac")), 0))
+            val decision = s.send(TranscodeApi.playback(item.id), "POST", ask).body().decode<PlaybackDecision>()
+            assertFalse('?' in decision.path, decision.path)
+            val base = decision.path.substringBeforeLast('/')
+            s.token = null
+            for (file in listOf("index.m3u8", "init.mp4", "seg_00000.m4s", "stream.mp4")) {
+                assertEquals(200, s.bytes("$base/$file", mapOf("Cookie" to "$SESSION_COOKIE=$owner")).statusCode(), file)
+                assertEquals(404, s.bytes("$base/$file").statusCode(), "the ID alone: $file")
+                assertEquals(404, s.bytes("$base/$file", mapOf("Cookie" to "$SESSION_COOKIE=$other")).statusCode(), "another user: $file")
+            }
+            // Signing out ends it.
+            runBlocking { s.server.auth.signOut(owner) }
+            assertEquals(404, s.bytes("$base/init.mp4", mapOf("Cookie" to "$SESSION_COOKIE=$owner")).statusCode())
+        }
     }
 }

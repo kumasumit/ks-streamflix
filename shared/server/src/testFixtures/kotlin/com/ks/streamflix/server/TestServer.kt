@@ -32,9 +32,11 @@ class TestServer(val dataDir: Path = Files.createTempDirectory("sf-data"), plugi
     remoteLimits: com.ks.streamflix.server.http.RemoteLimits = com.ks.streamflix.server.http.RemoteLimits(),
     /** The loopback address the TLS listeners bind; the remote tests also use `::1`. */
     host: String = "127.0.0.1",
+    /** The time stream keys expire by. */
+    streamClock: () -> Long = System::currentTimeMillis,
 ) : AutoCloseable {
     val server = StreamflixServer(
-        ServerConfig(dataDir = dataDir, port = 0, host = host, name = "test", passwordIterations = 1_000, dev = dev, secureStore = secureStore, trainD = trainD, remoteLimits = remoteLimits),
+        ServerConfig(dataDir = dataDir, port = 0, host = host, name = "test", passwordIterations = 1_000, dev = dev, secureStore = secureStore, trainD = trainD, remoteLimits = remoteLimits, streamClock = streamClock),
         plugins,
     )
     val ports = server.start()

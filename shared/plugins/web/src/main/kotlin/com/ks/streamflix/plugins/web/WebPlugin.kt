@@ -370,6 +370,8 @@ private class Pages(private val core: Core, private val strings: Strings, privat
                 append("<form method=post action=\"/remote/stop\" class=cant><b role=status>").esc(t(lang, "web.remote.on")).append("</b><div><button>")
                     .esc(t(lang, "web.remote.stop")).append("</button></div></form>")
             }
+            // Phase 2, train B: a key that could not be moved into the secure store is still in its file.
+            if (admin && core.secrets?.failed == true) append("<p class=error role=alert>").esc(t(lang, "web.keys.unprotected")).append("</p>")
             if (libraries.isEmpty()) append("<p class=muted>").esc(t(lang, "web.libraries.empty")).append("</p>")
             append("<ul class=cards>")
             libraries.forEach { library ->

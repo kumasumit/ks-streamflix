@@ -16,7 +16,9 @@ import javax.crypto.spec.SecretKeySpec
  * browser tab, another player): `?key=<expiry>.<holder>.<HMAC-SHA256(item, expiry, holder)>`. A link
  * belongs to one item and one holder (a paired device or a user's session), must be used within
  * 10 minutes and stays valid while it is in use; revoking the device or removing the user ends it
- * at once (specs/plan-phase1-security.md). The secret is kept in the data folder.
+ * at once (specs/plan-phase1-security.md). A conversion's playlist and segments take the same kind of
+ * key, made for that one conversion instead of an item ([createForConversion]). The secret is kept in
+ * the data folder.
  */
 class StreamKeys(
     secretFile: Path,
@@ -69,22 +71,34 @@ class StreamKeys(
     }
 
     /** A key for [itemId], made for [holder], and the time by which it must first be used. */
-    fun create(itemId: Long, holder: Holder): Pair<String, Long> {
+    fun create(itemId: Long, holder: Holder): Pair<String, Long> = createFor("$itemId", holder)
+
+    /** A key for the files of conversion [sessionId] only: it opens no item's stream, nor another conversion. */
+    fun createForConversion(sessionId: String, holder: Holder): String = createFor(conversion(sessionId), holder).first
+
+    private fun createFor(scope: String, holder: Holder): Pair<String, Long> {
         val expires = clock() + LIFETIME_MILLIS
         val who = holder.code()
-        return "$expires.$who.${sign(itemId, expires, who)}" to expires
+        return "$expires.$who.${sign(scope, expires, who)}" to expires
     }
 
     /**
      * The holder of a valid [key] for [itemId], or null. The caller still checks that the holder
      * may watch (device not revoked, user not removed, the item visible to them).
      */
-    fun holderOf(itemId: Long, key: String): Holder? {
+    fun holderOf(itemId: Long, key: String): Holder? = holderFor("$itemId", key)
+
+    /** As [holderOf], for a key made by [createForConversion] for [sessionId]. */
+    fun holderOfConversion(sessionId: String, key: String): Holder? = holderFor(conversion(sessionId), key)
+
+    private fun conversion(sessionId: String) = "conversion/$sessionId"
+
+    private fun holderFor(scope: String, key: String): Holder? {
         val parts = key.split('.')
         if (parts.size != 3) return null
         val expires = parts[0].toLongOrNull() ?: return null
         val who = parts[1]
-        if (!MessageDigest.isEqual(sign(itemId, expires, who).toByteArray(), parts[2].toByteArray())) return null
+        if (!MessageDigest.isEqual(sign(scope, expires, who).toByteArray(), parts[2].toByteArray())) return null
         val now = clock()
         val used = lastUse[key]
         if (now > expires && (used == null || now - used > LIFETIME_MILLIS)) {
@@ -109,8 +123,8 @@ class StreamKeys(
         is Holder.OfUser -> "u$userId"
     }
 
-    private fun sign(itemId: Long, expires: Long, who: String): String {
+    private fun sign(scope: String, expires: Long, who: String): String {
         val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(secret, "HmacSHA256")) }
-        return b64.encodeToString(mac.doFinal("$itemId:$expires:$who".toByteArray()))
+        return b64.encodeToString(mac.doFinal("$scope:$expires:$who".toByteArray()))
     }
 }

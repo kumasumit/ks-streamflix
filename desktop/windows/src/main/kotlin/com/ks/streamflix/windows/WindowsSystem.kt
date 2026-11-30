@@ -2,6 +2,7 @@ package com.ks.streamflix.windows
 
 import com.ks.streamflix.client.DesktopSystem
 import com.ks.streamflix.client.DesktopVariant
+import com.ks.streamflix.client.FirewallRule
 import java.util.Base64
 import java.util.concurrent.TimeUnit
 
@@ -13,6 +14,7 @@ import java.util.concurrent.TimeUnit
 class WindowsSystem(
     private val launcher: String? = DesktopSystem.installedLauncher(),
     private val valueName: String = DesktopVariant.current.appName,
+    override val firewall: FirewallRule? = null,
 ) : DesktopSystem {
     private var awake: Process? = null
 

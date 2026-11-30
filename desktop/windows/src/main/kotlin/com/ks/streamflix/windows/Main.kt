@@ -28,23 +28,27 @@ import com.ks.streamflix.plugins.web.WebPlugin
 import java.nio.file.Paths
 
 /** Windows entry point: the server and its window, with the plugins this app includes. */
-fun main(args: Array<String>) = runDesktopApp(
-    args,
-    dataDir = Paths.get(System.getenv("APPDATA") ?: Paths.get(System.getProperty("user.home"), "AppData", "Roaming").toString(), DesktopVariant.current.appName),
-    serverPlugins = listOf(
-        WebPlugin(), WatchStatePlugin(), DiscoveryPlugin(DesktopVariant.current.port),
-        LocalMetadataPlugin(), TmdbPlugin(), FramePostersPlugin(), PhotosPlugin(), MediaInfoPlugin(), SubtitlesPlugin(), TranscodePlugin(),
-        UsersPlugin(), QrPairingPlugin(), NetworkAdminPlugin(), FolderWatchPlugin(),
-        // Backup and restore: does nothing unless phase 2 train C is on.
-        BackupPlugin(),
-        // Remote access: does nothing unless phase 2 trains B and D are on.
-        RemoteAccessPlugin(),
-        // Skip intro marks: does nothing unless phase 2 train A is on.
-        PlaybackMarksPlugin(),
-    ) + browserRemotePlugins(),
-    clientPlugins = listOf(
-        WatchStateClient(), MetadataClient(), MediaInfoClient(),
-        JaiPlayerPlugin(DesktopJaiPlayer::isInstalled) { url, _ -> DesktopJaiPlayer.open(url) },
-    ),
-    system = WindowsSystem(),
-)
+fun main(args: Array<String>) {
+    // Asks for a firewall rule on private networks: does nothing unless phase 2 train C is on.
+    val firewall = WindowsFirewall()
+    runDesktopApp(
+        args,
+        dataDir = Paths.get(System.getenv("APPDATA") ?: Paths.get(System.getProperty("user.home"), "AppData", "Roaming").toString(), DesktopVariant.current.appName),
+        serverPlugins = listOf(
+            WebPlugin(), WatchStatePlugin(), DiscoveryPlugin(DesktopVariant.current.port),
+            LocalMetadataPlugin(), TmdbPlugin(), FramePostersPlugin(), PhotosPlugin(), MediaInfoPlugin(), SubtitlesPlugin(), TranscodePlugin(),
+            UsersPlugin(), QrPairingPlugin(), NetworkAdminPlugin(), FolderWatchPlugin(),
+            // Backup and restore: does nothing unless phase 2 train C is on.
+            BackupPlugin(),
+            // Remote access: does nothing unless phase 2 trains B and D are on.
+            RemoteAccessPlugin(),
+            // Skip intro marks: does nothing unless phase 2 train A is on.
+            PlaybackMarksPlugin(),
+        ) + browserRemotePlugins() + firewall,
+        clientPlugins = listOf(
+            WatchStateClient(), MetadataClient(), MediaInfoClient(),
+            JaiPlayerPlugin(DesktopJaiPlayer::isInstalled) { url, _ -> DesktopJaiPlayer.open(url) },
+        ),
+        system = WindowsSystem(firewall = firewall),
+    )
+}

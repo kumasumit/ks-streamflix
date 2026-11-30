@@ -2,6 +2,7 @@ package com.ks.streamflix.client.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ks.streamflix.api.Flags
 import com.ks.streamflix.api.Trains
 import com.ks.streamflix.api.ServerInfo
 import com.ks.streamflix.api.ApiV1
@@ -141,6 +142,8 @@ class AppViewModel(
     /** Phase 2, train D (needs B): a saved server is found at home or away, at its signed addresses. */
     private val trainD: Boolean = Trains.D,
     private val clock: AppClock = SystemClock,
+    /** Pairing by QR code or link (needs train B): off unless a build asks for it. */
+    private val qr: Boolean = Flags.QR,
 ) : ViewModel() {
     val plugins = InstalledPlugins.install(plugins, host)
     private val settings = host.settings
@@ -651,7 +654,7 @@ class AppViewModel(
     // ---- Pairing by QR code or link (phase 2, train B) --------------------------------------------
 
     /** Phones and desktop clients pair from a link; a TV, which cannot scan, keeps the PIN. */
-    val pairsByLink: Boolean get() = trainB && host.pairing != null && !host.isTv
+    val pairsByLink: Boolean get() = trainB && qr && host.pairing != null && !host.isTv
 
     /**
      * Takes a pairing link, scanned (the camera app opens it) or pasted. Nothing is contacted: the

@@ -214,7 +214,8 @@ internal class BackupPages(private val core: Core, private val strings: Strings,
                 body.append("<p>${t("backup.preview.move", mapOf("id" to preview.serverId.take(16)))}</p>")
                 body.append(button("confirm", "backup.confirm", "$id<label><input type=checkbox name=retired value=yes required> ${t("backup.preview.retired")}</label>"))
             } else {
-                body.append("<p>${t("backup.preview.newIdentity")}</p>")
+                // Said before restoring (specs/plan-phase2.md, B3), with the way that avoids it.
+                body.append("<p class=e role=alert><b>${t("backup.preview.pairAgain")}</b></p><p>${t("backup.preview.newIdentity")} <a href=\"#move\">${t("backup.move.title")}</a></p>")
                 body.append(button("confirm", "backup.confirm", id))
             }
             body.append(button("cancel", "backup.cancel"))
@@ -236,7 +237,7 @@ internal class BackupPages(private val core: Core, private val strings: Strings,
             }
             body.append("</ul>")
         }
-        body.append("<h2>${t("backup.move.title")}</h2><p>${t("backup.move")}</p><p class=m>${t("backup.move.rules", mapOf("min" to BackupService.MIN_PASSPHRASE))}</p>")
+        body.append("<h2 id=move>${t("backup.move.title")}</h2><p>${t("backup.move")}</p><p class=m>${t("backup.move.rules", mapOf("min" to BackupService.MIN_PASSPHRASE))}</p>")
         body.append("<form method=post action=\"$HOME/export\">")
         listOf("passphrase" to "backup.passphrase", "again" to "backup.again").forEach { (name, label) ->
             body.append("<label>${t(label)}<input type=password name=$name required minlength=${BackupService.MIN_PASSPHRASE} maxlength=${BackupService.MAX_PASSPHRASE} autocomplete=new-password></label>")

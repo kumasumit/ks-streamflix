@@ -13,7 +13,6 @@ class ProtectedSecretsTest {
     private val folder: Path = Files.createTempDirectory("sf-secrets")
     private val file = folder.resolve("secret")
     private val sealed = folder.resolve("secret.sealed")
-    private val removePlain = folder.resolve(ProtectedSecrets.REMOVE_PLAIN)
     private val store = FakeStore()
     private val reports = mutableListOf<String>()
 
@@ -25,50 +24,70 @@ class ProtectedSecretsTest {
     }
 
     /** A new run of the app. */
-    private fun run(deletable: Boolean = false) = ProtectedSecrets(store, folder) { reports += it }.secret("a secret", sealed, plain, deletable)
+    private fun run(deletable: Boolean = false) = ProtectedSecrets(store) { reports += it }.secret("a secret", sealed, plain, deletable)
 
     private fun text(deletable: Boolean = false) = run(deletable).read()?.decodeToString()
 
-    @Test fun aPlainSecretIsCopiedAndStaysPlainUntilAskedFor() {
+    @Test fun aPlainSecretIsMovedAndTheFileRemoved() {
         Files.writeString(file, "first")
         assertEquals("first", text())
-        assertEquals("first", Files.readString(file))
+        assertFalse(Files.exists(file), "moved")
         assertEquals(listOf("first"), store.entries.values.map { it.decodeToString() })
         assertFalse("first" in Files.readString(sealed))
-        // Again: nothing more is stored.
-        text()
+        // Again: the stored one is the answer, and nothing more is stored or written.
+        assertEquals("first", text())
         assertEquals(1, store.entries.size)
-        // A build without the store changed it: the plain copy counts.
+        assertFalse(Files.exists(file))
+        // A build without the store, or a restore, wrote a new one: it counts and is moved too.
         Files.writeString(file, "second")
         assertEquals("second", text())
         assertEquals(listOf("second"), store.entries.values.map { it.decodeToString() })
+        assertFalse(Files.exists(file))
+        assertTrue(reports.isEmpty())
     }
 
-    @Test fun thePlainCopyIsRemovedOnlyAfterReadingBackAndComesBack() {
+    @Test fun theFileGoesOnlyOnceTheStoredCopyReadsBack() {
         Files.writeString(file, "key")
-        Files.createFile(removePlain)
         store.garbles = true
-        assertEquals("key", text())
+        val secrets = ProtectedSecrets(store) { reports += it }
+        assertEquals("key", secrets.secret("a secret", sealed, plain).read()?.decodeToString())
         assertEquals("key", Files.readString(file), "a copy that does not read back removes nothing")
         assertFalse(Files.exists(sealed))
+        assertTrue(secrets.failed)
+        assertEquals(1, reports.size)
         store.garbles = false
         assertEquals("key", text())
         assertFalse(Files.exists(file))
-        assertEquals("key", text())
-        // The step undone: the next read brings the plain copy back.
-        Files.delete(removePlain)
-        assertEquals("key", text())
+    }
+
+    @Test fun aFileThatCannotBeRemovedStaysCountsAndIsReported() {
+        Files.writeString(file, "key")
+        val stuck = object : PlainCopy {
+            override fun read() = plain.read()
+            override fun write(value: ByteArray?) = if (value == null) throw java.io.IOException("in use") else plain.write(value)
+        }
+        val secrets = ProtectedSecrets(store) { reports += it }
+        val secret = secrets.secret("a secret", sealed, stuck, plainDeletable = true)
+        assertEquals("key", secret.read()?.decodeToString())
+        assertEquals("key", secret.read()?.decodeToString())
+        assertTrue(secrets.failed)
+        assertFalse(secrets.unavailable)
+        assertEquals(1, reports.size)
         assertEquals("key", Files.readString(file))
+        // A build without the store removes it (signing out): it stays removed.
+        Files.delete(file)
+        assertNull(text(deletable = true))
     }
 
     @Test fun aLockedStoreLeavesEverythingAndIsReportedOnce() {
         Files.writeString(file, "key")
         store.locked = true
-        val secrets = ProtectedSecrets(store, folder) { reports += it }
+        val secrets = ProtectedSecrets(store) { reports += it }
         val secret = secrets.secret("a secret", sealed, plain)
         assertEquals("key", secret.read()?.decodeToString())
         assertEquals("key", secret.read()?.decodeToString())
-        assertTrue(secrets.unavailable)
+        assertEquals("key", Files.readString(file))
+        assertTrue(secrets.unavailable && secrets.failed)
         assertEquals(1, reports.size)
         assertFalse("key" in reports.single().substringAfter("Keys"))
         // Unlocked during the same run: still left alone.
@@ -79,7 +98,6 @@ class ProtectedSecretsTest {
 
     @Test fun aSecretOnlyInALockedStoreIsNeitherGivenNorLost() {
         Files.writeString(file, "key")
-        Files.createFile(removePlain)
         text()
         val before = Files.readString(sealed)
         store.locked = true
@@ -94,8 +112,8 @@ class ProtectedSecretsTest {
     }
 
     @Test fun aValueWrittenWhileLockedReplacesTheStoredOne() {
-        Files.createFile(removePlain)
         run().write("old".toByteArray())
+        assertFalse(Files.exists(file))
         store.locked = true
         run().write("new".toByteArray())
         assertEquals("new", Files.readString(file))
@@ -104,16 +122,17 @@ class ProtectedSecretsTest {
         assertFalse(Files.exists(file))
     }
 
+    /** What a version before the move kept: a reference marked as beside its plain copy. */
     @Test fun aDeletableSecretRemovedByAnOlderBuildStaysRemoved() {
-        run(deletable = true).write("token".toByteArray())
-        Files.delete(file)
+        fun keptBeside(value: String) = Files.writeString(sealed, "kept\n${store.protect(value.toByteArray())}\n")
+        keptBeside("token")
         assertNull(text(deletable = true))
         assertFalse(Files.exists(sealed))
         assertTrue(store.entries.isEmpty())
-        // One that older builds never remove comes back instead.
-        run().write("key".toByteArray())
-        Files.delete(file)
+        // One that older builds never remove is taken from the store.
+        keptBeside("key")
         assertEquals("key", text())
-        assertEquals("key", Files.readString(file))
+        assertFalse(Files.exists(file))
+        assertTrue(Files.readString(sealed).startsWith("only"))
     }
 }

@@ -24,13 +24,14 @@ Dashboard page `/plugins/browser-remote`, administrator on the server computer o
 
 ## The certificate
 
+- **Checked before it is asked for** ([Phase 2](plan-phase2.md), B4): the name must lead to the server's internet address, compared with the one the administrator typed (optional box "Your internet address") and those this computer's own adapters hold. Only the system's name lookup is used; no outside service is asked for the address. A name that cannot be looked up, has only home addresses or differs is refused with a message, the authority hears nothing, and it is looked up again after 5 minutes (no backoff); turning it on again looks at once. An IP address given as the name is not looked up; only a typed address that differs refuses it.
 - ACME through acme4j, **HTTP-01** check. No e-mail address is sent. The account key is ECDSA P-256; every certificate gets a new P-256 key.
 - A domain name, a dynamic DNS name or the owner's domain: the authority's default profile. An internet IP address: its `shortlived` profile (160 hours), the only one Let's Encrypt gives addresses. Home names and private addresses are refused.
 - Looked at every minute. **Renewal** starts with a third of the life left (about 53 hours for 160, 30 days for 90). New connections get the new certificate; open ones go on, nothing restarts.
 - After a failure the next order waits 1 h, doubling to 12 h; a restart keeps the wait; turning it on again asks no sooner than 15 minutes after a failure. After a success, no order for 1 h.
 - The check port answers only `GET /.well-known/acme-challenge/<token>` for the running order (32 connections, 20 s each).
 - The browser port is open only with a certificate that is valid now, fits the key and names the typed name; an expired one closes it until a new one arrives. A restart serves the kept one without contacting anyone.
-- Keys (`account.key`, `certificate.key`) are kept [as the other secrets are](secure-storage.md): owner-only files, with train B also in the secure store, plain copies removed only by the explicit step. A key the store does not give: nothing replaced, nobody asked.
+- Keys (`account.key`, `certificate.key`) are kept [as the other secrets are](secure-storage.md): moved into the secure store, their files removed once the stored copy reads back. A key the store does not give: nothing replaced, nobody asked.
 
 ## Sign-ins
 
@@ -64,6 +65,7 @@ Keys, certificate and "on" are never in a backup and are set aside by a restore.
 
 ## Limits
 
+- Behind a router's NAT the internet IPv4 address cannot be known on this computer: with the box empty, any internet address the name leads to passes. A typed address that has since changed refuses the next order until it is corrected or cleared. A home router that answers its own name with a home address ("split DNS") is refused.
 - Behind CGNAT it cannot work over IPv4. Port 80 of the internet address must reach this computer at every renewal.
 - The sign-in lockout for all addresses lets anyone block new sign-ins for an hour.
 - The browser pages have no watch progress, continue watching, Skip intro or Next episode.
@@ -71,12 +73,12 @@ Keys, certificate and "on" are never in a backup and are set aside by a restore.
 - The certificate's public logs show the name or address.
 - Renewal does not ask the authority's renewal information (ARI), so an early revocation by the authority is not noticed.
 
-## Not built: needs a decision
+## Not built
 
-- **DNS-01** (a certificate without port 80) and **updating a dynamic DNS name**: both need chosen providers and their tokens; the review names DuckDNS as an example only. The owner or orchestrator decides which providers, if any. TLS-ALPN-01 (port 443 instead of 80) is not built either.
+- **Provider APIs** (DNS-01, a certificate without port 80, and updating a dynamic DNS name): not in phase 2 ([Phase 2](plan-phase2.md), B4). The owner keeps the name up to date (router DDNS or their own domain) or uses an IP certificate; a provider API needs its own decision. TLS-ALPN-01 (port 443 instead of 80) is not built either.
 
 ## Verification
 
-Tests (`BrowserRemoteTest`, loopback only) use a fake ACME server in the test process that checks signatures and the HTTP-01 answer; a week of renewal is simulated with the test's clock.
+Tests (`BrowserRemoteTest`, loopback only) use a fake ACME server in the test process that checks signatures and the HTTP-01 answer; a week of renewal is simulated with the test's clock; the name lookup is faked.
 
 **Not verified:** Let's Encrypt (production or staging), an IP certificate really issued, a domain, a forwarded port 80 or 443, another network, a real week unattended, any real browser (Safari, Chrome, Firefox; HLS and cookies there), Windows, a packaged app, the menu bar and tray item by hand. The [plan](plan-phase2.md)'s acceptance for the browser is therefore open.

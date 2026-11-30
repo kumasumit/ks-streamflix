@@ -17,7 +17,7 @@ class ProtectedSettingsTest {
     private val store = FakeStore()
 
     /** A new start of the app. */
-    private fun settings() = ProtectedSettings(plain, ProtectedSecrets(store, folder) {}, folder.resolve("sealed"))
+    private fun settings() = ProtectedSettings(plain, ProtectedSecrets(store) {}, folder.resolve("sealed"))
 
     private fun start() = settings().let { SavedServers(it).apply { sync() } to it }
 
@@ -31,21 +31,18 @@ class ProtectedSettingsTest {
 
     private fun SavedServers.credentials() = all().map { credential(it.key) }
 
-    @Test fun pairingsAreCopiedAndAnOlderBuildStillHasThem() {
+    @Test fun pairingsAreMovedOnTheFirstStart() {
         twoServers()
         val (servers, _) = start()
         assertEquals(listOf<String?>("credential-a", "credential-b"), servers.credentials())
-        assertEquals("credential-b", plain.getString(SettingKeys.TOKEN))
+        assertNull(plain.getString(SettingKeys.TOKEN))
+        assertNull(plain.getString(SettingKeys.credential("1")))
         assertEquals(3, store.entries.size)
     }
 
-    @Test fun pairingsSurviveRemovingThePlainCopiesALockedStoreAndUndoing() {
+    @Test fun movedPairingsSurviveSwitchingAndALockedStore() {
         twoServers()
-        val marker = Files.createFile(folder.resolve(ProtectedSecrets.REMOVE_PLAIN))
         var (servers, settings) = start()
-        assertEquals(listOf<String?>("credential-a", "credential-b"), servers.credentials())
-        assertNull(plain.getString(SettingKeys.TOKEN))
-        assertNull(plain.getString(SettingKeys.credential("1")))
         servers.use("1")
         assertEquals("credential-a", settings.getString(SettingKeys.TOKEN))
 
@@ -58,18 +55,17 @@ class ProtectedSettingsTest {
         servers = start().first
         assertEquals(listOf<String?>("credential-a", "credential-b"), servers.credentials())
         assertEquals("credential-b", start().second.getString(SettingKeys.TOKEN))
-
-        Files.delete(marker)
-        assertEquals(listOf<String?>("credential-a", "credential-b"), start().first.credentials())
-        assertEquals("credential-a", plain.getString(SettingKeys.credential("1")))
-        assertEquals("credential-b", plain.getString(SettingKeys.TOKEN))
     }
 
-    @Test fun signingOutInAnOlderBuildIsNotUndone() {
+    @Test fun anOlderBuildPairsAgainAndThatPairingCounts() {
         twoServers()
         start()
-        SavedServers(plain).apply { forgetCredential("2") }
+        // A build without the secure store finds no credential, and pairs one server again.
+        val older = SavedServers(plain)
+        assertEquals(listOf<String?>(null, null), older.credentials())
+        older.save("id-a", "https://a:8742", "A", "paired-again")
         val (servers, _) = start()
-        assertEquals(listOf<String?>("credential-a", null), servers.credentials())
+        assertEquals(listOf<String?>("paired-again", "credential-b"), servers.credentials())
+        assertNull(plain.getString(SettingKeys.TOKEN))
     }
 }

@@ -50,9 +50,21 @@ dependencies {
     runtimeOnly(libs.slf4j.simple)
     testImplementation(kotlin("test"))
     testImplementation(testFixtures(project(":shared:ffmpeg")))
+    testImplementation(testFixtures(project(":shared:server")))
 }
 
 tasks.test { useJUnitPlatform() }
+
+// The firewall plugin's language files, packed at lang/windows-firewall (its id) and checked.
+val langTool = rootProject.file("ks-utility/typescript/tools/lang.mjs")
+val langDir = layout.projectDirectory.dir("src/main/lang")
+tasks.processResources { from(langDir) { into("lang/windows-firewall") } }
+val checkLanguageFiles = tasks.register<Exec>("checkLanguageFiles") {
+    description = "Checks the language files with the KS-Suite language-file check."
+    inputs.dir(langDir)
+    commandLine("node", langTool.path, "check", langDir.asFile.path, rootProject.file("shared/api/lang").path)
+}
+tasks.named("check") { dependsOn(checkLanguageFiles) }
 
 // FFmpeg (LGPL), built from its source and bundled in the app (gradle/bundled-ffmpeg.gradle.kts).
 apply(from = rootProject.file("gradle/bundled-ffmpeg.gradle.kts"))

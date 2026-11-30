@@ -34,8 +34,9 @@ import kotlinx.coroutines.withContext
  *
  * With the server's pins (phase 2, train A) the module sends every request, ranges and HLS segments
  * included, only to the server holding that key, with the sign-in header. Without pins it sends no
- * headers, so the stream URL must work alone (a stream link's key, or a transcode session's own
- * URL). Subtitle files are fetched here, the same way, and handed over as local files.
+ * headers, so the stream URL must work alone (a stream link's key, or a conversion's: its playlist
+ * carries it to every segment). Subtitle files are fetched here, the same way, and handed over as
+ * local files.
  */
 class JaiPlayerEngine(private val context: Context, private val detailed: Boolean = Trains.A) : PlaybackEngine {
     private val engine = ExoPlayerEngine(context)

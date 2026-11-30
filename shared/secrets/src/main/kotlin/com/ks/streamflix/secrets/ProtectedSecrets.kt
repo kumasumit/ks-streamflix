@@ -5,7 +5,7 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.PosixFilePermissions
 
-/** Where a secret was kept before the secure store, and where builds without it look for it. */
+/** Where a secret is without the secure store: where builds without it keep it and look for it. */
 interface PlainCopy {
     fun read(): ByteArray?
 
@@ -17,31 +17,34 @@ interface PlainCopy {
 class SecretUnavailableException(name: String) : Exception("The secure store does not give $name; nothing was changed")
 
 /**
- * The secrets of one data [folder] (specs/secure-storage.md). Each is put into [store] and read
- * back before anything relies on that copy. The plain copy stays, and stays the one that counts,
- * so a build without the secure store keeps working; only while the file [REMOVE_PLAIN] is in
- * [folder] is it removed. Deleting that file brings the plain copies back at the next read.
+ * The app's secrets in the system's secure store (specs/secure-storage.md). Each is moved there:
+ * put into [store], read back, and only then is the plain copy removed. A plain copy that is there
+ * (an older version's, a restore's, a newly written one) is the one that counts and is moved at the
+ * next read. A move that fails keeps the plain copy.
  *
  * Once the store fails, it is left alone until the app starts again, so one run never sees some
  * secrets and not others. [report] is told once, with a text holding no secret.
  */
 class ProtectedSecrets(
     private val store: SecureStore,
-    private val folder: Path,
     private val report: (String) -> Unit = { System.err.println(it) },
 ) {
     /** True once the store has failed in this run. */
     @Volatile var unavailable = false
         private set
 
+    @Volatile private var plainLeft = false
+
+    /** True when the store failed, or a plain copy could not be removed, in this run: the apps say so. */
+    val failed: Boolean get() = unavailable || plainLeft
+
     /** What the store has given in this run, by reference: it is asked once. */
     private val known = HashMap<String, ByteArray>()
 
-    private val removePlain get() = Files.exists(folder.resolve(REMOVE_PLAIN))
-
     /**
      * The secret whose reference is kept in [sealed]. [plainDeletable]: builds without the store
-     * remove the plain copy on purpose (signing out), so a missing one, kept until now, means gone.
+     * remove the plain copy on purpose (signing out), so a missing one that a version before the
+     * move kept beside the stored one means gone.
      */
     fun secret(name: String, sealed: Path, plain: PlainCopy, plainDeletable: Boolean = false) = Secret(name, sealed, plain, plainDeletable)
 
@@ -53,7 +56,7 @@ class ProtectedSecrets(
     ) {
         /**
          * The secret, or null when there is none. A plain copy [accept] takes is the answer, and is
-         * put into the store if that does not hold it yet.
+         * moved into the store.
          */
         fun read(accept: (ByteArray) -> Boolean = { true }): ByteArray? = synchronized(this@ProtectedSecrets) {
             val open = plain.read()?.takeIf(accept)
@@ -71,10 +74,7 @@ class ProtectedSecrets(
                 fail()
                 throw SecretUnavailableException(name)
             }
-            if (!removePlain) {
-                plain.write(value)
-                record(Entry(entry.reference, only = false))
-            }
+            if (!entry.only) record(Entry(entry.reference, only = true))
             value
         }
 
@@ -98,12 +98,20 @@ class ProtectedSecrets(
             plain.write(null)
         }
 
+        /** Moves [value], the plain copy, into the store. */
         private fun keep(value: ByteArray, entry: Entry?) {
             val stored = entry?.let { reveal(it.reference) }
+            // A failure is reported by [protect]; the plain copy stays.
             val reference = if (stored != null && stored.contentEquals(value)) entry.reference else protect(value) ?: return
-            val wanted = Entry(reference, only = removePlain)
-            if (wanted != entry) record(wanted)
-            if (wanted.only) plain.write(null)
+            val moved = Entry(reference, only = true)
+            if (moved != entry) record(moved)
+            try {
+                plain.write(null)
+            } catch (_: Exception) {
+                record(Entry(reference, only = false))
+                if (!plainLeft) report("A key was put into the secure store, but its plain copy could not be removed. It stays.")
+                plainLeft = true
+            }
             // The entry for an earlier value.
             if (stored != null && entry.reference != reference) forget(entry.reference)
         }
@@ -168,9 +176,6 @@ class ProtectedSecrets(
     }
 
     companion object {
-        /** In the data folder: the explicit step that removes the plain copies. */
-        const val REMOVE_PLAIN = "remove-plain-keys"
-
         private const val KEPT = "kept"
         private const val ONLY = "only"
 

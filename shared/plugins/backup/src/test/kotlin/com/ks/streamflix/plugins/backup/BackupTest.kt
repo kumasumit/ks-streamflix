@@ -253,6 +253,10 @@ class BackupTest {
                 val shown = site.upload(file)
                 assertContains(shown.body(), "Films")
                 assertContains(shown.body(), "gets a new identity")
+                // Before anything changes: said plainly, with the way that keeps devices paired.
+                assertContains(shown.body(), "Devices will need to pair again")
+                assertContains(shown.body(), "<a href=\"#move\">Move to another computer</a>")
+                assertContains(shown.body(), "<h2 id=move>Move to another computer</h2>")
                 val id = site.service.restores.preview!!.id
                 assertEquals(302, site.post("/plugins/backup/confirm", "id" to id).statusCode())
                 assertTrue(site.service.restores.pending)
@@ -286,7 +290,6 @@ class BackupTest {
         val oldStore = FakeStore()
         val oldDir = Files.createTempDirectory("sf-old")
         // The old computer keeps its keys only in its secure store.
-        Files.writeString(oldDir.resolve("remove-plain-keys"), "")
         val old = Site(oldDir, store = oldStore)
         val seed = old.seed()
         old.test.server.identity

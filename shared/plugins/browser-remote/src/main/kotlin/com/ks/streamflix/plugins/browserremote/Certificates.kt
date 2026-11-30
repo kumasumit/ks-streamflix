@@ -89,6 +89,14 @@ internal data class CertName(val host: String, val port: Int?) {
  * reads and, with [secrets], the system's secure store. The certificates themselves are public.
  */
 internal class KeyStorage(private val dir: Path, private val secrets: ProtectedSecrets?) {
+    // Plain key files already there are moved into the store at the start, not at the next certificate.
+    init {
+        listOf(ACCOUNT to "the certificate account’s key", CERTIFICATE to "the browser certificate’s key").forEach { (file, name) ->
+            // One the store does not give is left as it is.
+            runCatching { secret(file, name)?.read() }
+        }
+    }
+
     /** The account key, made the first time. */
     fun accountKey(): KeyPair = read(ACCOUNT, "the certificate account’s key") ?: newKey().also { write(ACCOUNT, "the certificate account’s key", it) }
 

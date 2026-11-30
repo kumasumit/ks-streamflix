@@ -53,7 +53,7 @@ class Core(
     val pairing: com.ks.streamflix.server.domain.PairingService,
     /** The name clients show; the owner can change it on the dashboard. */
     val serverName: com.ks.streamflix.server.domain.ServerName,
-    /** Keys also kept in the system's secure store (phase 2, train B); null: files only. A plugin with a secret uses it. */
+    /** Keys moved to the system's secure store (phase 2, train B); null: files only. A plugin with a secret uses it. */
     val secrets: com.ks.streamflix.secrets.ProtectedSecrets? = null,
     /** The SHA-256 of the TLS certificate, for someone who checks it in a browser. */
     val certificateSha256: String = "",
@@ -235,9 +235,12 @@ class PluginContext internal constructor(
      */
     fun openToRemote(vararg routes: String) = routes.forEach { addRemote(com.ks.streamflix.server.http.RemoteRoute(it)) }
 
-    /** The same for one [route] a player asks without a credential: [device] says whose its key is. */
-    fun openToRemote(route: String, device: suspend (values: List<String>) -> Long?) =
-        addRemote(com.ks.streamflix.server.http.RemoteRoute(route) { _, values -> device(values) })
+    /**
+     * The same for one [route] a player may ask without a credential, with a key in the address:
+     * [device] says which device that `key` was made for, or null when it is none for this address.
+     */
+    fun openToRemote(route: String, device: suspend (values: List<String>, key: String?) -> Long?) =
+        addRemote(com.ks.streamflix.server.http.RemoteRoute(route) { call, values -> device(values, call.request.queryParameters["key"]) })
 
     private fun addRemote(route: com.ks.streamflix.server.http.RemoteRoute) {
         requireOwn(route)

@@ -196,6 +196,19 @@ Owner, once the Photos DEV build [46295761840](https://github.com/kumasumit/ks-s
 
 **Browser remote access (flag D, needs B, 2026-11-30; [spec](browser-remote.md)):** *built* - train 2D, S6: a plugin that exists only with flag D (acme4j 5.1.0, server apps only), its own listener, Let’s Encrypt by HTTP-01 (short-lived profile for an IP address) after the terms are accepted on the dashboard, unattended renewal without restart, administrator-issued sign-ins with lockouts, secure cookies, Origin and CSRF checks, browsing and playing only; “Stop remote access” stops it too. *Checked* on the Mac, loopback only, with a fake ACME server in the tests; a week of renewal simulated. *Not checked*: a real authority, domain or IP certificate, forwarded ports, a real browser, a real week, Windows, a packaged app. *Open question*: which DNS or dynamic DNS providers, if any (DNS-01, name updates). *To confirm (orchestrator)*: ports 8745 and 8746, the sign-in limits and session lifetimes, no watch progress in these pages.
 
+## Decisions B1 to B4, B6 and B7 (2026-11-30)
+
+Built on `dev`, not committed when written ([Phase 2](plan-phase2.md#decisions-during-the-build-orchestrator-2026-11-30)):
+
+- **B1** (in every build, for the next DEV candidate): a conversion's playlist and segments need the device's credential or a key for that device and conversion; the session ID alone is refused on every listener. It was a gap in the phase 1 claim.
+- **B2** (flag B): keys are moved to the secure store and the plain files removed; the `remove-plain-keys` file is gone; a failed move keeps the file and the dashboard says so ([secure storage](secure-storage.md)).
+- **B3** (flag C): the restore preview says "Devices will need to pair again" and points to the encrypted export.
+- **B4** (flag D): the name is checked against the server's internet address before a certificate is asked for; no provider APIs ([browser remote](browser-remote.md)).
+- **B6:** QR pairing needs the new `streamflix.flags=QR`, empty; the flags-on CI sets it. Phase 2 pairs by PIN.
+- **B7** (flag C): the [Windows firewall rule](windows-firewall.md), asked on first start and offered on the dashboard.
+
+*Checked* on the Mac: `./gradlew check` with flags off and with A,B,C,D, `ks-suite-check` rehearsal. *Not checked*: any device, emulator, window or browser (the new playlist addresses in the phone, TV and desktop players included), Windows, a real Keychain move, a real certificate or name lookup, `netsh`. *To confirm (orchestrator)*: B4 passes any internet address when none is known here; B7 rules are by port; nothing brings plain key files back after B2.
+
 ## Night checks (2026-11-30)
 
 - **Installed `e361011` build, own test data on the Mac:** photo formats (HEIC included) shown upright without location, originals refused; 10,000 photos scanned in 6.5 s while a video served; drive unplug 12 s, replug 14 s; direct, remux and conversion of an HDR and a Dolby film; a photo-library video served without its location.

@@ -7,7 +7,7 @@ tags: [validation, testing, security, phase-2]
 
 # Validation evidence
 
-State on 2026-11-30, `dev` at `a40b48e`, for [train 2E](plan-phase2.md#train-2e-validation-measurements-and-clean-up). The lines come from the validation plan of the approved [architecture review](https://claude.ai/artifact/PK2iv4m18GzNCWxrhX4R1j) and from the [phase 2 plan](plan-phase2.md) and [Skip intro and Next episode](plan-skip-intro-next.md). This page records evidence only: nothing was run on a device or a network to write it.
+State on 2026-11-30, `dev` at `a40b48e`, for [train 2E](plan-phase2.md#train-2e-validation-measurements-and-clean-up). The lines come from the validation plan of the approved [architecture review](https://claude.ai/artifact/PK2iv4m18GzNCWxrhX4R1j) and from the [phase 2 plan](plan-phase2.md) and [Skip intro and Next episode](plan-skip-intro-next.md). This page records evidence only: nothing was run on a device or a network to write it. Lines V7, V8, B1 and B6 were brought up to date for decisions B1, B2 and B6 (local tests on the Mac, not yet in CI).
 
 ## How to read it
 
@@ -23,12 +23,12 @@ A test with a fake, a stand-in or loopback proves the code, not real hardware, a
 
 | Table | Lines | Auto | Device | Open |
 |---|---|---|---|---|
-| Validation plan | 24 | 2 | 0 | 22 |
+| Validation plan | 24 | 3 | 0 | 21 |
 | Train 2A, skip intro included | 13 | 6 | 0 | 7 |
 | Train 2B | 6 | 4 | 0 | 2 |
 | Train 2C | 3 | 1 | 0 | 2 |
 | Train 2D | 6 | 1 | 0 | 5 |
-| **All** | **52** | **14** | **0** | **38** |
+| **All** | **52** | **15** | **0** | **37** |
 
 ## Where the tests run
 
@@ -50,8 +50,8 @@ Test classes are in the `src/*test*` folders of: `shared/server` (`ServerApiTest
 | V4 | **TLS pinning in Media3:** plays with the right key; refuses another on the first and every later request | No Android pinning test here or in ks-utility. TV emulator, flag A: an AC-3 film played direct | Open | Pixel and Lumio TV with flag A: play, then swap the server key before and during playback |
 | V5 | **TLS pinning in libVLC:** the same two results, no verification switched off | `ClientFlowTest.playsDirectRemuxedAndConvertedThroughTheEngineOnThePinnedKeyOnly` (real libVLC, macOS and Windows CI, loopback; another key refused when opening); later requests: ks-utility `PinnedProxyTest.refusesAnotherKeyOnTheFirstAndLaterRequests`, `playlistsComeBackThroughItWithEverySegmentAndKey`, `VlcPinnedPlaybackTest` | Auto | Installed apps are covered by A2 |
 | V6 | **Authenticated range requests:** every range request carries valid authorization against a server that refuses others | `ServerApiTest.setupSignInLibraryScanAndStream` (401 without or with a wrong key); `ClientFlowTest` seeks with the sign-in header (desktop); ks-utility `PinnedProxyTest.passesTheWholeFileAndRangesOn` | Open | Seek check on the Android engine with flag A on a device; no test sends an unauthorised range request to the network listener |
-| V7 | **Authenticated HLS:** playlist and each segment require authorization; a segment fetched without it is refused | **Not as written:** a conversion's files are served to its random session ID alone while the device is allowed (`TranscodePlugin`); `RemoteAccessTest.conversionsWorkAwayFromHomeAndStopWithRemoteAccess` fetches one unsigned and gets 200. `ProfilesTest.aConversionEndsWithItsProfileSession`. Browser remote also ties files to the sign-in (`BrowserRemoteTest.conversionsBelongToOneSignInAndEndWithIt`) | Open | Orchestrator: accept the session ID as the authorization, or require the device's on every file |
-| V8 | **Identity persistence and recovery:** survives restart and upgrade; restore without the export forces pairing again | `SecureStorageTest.theIdentityStaysTheSameBeforeWithAndAfterTheStore`; `BackupTest.backUpWipeAndRestoreOnTheSameAndOnAnotherComputer`, `theEncryptedExportMovesTheServerWithItsDevicesAndKeys` (fake secure store) | Open | Upgrade an installed server (Mac and Windows) and check server ID and a paired device |
+| V7 | **Authenticated HLS:** playlist and each segment require authorization; a segment fetched without it is refused | `TranscodePluginTest.aConversionsFilesNeedItsDevicesCredentialOrKeyNeverTheIdAlone` (credential and key; the ID alone, another device, another conversion's key, an item's link, expiry, renewal, revocation), `thisComputersPagesPlayWithTheirCookie`; `RemoteAccessTest.conversionsWorkAwayFromHomeAndStopWithRemoteAccess`; `BrowserRemoteTest.conversionsBelongToOneSignInAndEndWithIt` | Auto | The apps' players on devices with this server are unchecked |
+| V8 | **Identity persistence and recovery:** survives restart and upgrade; restore without the export forces pairing again | `SecureStorageTest.thePasswordIsMovedAndTheIdentityStaysTheSame`; `BackupTest.backUpWipeAndRestoreOnTheSameAndOnAnotherComputer`, `theEncryptedExportMovesTheServerWithItsDevicesAndKeys` (fake secure store) | Open | Upgrade an installed server (Mac and Windows) and check server ID and a paired device |
 | V9 | **Key rotation:** paired clients follow a signed new key; an unsigned one is refused | Not built: no rotation code or test | Open | Decide whether to build it |
 | V10 | **Stream revocation:** new requests refused at once, open connections closed within 15 s, in direct, remux and transcode, local and remote | Direct, local: `SecurityTest` "revoking a device refuses its next request and closes its open stream within 15 seconds". `ProfilesTest.profileSessionsEndWithTimeRevocationAndRemoval`; `RemoteAccessTest.onlyPairedDevicesAllowedToConnectRemotelyAreAnswered` (refused after revocation). Emulators and Pixel: revocation returned to pairing | Open | Tests that revoke during remux, transcode and an open remote stream; the same on a device from another network |
 | V11 | **Native remote without public certificates:** a paired phone on mobile data plays through a forwarded port; another key there is refused | `RemoteAccessTest`, `HomeAwayTest.aServerWithAnotherKeyAtAStoredAddressGetsNoCredential`, `PinnedAddressTest.anotherKeyAtAnAddressIsToldNothing` (loopback) | Open | Phone on mobile data, real router, forwarded port |
@@ -91,12 +91,12 @@ Test classes are in the `src/*test*` folders of: `shared/server` (`ServerApiTest
 
 | # | Criterion | Evidence today | Status | Needed |
 |---|---|---|---|---|
-| B1 | A phone pairs by QR code and the TV by PIN | `QrPairFlowTest.aLinkAsksFirstThenPairsAndIsRemembered`, `aTvAndABuildWithoutTheTrainTakeNoLinks` | Open | A real camera scan on the Pixel; PIN pairing on the TV with flag B. In-app scanning awaits the owner's library decision |
+| B1 | A phone and the TV pair by PIN (owner, 2026-11-30; QR is off) | `ServersTest.twoServersPairedByPinKeepTheirOwnKeysAndCredentials`, `PairingTest`; `QrPairFlowTest.aTvAndABuildWithoutTheTrainOrTheFlagTakeNoLinks` | Open | PIN pairing on the Pixel and the TV with flag B |
 | B2 | A spent or expired QR code never pairs | `QrPairingTest.aRightCodePairsOnceAndTheCredentialWorks`, `anExpiredCodeNeverPairs` | Auto | |
 | B3 | Selecting a profile cannot widen access | `ProfilesTest.choosingAProfileNeverWidensWhatTheDeviceMayUse`; `DevicePermissionsTest.aDeviceGetsNothingOfALibraryItMayNotSee` | Auto | Browser sign-in on the server computer ignores profile PINs (open with the orchestrator) |
 | B4 | History survives the migration from users | `ProfilesTest.usersBecomeProfilesAndTheDataOpensWithAndWithoutThem` | Auto | |
 | B5 | Two servers switch without pairing again | `SeveralServersTest.twoServersSwitchWithoutPairingAgainEachWithItsOwnFocusAndWatchNext`; `ServersTest.twoServersPairedByPinKeepTheirOwnKeysAndCredentials` (two real servers, loopback) | Auto | Screens unchecked on devices |
-| B6 | No key or credential is in a plain file | `SecureStorageTest.afterRemovingThePlainPasswordNothingCanReplaceTheIdentity`, `ProtectedSecretsTest`, `ProtectedSettingsTest` (fake store); `SecureStoreTest.theSystemStoreGivesBackWhatItKept` (DPAPI on Windows CI; macOS where the Keychain answers). Plain copies stay until the [explicit step](secure-storage.md#acceptance) | Open | Decide whether the step becomes the default; check installed Mac and Windows apps and an Android device |
+| B6 | No key or credential is in a plain file | `SecureStorageTest.thePasswordIsMovedAndTheIdentityStaysTheSame`, `afterTheMoveNothingCanReplaceTheIdentity`, `ProtectedSecretsTest`, `ProtectedSettingsTest`, `ClientStorageTest` (fake store); `SecureStoreTest.theSystemStoreGivesBackWhatItKept` (DPAPI on Windows CI; macOS where the Keychain answers) | Open | Check installed Mac and Windows apps and an Android device |
 
 ## Train 2C
 

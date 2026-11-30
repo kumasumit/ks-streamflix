@@ -25,14 +25,15 @@ import com.ks.streamflix.plugins.users.UsersPlugin
 import com.ks.streamflix.plugins.watchstate.WatchStatePlugin
 import com.ks.streamflix.plugins.web.WebPlugin
 import com.ks.streamflix.secrets.FakeStore
-import com.ks.streamflix.secrets.ProtectedSecrets
 import com.ks.streamflix.server.TestServer
 import com.ks.streamflix.server.domain.LogRedaction
 import com.ks.streamflix.server.http.RemoteLimits
+import com.ks.streamflix.server.http.literalAddress
 import com.ks.streamflix.server.mediaFolder
 import com.ks.streamflix.server.plugin.ServerPlugin
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -81,8 +82,16 @@ class BrowserRemoteTest {
         authority.order(name, account, key, board, wanted)
     }
 
+    /** What the faked name service answers, what this computer's adapters hold, and the names looked up. */
+    @Volatile private var resolves = listOf(literalAddress("93.184.215.14")!!)
+    @Volatile private var ownAddresses = emptyList<InetAddress>()
+    private val lookedUp = java.util.concurrent.CopyOnWriteArrayList<String>()
+
     private fun plugin(trainB: Boolean = true, trainD: Boolean = true, checkMillis: Long = 0) =
-        BrowserRemotePlugin(trainB, trainD, { counting }, { listOf("192.168.1.20") }, clock, checkMillis, 1_000)
+        BrowserRemotePlugin(
+            trainB, trainD, { counting }, { listOf("192.168.1.20") }, clock, checkMillis, 1_000,
+            { host -> lookedUp += host; resolves }, { ownAddresses },
+        )
 
     private val browserRemote = plugin()
     private val service get() = browserRemote.service!!
@@ -578,6 +587,8 @@ class BrowserRemoteTest {
             assertEquals(401, browser().send(decision.path).status)
             assertEquals(404, s.send(decision.path).statusCode())
             assertEquals(404, s.networkSend(s.pinnedClient(), decision.path).statusCode())
+            // A browser's conversion has no key: the sign-in's cookie is the only way.
+            assertFalse('?' in decision.path, decision.path)
             val session = "${TranscodeApi.BASE}/sessions/${decision.sessionId}"
             assertEquals(204, second.send(session, "DELETE", mapOf("X-StreamFlix-CSRF" to second.csrf())).status)
             assertEquals(200, first.send(decision.path).status)
@@ -672,6 +683,69 @@ class BrowserRemoteTest {
         }
     }
 
+    @Test fun noCertificateIsAskedForUnlessTheNameLeadsHere() = server().use { s ->
+        s.setupOwner()
+        challengePort = freePort()
+        val port = freePort()
+        fun on(address: String = "") = service.turnOn("films.example.org", port, challengePort, accepted = true, address = address)
+        fun look() = runBlocking { service.look() }
+        assertEquals("browser.error.address", on("192.168.1.5"))
+        assertEquals("browser.error.address", on("films.example.org"))
+
+        // Not found, a home address, and another internet address than the one typed.
+        resolves = emptyList()
+        assertNull(on())
+        look()
+        assertEquals("browser.error.lookup", service.saved.error)
+        resolves = listOf(literalAddress("192.168.1.20")!!)
+        assertNull(on())
+        look()
+        assertEquals("browser.error.elsewhere", service.saved.error)
+        resolves = listOf(literalAddress("93.184.215.14")!!)
+        assertNull(on("151.101.1.69"))
+        look()
+        assertEquals("browser.error.elsewhere", service.saved.error)
+        assertContains(service.saved.detail!!, "93.184.215.14")
+        assertEquals(0, asked.get(), "the authority heard nothing")
+        assertNull(service.listeningOn)
+        assertEquals(0, service.saved.failures)
+        assertContains(s.page(ComputerPages.HOME).body(), "doesn’t point to this server’s internet address")
+        // Looked up again by itself, a little later: the name is right now.
+        val before = lookedUp.size
+        look()
+        assertEquals(before, lookedUp.size, "not at once")
+        resolves = listOf(literalAddress("151.101.1.69")!!)
+        now += BrowserRemote.CHECK_SPACING
+        look()
+        assertEquals(1, asked.get())
+        assertEquals(port, service.listeningOn)
+        assertNull(service.saved.error)
+        assertEquals(setOf("films.example.org"), lookedUp.toSet())
+    }
+
+    @Test fun theNameIsComparedWithWhatIsKnownHere() {
+        val a = literalAddress("93.184.215.14")!!
+        val b = literalAddress("151.101.1.69")!!
+        val six = literalAddress("2400:1::5")!!
+        val otherSix = literalAddress("2400:1::6")!!
+        fun problem(found: List<InetAddress>, typed: InetAddress? = null, own: List<InetAddress> = emptyList(), name: String = "films.example.org") =
+            nameProblem(CertName.parse(name)!!, typed, own) { found }?.error
+        // Behind a router with nothing typed, any internet address may be it.
+        assertNull(problem(listOf(a)))
+        assertNull(problem(listOf(a), typed = a))
+        assertEquals("browser.error.elsewhere", problem(listOf(a), typed = b))
+        // Detected on an adapter, with nothing typed.
+        assertNull(problem(listOf(six), own = listOf(six)))
+        assertEquals("browser.error.elsewhere", problem(listOf(otherSix), own = listOf(six)))
+        assertNull(problem(listOf(a, otherSix), own = listOf(six)), "the IPv4 address cannot be known here")
+        assertEquals("browser.error.elsewhere", problem(listOf(a), own = listOf(b)))
+        assertEquals("browser.error.lookup", nameProblem(CertName.parse("films.example.org")!!, null, emptyList()) { throw java.net.UnknownHostException(it) }?.error)
+        // An address as the name is not looked up.
+        val literal = CertName.parse("93.184.215.14")!!
+        assertNull(nameProblem(literal, null, listOf(b)) { error("not looked up") })
+        assertEquals("browser.error.elsewhere", nameProblem(literal, b, emptyList()) { error("not looked up") }?.error)
+    }
+
     @Test fun theKeysAreKeptAsTheOtherSecretsAre() {
         val data = Files.createTempDirectory("sf-data")
         val store = FakeStore()
@@ -683,16 +757,12 @@ class BrowserRemoteTest {
             assertNull(service.turnOn("films.example.org", port, challengePort, accepted = true))
             runBlocking { service.look() }
             assertEquals(port, service.listeningOn)
-            // Kept in the store too; the plain copies stay, readable by this user only.
+            // Moved into the store: no key file stays.
             for (name in listOf(KeyStorage.ACCOUNT, KeyStorage.CERTIFICATE)) {
                 assertTrue(dir.resolve("$name.sealed").exists(), name)
-                if ("posix" in dir.fileSystem.supportedFileAttributeViews()) {
-                    assertEquals("rw-------", java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(dir.resolve(name))))
-                }
+                assertFalse(dir.resolve(name).exists(), name)
             }
         }
-        // The explicit step removes the plain copies.
-        Files.createFile(data.resolve(ProtectedSecrets.REMOVE_PLAIN))
         val second = plugin()
         server(data, plugins(second), store).use {
             runBlocking { second.service!!.look() }

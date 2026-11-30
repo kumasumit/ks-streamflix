@@ -142,10 +142,12 @@ subprojects {
                 onVariants { it.sources.manifests.addStaticManifestFile("src/trainA/AndroidManifest.xml") }
             }
         }
-        // Train B: the phone opens pairing links from its camera app (src/trainB). A TV pairs by PIN.
-        if (!tv && trains.split(',').any { it.trim().equals("B", ignoreCase = true) }) {
+        // QR pairing (train B, behind its own flag): the phone opens pairing links from its camera app
+        // (src/qr). A TV pairs by PIN.
+        val qr = providers.gradleProperty("streamflix.flags").orElse("").get().split(',').any { it.trim().equals("QR", ignoreCase = true) }
+        if (!tv && qr && trains.split(',').any { it.trim().equals("B", ignoreCase = true) }) {
             extensions.configure<com.android.build.api.variant.ApplicationAndroidComponentsExtension> {
-                onVariants { it.sources.manifests.addStaticManifestFile("src/trainB/AndroidManifest.xml") }
+                onVariants { it.sources.manifests.addStaticManifestFile("src/qr/AndroidManifest.xml") }
             }
         }
         dependencies.add("implementation", project(":shared:client"))

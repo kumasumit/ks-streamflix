@@ -2,6 +2,7 @@ package com.ks.streamflix.plugins.browserremote
 
 import com.ks.streamflix.api.Trains
 import com.ks.streamflix.server.domain.Passwords
+import com.ks.streamflix.server.domain.interfaceAddresses
 import com.ks.streamflix.server.domain.localAddresses
 import com.ks.streamflix.server.http.BrowserSite
 import com.ks.streamflix.server.plugin.PluginContext
@@ -9,6 +10,7 @@ import com.ks.streamflix.server.plugin.ServerPlugin
 import com.ks.streamflix.server.plugin.StoredData
 import com.ks.streamflix.server.plugin.StoredSetting
 import com.ks.streamflix.server.plugin.fileBytes
+import java.net.InetAddress
 import java.nio.file.Files
 
 /**
@@ -25,8 +27,13 @@ class BrowserRemotePlugin internal constructor(
     private val clock: () -> Long,
     private val checkMillis: Long,
     private val iterations: Int,
+    private val lookup: (String) -> List<InetAddress>,
+    private val ownAddresses: () -> List<InetAddress>,
 ) : ServerPlugin {
-    constructor() : this(Trains.B, Trains.D, { AcmeAuthority() }, ::localAddresses, System::currentTimeMillis, 60_000, Passwords.DEFAULT_ITERATIONS)
+    constructor() : this(
+        Trains.B, Trains.D, { AcmeAuthority() }, ::localAddresses, System::currentTimeMillis, 60_000, Passwords.DEFAULT_ITERATIONS,
+        { InetAddress.getAllByName(it).toList() }, ::interfaceAddresses,
+    )
 
     override val id = "browser-remote"
 
@@ -56,7 +63,7 @@ class BrowserRemotePlugin internal constructor(
             { name, certificate ->
                 BrowserSite(name.host, certificate, SitePages.SESSION, accounts, SitePages.OPEN_PATHS, SitePages.PATHS) { site.routes(this) }
             },
-            clock, checkMillis,
+            clock, checkMillis, lookup, ownAddresses,
         )
         service = remote
         this.accounts = accounts

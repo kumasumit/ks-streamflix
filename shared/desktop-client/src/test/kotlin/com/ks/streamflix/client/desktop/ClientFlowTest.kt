@@ -129,7 +129,7 @@ class ClientFlowTest {
             val settings = MemorySettings()
             val engine = engine()
             try {
-                val vm = AppViewModel(DesktopClientHost("test", settings, engine, "Test computer"), clientPlugins(), trainB = true)
+                val vm = AppViewModel(DesktopClientHost("test", settings, engine, "Test computer"), clientPlugins(), trainB = true, qr = true)
                 waitFor("connect screen") { vm.state.value.screen == Screen.Connect }
                 vm.openPairingLink(link.encode(dev = false))
                 assertEquals(Screen.PairLink::class, vm.state.value.screen::class)

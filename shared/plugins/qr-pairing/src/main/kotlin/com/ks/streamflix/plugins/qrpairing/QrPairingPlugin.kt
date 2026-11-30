@@ -1,5 +1,6 @@
 package com.ks.streamflix.plugins.qrpairing
 
+import com.ks.streamflix.api.Flags
 import com.ks.streamflix.api.QrPairingApi
 import com.ks.streamflix.api.QrProve
 import com.ks.streamflix.api.Trains
@@ -14,10 +15,10 @@ import io.ktor.server.routing.post
 /**
  * Plugin `qr-pairing` (phase 2, train B; specs/qr-pairing.md): a dashboard page on the server
  * computer shows a QR code, and phones and desktop apps pair with it over the home network. Without
- * the train it adds nothing: no route, no page, no link.
+ * the train and the QR flag ([Flags.QR], off in every build) it adds nothing: no route, no page, no link.
  */
 class QrPairingPlugin(
-    private val enabled: Boolean = Trains.B,
+    private val enabled: Boolean = Trains.B && Flags.QR,
     private val clock: () -> Long = System::currentTimeMillis,
     private val addresses: () -> List<String> = ::localAddresses,
 ) : ServerPlugin {

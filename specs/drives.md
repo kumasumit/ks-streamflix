@@ -1,7 +1,7 @@
 ---
 type: Specification
 title: Drives, moved servers and network shares
-description: "Phase 2, build flag C: Locate Drive on the dashboard, the note about network shares, what the Windows firewall rule still needs, and how drives are validated."
+description: "Phase 2, build flag C: Locate Drive on the dashboard, the note about network shares, and how drives are validated."
 tags: [storage, drives, restore, phase-2, flag-c]
 ---
 
@@ -25,14 +25,9 @@ For a library folder that cannot be found: after a move between Windows and macO
 
 The add-library form says that shares may not report changes and are looked at every 6 hours (`folder-watch`), and the folder browser says when the folder shown is a share. Detection uses only the JDK: on macOS the file system type (SMB, NFS, AFP, WebDAV and the like); on Windows only `\\server\share` paths. **A share mapped to a Windows drive letter is not detected** (it reports NTFS); the general note covers it.
 
-## Windows firewall rule: not built
+## Windows firewall rule
 
-The installer adds no rule, with the flag on or off ([constraints](constraints.md)). It cannot be done with a setting of this repository's build:
-
-- Compose's MSI packaging runs `jpackage`, which has no firewall option. It passes its own `--resource-dir`, so a rule needs a replacement of jpackage's WiX source `main.wxs` for JDK 17, copied into that folder by a build step that only flag C adds.
-- In it: a checkbox in the installer, unticked, that sets a property; elevated custom actions that add the rule only when it is set (`netsh advfirewall firewall add rule … dir=in action=allow program="[INSTALLDIR]<app>.exe" profile=private`, TCP and UDP) and remove it on uninstall. A silent install adds nothing; DEV and production name their own rule. Never the public or domain profile.
-- Needed first: a decision on keeping a copy of the JDK's template (GPL-2.0 with the Classpath exception); the template and the WiX extensions jpackage allows, read on a Windows JDK (not checked: this Mac's JDK holds neither); a Windows machine to try the dialog, and CI checks that a silent install adds no rule and an uninstall leaves none. The shared release workflow runs the same Gradle task and should need no change (not checked).
-- The alternative, if the orchestrator prefers it: the server app asks on its first start and adds the rule through a Windows administrator prompt. That is not the installer, so the plan would change.
+Not an installer step: the server app asks on its first start ([Windows firewall rule](windows-firewall.md)).
 
 ## Validation
 

@@ -106,8 +106,8 @@ class QrPairFlowTest {
         }
     }
 
-    private fun app(settings: SettingsStore = MemorySettings(), pairing: Pairing = Pairing(), tv: Boolean = false, dev: Boolean = false, trainB: Boolean = true) =
-        AppViewModel(Host(settings, pairing, tv, dev), emptyList(), trainB = trainB)
+    private fun app(settings: SettingsStore = MemorySettings(), pairing: Pairing = Pairing(), tv: Boolean = false, dev: Boolean = false, trainB: Boolean = true, qr: Boolean = true) =
+        AppViewModel(Host(settings, pairing, tv, dev), emptyList(), trainB = trainB, qr = qr)
 
     private fun AppViewModel.screen() = state.value.screen
 
@@ -172,8 +172,8 @@ class QrPairFlowTest {
         assertEquals(Screen.Pair, vm.screen())
     }
 
-    @Test fun aTvAndABuildWithoutTheTrainTakeNoLinks() = withServer { server ->
-        for (vm in listOf(app(tv = true), app(trainB = false))) {
+    @Test fun aTvAndABuildWithoutTheTrainOrTheFlagTakeNoLinks() = withServer { server ->
+        for (vm in listOf(app(tv = true), app(trainB = false), app(qr = false))) {
             waitFor("connect") { vm.screen() == Screen.Connect }
             assertEquals(false, vm.pairsByLink)
             vm.openPairingLink(server.link().encode(dev = false))

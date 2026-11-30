@@ -32,6 +32,8 @@ concurrency:
 
 env:
   TRAINS: A,B,C,D
+  # Features with their own switch, so their tests run here: QR pairing (off in every build).
+  FLAGS: QR
 
 jobs:
   linux:
@@ -59,7 +61,7 @@ jobs:
         timeout-minutes: 10
         run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg
       - name: Every check, flags on
-        run: ./gradlew --no-daemon -Pstreamflix.trains=$TRAINS check :mobile:android:assembleDebug :tv:google-tv:assembleDebug
+        run: ./gradlew --no-daemon -Pstreamflix.trains=$TRAINS -Pstreamflix.flags=$FLAGS check :mobile:android:assembleDebug :tv:google-tv:assembleDebug
 
   macos:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
@@ -90,7 +92,7 @@ jobs:
         env:
           STREAMFLIX_FFMPEG_CACHE: ${{ runner.temp }}/ffmpeg-cache
         run: >-
-          ./gradlew --no-daemon -Pstreamflix.trains=$TRAINS
+          ./gradlew --no-daemon -Pstreamflix.trains=$TRAINS -Pstreamflix.flags=$FLAGS
           :desktop:mac:createReleaseDistributable :desktop:mac:checkAppleSiliconOnlyRelease
           :desktop:mac:client:vlcPluginCacheRelease :desktop:mac:client:checkAppleSiliconOnlyRelease
       - name: FFmpeg, to make the test films
@@ -101,7 +103,7 @@ jobs:
           STREAMFLIX_FFMPEG_CACHE: ${{ runner.temp }}/ffmpeg-cache
           STREAMFLIX_REQUIRE_PLAYBACK: "1"
         run: >-
-          ./gradlew --no-daemon -Pstreamflix.trains=$TRAINS
+          ./gradlew --no-daemon -Pstreamflix.trains=$TRAINS -Pstreamflix.flags=$FLAGS
           :shared:server:test :shared:client:desktopTest :desktop:mac:test
           :shared:secrets:test :shared:plugins:tmdb:test :shared:plugins:network-admin:test :shared:plugins:backup:test :shared:plugins:remote-access:test :shared:plugins:browser-remote:test
           :shared:desktop-client:check :desktop:mac:client:check
@@ -138,7 +140,7 @@ jobs:
         env:
           STREAMFLIX_FFMPEG_CACHE: ${{ runner.temp }}/ffmpeg-cache
         run: >-
-          ./gradlew --no-daemon -Pstreamflix.trains=$TRAINS
+          ./gradlew --no-daemon -Pstreamflix.trains=$TRAINS -Pstreamflix.flags=$FLAGS
           :desktop:windows:createReleaseDistributable :desktop:windows:client:vlcPluginCacheRelease
       # A full FFmpeg only to make the test films; kept, as the package feed is not always there.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -165,7 +167,7 @@ jobs:
           STREAMFLIX_FFMPEG_CACHE: ${{ runner.temp }}/ffmpeg-cache
           STREAMFLIX_REQUIRE_PLAYBACK: "1"
         run: >-
-          ./gradlew --no-daemon -Pstreamflix.trains=$TRAINS
+          ./gradlew --no-daemon -Pstreamflix.trains=$TRAINS -Pstreamflix.flags=$FLAGS
           :shared:server:test :shared:client:desktopTest :desktop:windows:test
           :shared:secrets:test :shared:plugins:tmdb:test :shared:plugins:network-admin:test :shared:plugins:backup:test :shared:plugins:remote-access:test :shared:plugins:browser-remote:test
           :shared:desktop-client:check :desktop:windows:client:check

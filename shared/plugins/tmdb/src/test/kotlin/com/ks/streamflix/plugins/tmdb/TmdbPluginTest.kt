@@ -10,7 +10,6 @@ import com.ks.streamflix.api.TmdbApi
 import com.ks.streamflix.api.TmdbSettings
 import com.ks.streamflix.api.TmdbSettingsUpdate
 import com.ks.streamflix.secrets.FakeStore
-import com.ks.streamflix.secrets.ProtectedSecrets
 import com.ks.streamflix.server.TestServer
 import com.ks.streamflix.server.mediaFolder
 import com.sun.net.httpserver.HttpServer
@@ -42,21 +41,14 @@ class TmdbPluginTest {
         val session = server(false) { it.setupOwner(); it.settings(TmdbSettingsUpdate(true, "test-key-123")); it.token }
         fun <T> signedIn(secure: Boolean, block: TestServer.() -> T) = server(secure) { it.token = session; it.block() }
 
-        assertTrue(signedIn(true) { settings().hasKey })
-        assertTrue("test-key-123" in file.readText(), "kept until the explicit step")
-        assertTrue(store.entries.values.any { it.decodeToString() == "test-key-123" })
-
-        val marker = Files.createFile(data.resolve(ProtectedSecrets.REMOVE_PLAIN))
+        // The first start with the store moves the key: it leaves the settings file.
         assertTrue(signedIn(true) { settings().hasKey })
         assertFalse("test-key-123" in file.readText())
+        assertTrue(store.entries.values.any { it.decodeToString() == "test-key-123" })
         // A change without a new key keeps the stored one.
         assertTrue(signedIn(true) { settings(TmdbSettingsUpdate(false)).hasKey })
         assertTrue(signedIn(true) { settings().hasKey })
         assertFalse("test-key-123" in file.readText())
-
-        Files.delete(marker)
-        assertTrue(signedIn(true) { settings().hasKey })
-        assertTrue(signedIn(false) { settings().hasKey }, "a build without the store has the key again")
     }
 
     @Test fun offUntilTurnedOnThenFillsDetailsAndPosters() {

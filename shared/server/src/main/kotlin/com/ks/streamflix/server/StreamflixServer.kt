@@ -41,7 +41,7 @@ data class ServerConfig(
     val passwordIterations: Int = Passwords.DEFAULT_ITERATIONS,
     /** A DEV build's server (specs/dev-variant.md). */
     val dev: Boolean = false,
-    /** Where keys are also kept (phase 2, train B; specs/secure-storage.md); null: files only. */
+    /** Where keys are moved to (phase 2, train B; specs/secure-storage.md); null: files only. */
     val secureStore: SecureStore? = null,
     /**
      * Phase 2, train D (specs/remote-listener.md): the remote listener a plugin may open, lockouts
@@ -49,6 +49,8 @@ data class ServerConfig(
      */
     val trainD: Boolean = Trains.D,
     val remoteLimits: com.ks.streamflix.server.http.RemoteLimits = com.ks.streamflix.server.http.RemoteLimits(),
+    /** The time stream keys expire by; tests move it. */
+    val streamClock: () -> Long = System::currentTimeMillis,
 ) {
     companion object {
         const val DEFAULT_PORT = 8742
@@ -71,9 +73,9 @@ class StreamflixServer(private val config: ServerConfig, plugins: List<ServerPlu
     val streaming: com.ks.streamflix.server.domain.StreamActivity
     /** The server's name, shown by clients. */
     val name: String get() = core.serverName.current
-    private val secrets = config.secureStore?.let { ProtectedSecrets(it, config.dataDir) }
-    /** True when the system's secure store failed in this run: the keys are where they were. */
-    val secureStoreUnavailable: Boolean get() = secrets?.unavailable == true
+    private val secrets = config.secureStore?.let { ProtectedSecrets(it) }
+    /** True when the system's secure store failed in this run, or a key could not be moved into it. */
+    val secureStoreFailed: Boolean get() = secrets?.failed == true
     private fun pluginDir(id: String) = config.dataDir.resolve("plugins").resolve(id)
     /** What the plugins hold open from before the core opened the data folder. */
     private val prepared = mutableListOf<AutoCloseable>()
@@ -100,7 +102,7 @@ class StreamflixServer(private val config: ServerConfig, plugins: List<ServerPlu
             strings = Strings(listOf("common", "core") + ids)
             val serverName = com.ks.streamflix.server.domain.ServerName(config.dataDir.resolve("server-name"), config.name)
             val pairing = com.ks.streamflix.server.domain.PairingService(auth, identity.id, { serverName.current }, hardened = config.trainD)
-            core = Core(auth, libraries, StreamKeys(config.dataDir.resolve("stream-key"), secrets = secrets), DetailsService(config.dataDir.resolve("cache/images")), pairing, serverName, secrets, identity.certificateSha256, identity, config.trainD) { ServerInfo(serverName.current, config.version, setupNeeded = auth.setupNeeded(), dev = config.dev, serverId = identity.id, port = networkPort) }
+            core = Core(auth, libraries, StreamKeys(config.dataDir.resolve("stream-key"), config.streamClock, secrets), DetailsService(config.dataDir.resolve("cache/images")), pairing, serverName, secrets, identity.certificateSha256, identity, config.trainD) { ServerInfo(serverName.current, config.version, setupNeeded = auth.setupNeeded(), dev = config.dev, serverId = identity.id, port = networkPort) }
             streaming = core.streaming
             if (config.trainD) {
                 core.remote = com.ks.streamflix.server.http.RemoteListener(

@@ -39,7 +39,7 @@ In `backups/` in the data folder, readable by this user only: `daily-…` (check
 On the server computer only (dashboard, administrator; never on the home network): a kept backup or an uploaded file.
 
 1. **Check**, beside the data: format, app, DEV or PROD, checksums, passphrase, only known paths, database integrity, foreign keys, no triggers or views, schema not newer; older databases are migrated there. Any failure changes nothing.
-2. **Preview and confirm.** Data is replaced, not merged. A file with the identity also needs "the old server is shut down".
+2. **Preview and confirm.** Data is replaced, not merged. A file with the identity also needs "the old server is shut down". A file without it says **"Devices will need to pair again"** before anything changes, and points to the encrypted export, which keeps them paired ([Phase 2](plan-phase2.md), B3).
 3. **Apply at the next start**, before anything opens the data: a `before-restore` backup, then the files change places, recorded in `restore/journal.json`. If that backup cannot be made (damaged data), the replaced files are kept in `backups/replaced-…`.
 4. The replaced data is kept until the server **starts cleanly**. An interrupted or failed apply, or a start that does not finish, puts it back at once or at the next start (also if the cause was something else, such as a port in use; restore again then).
 
@@ -53,7 +53,7 @@ On the server computer only (dashboard, administrator; never on the home network
 
 ## Secure store
 
-References (`*.sealed`) are never copied. A restore sets the old ones aside and writes plain, owner-only files, which this computer's store seals at that start ([secure storage](secure-storage.md)); with `remove-plain-keys` in the folder the plain copies are then removed. Copy a server with the export, not by copying its data folder.
+References (`*.sealed`) are never copied. A restore sets the old ones aside and writes plain, owner-only files, which a build with flag B moves into this computer's store at that start, removing the files once they read back ([secure storage](secure-storage.md)). Copy a server with the export, not by copying its data folder.
 
 ## Limits and decisions to confirm
 

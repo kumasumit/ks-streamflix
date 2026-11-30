@@ -86,6 +86,17 @@ import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.net.URI
 import java.nio.file.Path
+import androidx.compose.runtime.rememberCoroutineScope
+import com.ks.streamflix.client.FirewallRule
+import com.ks.streamflix.client.resources.client_desktop_firewall_add
+import com.ks.streamflix.client.resources.client_desktop_firewall_added
+import com.ks.streamflix.client.resources.client_desktop_firewall_no
+import com.ks.streamflix.client.resources.client_desktop_firewall_not_added
+import com.ks.streamflix.client.resources.client_desktop_firewall_question
+import com.ks.streamflix.client.resources.client_desktop_firewall_waiting
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * The macOS and Windows app: starts the server, then opens the window with the server's address
@@ -105,7 +116,7 @@ fun runDesktopApp(args: Array<String>, dataDir: Path, serverPlugins: List<Server
     // The window's own credential (phase 2, train B) is kept as the server's keys are.
     val prefs = PrefsSettings()
     val settings = options.config.secureStore?.let { store ->
-        ProtectedSettings(prefs, ProtectedSecrets(store, options.config.dataDir), options.config.dataDir.resolve("window"))
+        ProtectedSettings(prefs, ProtectedSecrets(store), options.config.dataDir.resolve("window"))
     } ?: prefs
     // The first time, the app connects to this computer's own server; an address saved before 1.5
     // (the home-network port, now TLS only) moves to the loopback listener.
@@ -217,7 +228,8 @@ fun runDesktopApp(args: Array<String>, dataDir: Path, serverPlugins: List<Server
                 onPreviewKeyEvent = { e -> e.type == KeyEventType.KeyDown && e.key == Key.Escape && vm.back() },
             ) {
                 StreamflixApp(vm, header = {
-                    ServerCard(if (loopbackOnly) listOf(local) else addresses, server.secureStoreUnavailable) { server.dashboardLink() }
+                    system.firewall?.let { FirewallCard(it) }
+                    ServerCard(if (loopbackOnly) listOf(local) else addresses, server.secureStoreFailed) { server.dashboardLink() }
                 })
             }
         }
@@ -270,6 +282,45 @@ private object TrayIcon : Painter() {
         )
     }
 }
+
+/** Windows, on the first start: whether to add a firewall rule for private networks (specs/plan-phase2.md, B7). */
+@Composable
+private fun FirewallCard(rule: FirewallRule) {
+    // null: not asked (any more); otherwise the question, the wait, or what became of it.
+    var step by remember { mutableStateOf(if (rule.askNow) FirewallStep.ASK else null) }
+    val shown = step ?: return
+    val scope = rememberCoroutineScope()
+    Column(
+        Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outline, CardShape).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            stringResource(
+                when (shown) {
+                    FirewallStep.ASK -> Res.string.client_desktop_firewall_question
+                    FirewallStep.WAIT -> Res.string.client_desktop_firewall_waiting
+                    FirewallStep.ADDED -> Res.string.client_desktop_firewall_added
+                    FirewallStep.NOT_ADDED -> Res.string.client_desktop_firewall_not_added
+                },
+            ),
+        )
+        if (shown == FirewallStep.ASK) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(modifier = Modifier.focusRing(), onClick = {
+                    step = FirewallStep.WAIT
+                    scope.launch { step = if (withContext(Dispatchers.IO) { rule.add() }) FirewallStep.ADDED else FirewallStep.NOT_ADDED }
+                }) { Text(stringResource(Res.string.client_desktop_firewall_add)) }
+                OutlinedButton(modifier = Modifier.focusRing(), onClick = {
+                    rule.decline()
+                    step = null
+                }) { Text(stringResource(Res.string.client_desktop_firewall_no)) }
+            }
+        }
+    }
+    Spacer(Modifier.height(16.dp))
+}
+
+private enum class FirewallStep { ASK, WAIT, ADDED, NOT_ADDED }
 
 @Composable
 private fun ServerCard(addresses: List<String>, keysUnprotected: Boolean, dashboardLink: () -> String) {

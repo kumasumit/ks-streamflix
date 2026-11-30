@@ -1,6 +1,8 @@
 package com.ks.streamflix.plugins.browserremote
 
 import com.ks.streamflix.secrets.SecretUnavailableException
+import com.ks.streamflix.server.domain.internetAddress
+import com.ks.streamflix.server.http.literalAddress
 import com.ks.streamflix.server.http.BrowserCertificate
 import com.ks.streamflix.server.http.BrowserListener
 import com.ks.streamflix.server.plugin.RemoteSwitch
@@ -19,8 +21,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.net.InetAddress
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -41,6 +45,9 @@ internal class BrowserRemote(
     private val clock: () -> Long,
     /** How often the certificate is looked at; 0: only when asked (tests). */
     private val checkMillis: Long,
+    /** The name service, and this computer's own addresses: for the check before an order ([nameProblem]). */
+    private val lookup: (String) -> List<InetAddress>,
+    private val ownAddresses: () -> List<InetAddress>,
 ) : RemoteSwitch, AutoCloseable {
     @Serializable
     data class Saved(
@@ -48,6 +55,8 @@ internal class BrowserRemote(
         val name: String? = null,
         val port: Int? = null,
         val challengePort: Int? = null,
+        /** The internet address as the administrator typed it, or null. */
+        val address: String? = null,
         /** When the administrator accepted the authority's terms. */
         val termsAccepted: Long? = null,
         val lastTry: Long? = null,
@@ -113,12 +122,14 @@ internal class BrowserRemote(
 
     /**
      * Turns it on for [typed] (a name or address, with the public port when it is not 443), once
-     * [accepted] says the administrator accepts the authority's terms. Returns an error key, or
-     * null; the certificate is then ordered in the background.
+     * [accepted] says the administrator accepts the authority's terms. [address] is the internet
+     * address, if the administrator knows it. Returns an error key, or null; the certificate is then
+     * ordered in the background.
      */
     @Synchronized
-    fun turnOn(typed: String, port: Int, challengePort: Int, accepted: Boolean): String? {
+    fun turnOn(typed: String, port: Int, challengePort: Int, accepted: Boolean, address: String = ""): String? {
         val name = CertName.parse(typed) ?: return "browser.error.name"
+        val internet = address.trim().ifEmpty { null }?.let { literalAddress(it)?.takeIf(::internetAddress)?.hostAddress ?: return "browser.error.address" }
         if (port !in 1..65_535 || challengePort !in 1..65_535 || port == challengePort) return "browser.error.ports"
         if (!accepted) return "browser.error.terms"
         val now = clock()
@@ -128,7 +139,7 @@ internal class BrowserRemote(
         val next = if (saved.failures > 0 && last != null) last + MANUAL_SPACING else 0
         return try {
             save(saved.copy(enabled = true, name = name.toString(), port = port, challengePort = challengePort,
-                termsAccepted = now, nextTry = next, error = null, detail = null))
+                address = internet, termsAccepted = now, nextTry = next, error = null, detail = null))
             if (checkMillis > 0) scope.launch { look() }
             null
         } catch (_: java.io.IOException) {
@@ -186,6 +197,13 @@ internal class BrowserRemote(
     }
 
     private suspend fun order(mine: Int, name: CertName) {
+        // Before the authority hears of it: does the name lead here? Nothing counts against the next order.
+        val typed = saved.address?.let(::literalAddress)
+        val problem = withContext(Dispatchers.IO) { nameProblem(name, typed, ownAddresses(), lookup) }
+        if (problem != null) {
+            refuse(mine, problem)
+            return
+        }
         try {
             synchronized(this) {
                 if (mine != generation) return
@@ -272,6 +290,14 @@ internal class BrowserRemote(
         System.err.println("The certificate for browser remote access could not be had ($error)${detail?.let { ": $it" } ?: ""}")
     }
 
+    /** The name does not lead here: said on the page, and looked up again soon. */
+    @Synchronized
+    private fun refuse(mine: Int, problem: NameProblem) {
+        if (mine != generation) return
+        runCatching { save(saved.copy(nextTry = clock() + CHECK_SPACING, error = problem.error, detail = problem.detail.take(MAX_DETAIL))) }
+        System.err.println("No certificate was asked for: the name for browser remote access does not lead here (${problem.error})")
+    }
+
     private fun save(value: Saved) {
         com.ks.streamflix.secrets.ProtectedSecrets.replace(file, json.encodeToString(Saved.serializer(), value).toByteArray())
         saved = value
@@ -283,6 +309,8 @@ internal class BrowserRemote(
         const val SPACING = HOUR
         /** The shortest time between a failed order and one asked for at the computer. */
         const val MANUAL_SPACING = 15L * 60 * 1000
+        /** After a name that did not lead here, before it is looked up again. */
+        const val CHECK_SPACING = 5L * 60 * 1000
         const val LONGEST_BACKOFF = 12 * HOUR
         private const val MAX_DETAIL = 400
         /** An authority's clock may be a little ahead of this computer's. */

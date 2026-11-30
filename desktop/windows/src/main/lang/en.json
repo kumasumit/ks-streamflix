@@ -1,0 +1,9 @@
+{
+  "firewall.title": "Windows Firewall",
+  "firewall.intro": "A rule lets phones and TVs on your home network reach this server (TCP port {port} and UDP port {discovery}). It is for private networks only, never public or domain ones, and StreamFlix removes no rule. Windows asks for administrator permission on this computer.",
+  "firewall.added": "The rule was added.",
+  "firewall.none": "StreamFlix hasn’t added the rule.",
+  "firewall.failed": "The rule wasn’t added: permission was refused, or Windows reported an error.",
+  "firewall.add": "Add the rule",
+  "firewall.public": "The rule doesn’t apply while Windows treats your home network as public. Set that network to private in Windows."
+}

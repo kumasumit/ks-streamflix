@@ -1,4 +1,6 @@
 # 2026-11-30
+* **Added**: [Windows firewall rule](windows-firewall.md) (decision B7); [Drives](drives.md) and [Constraints](constraints.md) follow.
+* **Update**: decisions B1 to B4 and B6 are built: [Media server plan](media-server-plan.md) and [Playback engine](playback-engine.md) (conversion files need a credential or key), [Secure storage](secure-storage.md) and [Desktop client](desktop-client.md) (plain files removed), [Backup and restore](backup-restore.md), [Browser remote](browser-remote.md) (name check), [Pairing by QR code](qr-pairing.md) (its own flag), [Validation evidence](validation.md) (V7, B1, B6) and [Progress](progress.md).
 * **Update**: [Phase 2](plan-phase2.md): decisions B1 to B5 during the build (orchestrator).
 * **Added**: [Validation evidence](validation.md), part of train 2E: 52 lines, 14 passed by automated test, none by a device check alone, 38 open.
 * **Update**: [Overview](overview.md), [Media server plan](media-server-plan.md) and the README match the code (Netty, SQLDelight, bundled FFmpeg, the playback engine, pairing, platform tags, phase 2 behind flags).

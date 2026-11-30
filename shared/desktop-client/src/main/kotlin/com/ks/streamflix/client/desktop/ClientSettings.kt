@@ -33,7 +33,7 @@ class ClientSettings(private val plain: SettingsStore, private val credential: P
 /** The client's settings in [dataDir]; with [store], the credentials are also kept there (specs/secure-storage.md). */
 fun clientSettings(plain: SettingsStore, dataDir: Path, store: SecureStore?): SettingsStore {
     val files = ClientSettings(plain, PrivateFile(dataDir.resolve("credential")))
-    return if (store == null) files else ProtectedSettings(files, ProtectedSecrets(store, dataDir), dataDir.resolve("sealed"))
+    return if (store == null) files else ProtectedSettings(files, ProtectedSecrets(store), dataDir.resolve("sealed"))
 }
 
 /** A small file only its owner can read: mode 0600 in a 0700 folder, on Windows an owner-only access list. */

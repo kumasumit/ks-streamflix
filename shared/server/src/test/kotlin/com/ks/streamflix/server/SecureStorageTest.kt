@@ -22,66 +22,61 @@ class SecureStorageTest {
     private val store = FakeStore()
     private val reports = mutableListOf<String>()
 
-    private fun secrets() = ProtectedSecrets(store, dir) { reports += it }
+    private fun secrets() = ProtectedSecrets(store) { reports += it }
     private fun protectedId() = ServerIdentity.loadOrCreate(folder, secrets()).id
     /** A build that does not know the secure store. */
     private fun plainId() = ServerIdentity.loadOrCreate(folder).id
     private fun files() = Files.walk(dir).use { all -> all.filter(Files::isRegularFile).toList() }
         .associate { dir.relativize(it).toString() to Files.readAllBytes(it).toList() }
 
-    @Test fun theIdentityStaysTheSameBeforeWithAndAfterTheStore() {
+    private fun holds(text: String) = files().values.any { text in it.toByteArray().decodeToString() }
+
+    @Test fun thePasswordIsMovedAndTheIdentityStaysTheSame() {
         val id = plainId()
         val original = Files.readString(password)
         assertEquals(id, protectedId())
-        assertEquals(original, Files.readString(password))
+        assertFalse(holds(original), "no file holds the password")
         assertEquals(listOf(original), store.entries.values.map { it.decodeToString() })
-        assertEquals(id, plainId())
+        assertEquals(id, protectedId())
+        assertTrue(reports.isEmpty())
     }
 
-    @Test fun anIdentityMadeWithTheStoreOpensWithoutIt() {
+    @Test fun anIdentityMadeWithTheStoreKeepsItsPasswordOnlyThere() {
         val id = protectedId()
-        assertEquals(1, store.entries.size)
-        assertEquals(id, plainId())
+        val kept = store.entries.values.single().decodeToString()
+        assertFalse(holds(kept))
+        assertEquals(id, protectedId())
     }
 
-    @Test fun afterRemovingThePlainPasswordNothingCanReplaceTheIdentity() {
+    @Test fun afterTheMoveNothingCanReplaceTheIdentity() {
         val id = plainId()
-        val original = Files.readString(password)
-        val marker = Files.createFile(dir.resolve(ProtectedSecrets.REMOVE_PLAIN))
         assertEquals(id, protectedId())
-        assertTrue(files().values.none { original in it.toByteArray().decodeToString() }, "no file holds the password")
-        assertEquals(id, protectedId())
-
         // A build without the store, and a locked store: both stop, and neither changes a file.
         val before = files()
         assertFailsWith<Exception> { plainId() }
         store.locked = true
         assertFailsWith<SecretUnavailableException> { protectedId() }
         assertEquals(before, files())
-
-        // Undone: the password is back and the older build starts with the same identity.
         store.locked = false
-        Files.delete(marker)
+        assertEquals(id, protectedId())
+    }
+
+    @Test fun aLockedStoreLeavesTheFileAndSaysSo() {
+        val id = plainId()
+        val original = Files.readString(password)
+        store.locked = true
         assertEquals(id, protectedId())
         assertEquals(original, Files.readString(password))
+        assertEquals(1, reports.size)
+        assertFalse(original in reports.single())
         assertEquals(id, plainId())
     }
 
-    @Test fun aLockedStoreLeavesAServerWorkingAndSaysSo() {
-        val id = plainId()
-        store.locked = true
-        assertEquals(id, protectedId())
-        assertEquals(1, reports.size)
-        assertFalse(Files.readString(password) in reports.single())
-    }
-
-    @Test fun theStreamSecretIsKeptAndANewOneNeverOverwritesAnUnreadableOne() {
+    @Test fun theStreamSecretIsMovedAndANewOneNeverOverwritesAnUnreadableOne() {
         val file = dir.resolve("stream-key")
         val first = StreamKeys(file)
         val (key, _) = first.create(7, StreamKeys.Holder.OfDevice(1))
         fun opens() = StreamKeys(file, secrets = secrets()).holderOf(7, key) != null
-        assertTrue(opens())
-        val marker = Files.createFile(dir.resolve(ProtectedSecrets.REMOVE_PLAIN))
         assertTrue(opens())
         assertFalse(Files.exists(file))
         val kept = store.entries.values.single().copyOf()
@@ -90,12 +85,10 @@ class SecureStorageTest {
         assertFalse(Files.exists(file))
         store.locked = false
         assertContentEquals(kept, store.entries.values.single())
-        Files.delete(marker)
         assertTrue(opens())
-        assertTrue(StreamKeys(file).holderOf(7, key) != null)
     }
 
-    @Test fun aPairedDeviceStaysPairedAcrossBothBuilds() {
+    @Test fun aPairedDeviceStaysPairedThroughTheMove() {
         fun server(secure: Boolean) = StreamflixServer(
             ServerConfig(dataDir = dir, port = 0, host = "127.0.0.1", name = "test", passwordIterations = 1_000, secureStore = store.takeIf { secure }),
             emptyList(),
@@ -107,13 +100,14 @@ class SecureStorageTest {
             first.auth.addDevice(owner.id, "TV").second
         }
         first.close()
-        for (secure in listOf(true, false, true)) {
-            server(secure).use {
+        repeat(2) {
+            server(secure = true).use {
                 assertEquals(id, it.identity.id)
                 assertTrue(kotlinx.coroutines.runBlocking { it.auth.principal(credential) } != null)
-                assertFalse(it.secureStoreUnavailable)
+                assertFalse(it.secureStoreFailed)
             }
         }
         assertEquals(2, store.entries.size, "the key store's password and the stream-link secret")
+        assertFalse(Files.exists(dir.resolve("stream-key")))
     }
 }

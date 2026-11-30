@@ -37,6 +37,9 @@ interface DesktopSystem {
     /** Keeps the computer from going to sleep while [on] (the display may still turn off). */
     fun keepAwake(on: Boolean)
 
+    /** A firewall rule the app can offer to add (Windows); null where there is none to offer. */
+    val firewall: FirewallRule? get() = null
+
     companion object {
         /** The launcher of the installed app (set by jpackage), or null when run from source. */
         fun installedLauncher(): String? = System.getProperty("jpackage.app-path")?.takeIf { it.isNotBlank() }
@@ -44,6 +47,18 @@ interface DesktopSystem {
         /** The command-line flag a start at login passes: the server starts without its window. */
         const val BACKGROUND_FLAG = "--background"
     }
+}
+
+/** The firewall rule of a system that has one to offer (specs/plan-phase2.md, B7). */
+interface FirewallRule {
+    /** True until the owner has answered. */
+    val askNow: Boolean
+
+    /** Adds it, which may ask for the administrator's permission; false when it was not added. Blocks. */
+    fun add(): Boolean
+
+    /** "No": remembered. */
+    fun decline()
 }
 
 /**

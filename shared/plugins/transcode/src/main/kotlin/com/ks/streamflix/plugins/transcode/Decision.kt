@@ -99,6 +99,18 @@ object Decision {
     fun segmentName(index: Int) = "seg_%05d.m4s".format(index)
 
     /**
+     * [playlist] (as [playlist] writes it) with [key] on every address, the init segment's too: a
+     * player resolves a relative address without the playlist's own query, so each must carry it.
+     */
+    fun keyed(playlist: String, key: String): String = playlist.lineSequence().joinToString("\n") { line ->
+        when {
+            line.startsWith("#EXT-X-MAP:") -> line.replace("init.mp4\"", "init.mp4?key=$key\"")
+            line.isEmpty() || line.startsWith("#") -> line
+            else -> "$line?key=$key"
+        }
+    }
+
+    /**
      * FFmpeg's arguments for an HLS session of [plan] from segment [startIndex] (which begins at
      * [startSeconds]), written into [dir]. Timestamps are shifted back to the item's own, so the
      * segments of every restart line up in one playlist.

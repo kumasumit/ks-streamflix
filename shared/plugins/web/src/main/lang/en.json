@@ -11,6 +11,7 @@
   "web.field.password": "Password",
   "web.signOut": "Sign out",
   "web.libraries.heading": "Libraries",
+  "web.keys.unprotected": "The system’s secure store did not work. Keys that could not be moved are still in files on this computer.",
   "web.libraries.empty": "No libraries yet. Add a folder of movies or series below.",
   "web.libraries.items": {
     "one": "{count} video",

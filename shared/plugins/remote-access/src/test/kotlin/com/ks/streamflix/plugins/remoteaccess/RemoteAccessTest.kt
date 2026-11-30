@@ -697,8 +697,16 @@ class RemoteAccessTest {
             fun play(d: Device, at: String) = d.send("$at${TranscodeApi.playback(item.id)}", "POST", ask).body().decode<PlaybackDecision>()
             val theirs = play(home, s.networkBase)
             val mine = play(device, far)
-            // A player asks for the files with the conversion's ID alone.
+            // A player asks for the files with the key in the address, or with the credential.
             assertEquals(200, device.send("$far${mine.path}", signed = false).statusCode())
+            val init = mine.path.replace("index.m3u8", "init.mp4")
+            assertEquals(200, device.send("$far$init", signed = false).statusCode())
+            assertEquals(200, device.send("$far${init.substringBefore('?')}").statusCode())
+            // The conversion's ID alone is not enough, away or at home.
+            assertEquals(401, device.send("$far${init.substringBefore('?')}", signed = false).statusCode())
+            assertEquals(404, device.send("${s.networkBase}${init.substringBefore('?')}", signed = false).statusCode())
+            // Another conversion's key is not this one's.
+            assertEquals(401, device.send("$far${init.substringBefore('?')}?${theirs.path.substringAfter('?')}", signed = false).statusCode())
             assertEquals(200, home.send("${s.networkBase}${theirs.path}", signed = false).statusCode())
             assertEquals(403, home.send("$far${theirs.path}", signed = false).statusCode())
             assertEquals(403, device.send("$far${theirs.path}").statusCode())

@@ -8,6 +8,9 @@ import com.ks.streamflix.api.TranscodeApi
 import com.ks.streamflix.api.TranscodeStatus
 import com.ks.streamflix.ffmpeg.Ffmpeg
 import com.ks.streamflix.server.domain.DomainException
+import com.ks.streamflix.server.domain.StreamKeys
+import com.ks.streamflix.server.http.sessionToken
+import io.ktor.server.application.ApplicationCall
 import com.ks.streamflix.server.http.SessionPrincipal
 import com.ks.streamflix.server.http.browserVisitor
 import com.ks.streamflix.server.http.isBrowser
@@ -55,8 +58,13 @@ import kotlin.io.path.readText
  * and a request far ahead of it restarts FFmpeg at that segment.
  *
  * At most [maxRunning] sessions run at once; a session nobody has asked for anything for
- * [idleMillis] is stopped and its files deleted. A session id is random (128 bits) and is the only
- * key to its files, like a stream link.
+ * [idleMillis] is stopped and its files deleted.
+ *
+ * A session's ID (random, 128 bits) opens nothing: every playlist and segment request also needs
+ * who the conversion was made for. A paired device sends its credential, or the playlist and segment
+ * addresses carry a key for that device and conversion, which expires as a stream link does
+ * ([com.ks.streamflix.server.domain.StreamKeys]; each request renews it). A browser on the server
+ * computer or on the browser listener sends its sign-in's cookie.
  */
 class TranscodePlugin(
     private val ffmpeg: Ffmpeg = Ffmpeg.locate(),
@@ -114,9 +122,11 @@ class TranscodePlugin(
         context.core.auth.onDevicesRevoked { ids -> sessions.values.filter { it.deviceId in ids }.forEach { stop(it.id) } }
         val libraries = context.core.libraries
 
-        // Also away from home (phase 2, train D). A player fetches a session's files with its ID alone.
+        // Also away from home (phase 2, train D). A player asks for the files with its credential or their key.
         context.openToRemote("POST ${TranscodeApi.BASE}/items/{id}/playback", "DELETE ${TranscodeApi.BASE}/sessions/{name}")
-        context.openToRemote("GET ${TranscodeApi.BASE}/sessions/{name}/{file}") { sessions[it[0]]?.deviceId }
+        context.openToRemote("GET ${TranscodeApi.BASE}/sessions/{name}/{file}") { values, key ->
+            sessions[values[0]]?.let { keyDevice(context.core, it, key) }
+        }
         // When remote connections end, what was converted for them stops: it would hold a place for nothing.
         context.core.remote?.onEnded { ids ->
             scope.launch { sessions.values.filter { it.remote && (ids == null || it.deviceId in ids) }.forEach { stop(it.id) } }
@@ -159,8 +169,13 @@ class TranscodePlugin(
                         val start = request.startMs.coerceIn(0, duration)
                         val viewer = call.principal<SessionPrincipal>()!!
                         val session = startSession(root, plan, file, starts, Decision.playlist(starts, seconds), indexAt(starts, start / 1000.0), viewer.deviceId, viewer.user.id, id, call.isRemote, call.browserVisitor?.session)
+                        // A device's player may send no header, so its addresses carry a key; a browser sends its cookie.
+                        val key = viewer.deviceId?.let {
+                            val holder = StreamKeys.Holder.OfDevice(it, viewer.user.id.takeIf { context.core.deviceViewers != null })
+                            "?key=" + context.core.streamKeys.createForConversion(session.id, holder)
+                        }.orEmpty()
                         call.respond(
-                            PlaybackDecision(plan.method, "${TranscodeApi.session(session.id)}/index.m3u8", session.id, start, duration, plan.reasons),
+                            PlaybackDecision(plan.method, "${TranscodeApi.session(session.id)}/index.m3u8$key", session.id, start, duration, plan.reasons),
                         )
                     }
                     delete("sessions/{sid}") {
@@ -171,8 +186,8 @@ class TranscodePlugin(
                     }
                 }
             }
-            // The session's files: the id is the key (players fetch these without the app's help). A
-            // device's session answers only while the device is paired, and only on the home network.
+            // The session's files. A device's answer its credential or its key, only while it is paired,
+            // and only from the network; this computer's and a browser's only that sign-in.
             get("${TranscodeApi.BASE}/sessions/{sid}/{file}") {
                 val session = sessions[call.parameters["sid"]] ?: throw DomainException("transcode.error.gone", DomainException.Kind.NOT_FOUND)
                 val visitor = call.browserVisitor
@@ -180,15 +195,20 @@ class TranscodePlugin(
                     // A browser's conversion: only for that sign-in, while it may still see the item.
                     session.browser != null || call.isBrowser ->
                         visitor != null && visitor.session == session.browser && runCatching { context.core.access.item(visitor.user, session.itemId) }.isSuccess
-                    session.deviceId != null -> !call.isLocal && mayWatch(context.core, session.deviceId, session)
-                    else -> call.isLocal
+                    session.deviceId != null -> !call.isLocal && isItsDevice(context.core, session, call) && mayWatch(context.core, session.deviceId, session)
+                    else -> call.isLocal && isItsUser(context.core, session, call.sessionToken())
                 }
                 if (!owned) throw DomainException("transcode.error.gone", DomainException.Kind.NOT_FOUND)
                 session.lastUsed = System.currentTimeMillis()
                 call.response.header(HttpHeaders.CacheControl, "no-cache")
                 val name = call.parameters["file"].orEmpty()
                 context.core.openStreams.track(session.deviceId) { context.core.streaming.serving { when {
-                    name == "index.m3u8" -> call.respondText(session.playlist, ContentType("application", "vnd.apple.mpegurl"))
+                    name == "index.m3u8" -> {
+                        // Asked for with a key: its segment addresses carry it too (a relative address drops the query).
+                        val key = call.request.queryParameters["key"]?.takeIf { keyDevice(context.core, session, it) != null }
+                        val playlist = if (key == null) session.playlist else Decision.keyed(session.playlist, key)
+                        call.respondText(playlist, ContentType("application", "vnd.apple.mpegurl"))
+                    }
                     name == "init.mp4" -> {
                         val init = session.dir.resolve(name)
                         waitFor(session) { init.isRegularFile() && Files.size(init) > 0 }
@@ -222,6 +242,24 @@ class TranscodePlugin(
                 } } }
             }
         }
+    }
+
+    /** The device [key] was made for, when it is a good key for [session] and that is the session's device. */
+    private fun keyDevice(core: Core, session: Session, key: String?): Long? =
+        key?.let { core.streamKeys.holderOfConversion(session.id, it) as? StreamKeys.Holder.OfDevice }
+            ?.deviceId?.takeIf { it == session.deviceId }
+
+    /** Asked by the session's device: with its credential, or, with no credential, its key. */
+    private suspend fun isItsDevice(core: Core, session: Session, call: ApplicationCall): Boolean {
+        // A credential that is sent decides: another device's is refused whatever key comes with it.
+        val token = call.sessionToken() ?: return keyDevice(core, session, call.request.queryParameters["key"]) != null
+        return core.auth.principal(token)?.deviceId == session.deviceId
+    }
+
+    /** Asked by a sign-in, on this computer, of the user who started the session and may still see the item. */
+    private suspend fun isItsUser(core: Core, session: Session, token: String?): Boolean {
+        val found = token?.let { core.auth.principal(it) } ?: return false
+        return found.deviceId == null && found.user.id == session.userId && runCatching { core.access.item(found.user, session.itemId) }.isSuccess
     }
 
     /**

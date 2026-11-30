@@ -54,7 +54,7 @@ internal class ComputerPages(
                 val port = port("port")
                 val challenge = port("challenge")
                 val error = if (port == null || challenge == null) "browser.error.ports"
-                else withContext(Dispatchers.IO) { remote.turnOn(form["name"].orEmpty(), port, challenge, form["terms"] != null) }
+                else withContext(Dispatchers.IO) { remote.turnOn(form["name"].orEmpty(), port, challenge, form["terms"] != null, form["address"].orEmpty()) }
                 if (error == null) call.respondRedirect(HOME) else call.page(error)
             }
             post("$HOME/off") {
@@ -163,6 +163,8 @@ internal class ComputerPages(
         body.append("<form method=post action=\"$HOME/on\">")
         body.append("<label>${t("browser.name")}<input type=text name=name required autocomplete=off autocapitalize=off value=\"${esc(remote.saved.name.orEmpty())}\"></label>")
         body.append("<p class=m>${t("browser.nameHelp")}</p>")
+        body.append("<label>${t("browser.address")}<input type=text name=address autocomplete=off autocapitalize=off value=\"${esc(remote.saved.address.orEmpty())}\"></label>")
+        body.append("<p class=m>${t("browser.addressHelp")}</p>")
         body.append("<label>${t("browser.port")}<input type=text inputmode=numeric name=port required value=\"${remote.port}\"></label>")
         body.append("<label>${t("browser.challengePort")}<input type=text inputmode=numeric name=challenge required value=\"${remote.challengePort}\"></label>")
         body.append("<p>${t("browser.termsIntro")} <a href=\"$TERMS\" target=_blank rel=\"noreferrer noopener\">$TERMS</a></p>")

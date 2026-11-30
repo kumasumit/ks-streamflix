@@ -24,7 +24,7 @@ object LogRedaction {
         // The pages' cookies and the profile session.
         Regex("""((?:__Host-)?sf_(?:session|csrf|admin|remote)[A-Za-z_]*=)[^;,\s"]+""") to "$1$GONE",
         Regex("""(X-StreamFlix-Profile["']?\s*[:=,]\s*\[?)[A-Za-z0-9_-]{8,}""", RegexOption.IGNORE_CASE) to "$1$GONE",
-        // A conversion's ID is the key to its files.
+        // A conversion's ID names its files (its key is covered above).
         Regex("""(plugins/transcode/sessions/)[0-9a-f]{32}""") to "$1$GONE",
         // A QR pairing link carries its one-time secret.
         Regex("""ksstreamflix(?:-dev)?-pair:[^\s"'<>]+""") to GONE,
