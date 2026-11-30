@@ -209,6 +209,8 @@ Built on `dev`, not committed when written ([Phase 2](plan-phase2.md#decisions-d
 
 *Checked* on the Mac: `./gradlew check` with flags off and with A,B,C,D, `ks-suite-check` rehearsal. *Not checked*: any device, emulator, window or browser (the new playlist addresses in the phone, TV and desktop players included), Windows, a real Keychain move, a real certificate or name lookup, `netsh`. *To confirm (orchestrator)*: B4 passes any internet address when none is known here; B7 rules are by port; nothing brings plain key files back after B2.
 
+**Item page (owner, 2026-11-30):** the apps' page of an episode has Play (or Resume), Previous episode and Next episode (the page changes in place; dimmed where there is none), and a Watched box on films and episodes, ticked when watched and settable either way. Not in the browser pages. Not behind a flag: it is in the next DEV candidate.
+
 ## Night checks (2026-11-30)
 
 - **Installed `e361011` build, own test data on the Mac:** photo formats (HEIC included) shown upright without location, originals refused; 10,000 photos scanned in 6.5 s while a video served; drive unplug 12 s, replug 14 s; direct, remux and conversion of an HDR and a Dolby film; a photo-library video served without its location.

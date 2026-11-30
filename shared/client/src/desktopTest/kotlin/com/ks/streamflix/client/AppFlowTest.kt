@@ -86,6 +86,31 @@ class AppFlowTest {
         }
     }
 
+    @Test fun anEpisodesPageStepsToItsNeighboursAndTicksWatched() = TestServer(plugins = listOf(WatchStatePlugin())).use { s ->
+        s.setupOwner()
+        val media = mediaFolder("Show/Season 01/Show S01E01.mp4" to 1000, "Show/Season 01/Show S01E02.mp4" to 1001)
+        runBlocking { s.server.ensureLibrary("Series", LibraryKind.SHOWS, media.toString()).also { s.server.libraries.scan(it.id) } }
+        val settings = MemorySettings().apply { putString(SettingKeys.SERVER, s.base); putString(SettingKeys.TOKEN, s.token) }
+        val vm = AppViewModel(TestHost(settings), listOf(WatchStateClient()))
+        waitFor("home") { vm.state.value.screen == Screen.Home }
+        val (one, two) = vm.state.value.rows.single().items.sortedBy { it.episode }
+        vm.openItem(one)
+        waitFor("the first episode's page") { vm.state.value.nextEpisode?.id == two.id && vm.state.value.watched == false }
+        assertEquals(null, vm.state.value.previousEpisode)
+
+        vm.setWatched(one, true)
+        waitFor("ticked") { vm.state.value.watched == true }
+        vm.setWatched(one, false)
+        waitFor("cleared") { vm.state.value.watched == false }
+
+        vm.openEpisode(two)
+        waitFor("the second episode's page") { vm.state.value.previousEpisode?.id == one.id && vm.state.value.nextEpisode == null }
+        assertEquals(two.id, (vm.state.value.screen as Screen.Detail).item.id)
+        // Back goes where it went before the step, not to the episode before.
+        vm.back()
+        assertEquals(Screen.Home, vm.state.value.screen)
+    }
+
     @Test fun connectSignInBrowsePlayResume() = TestServer(plugins = listOf(WatchStatePlugin())).use { s ->
         s.setupOwner()
         val media = mediaFolder("The Long Road (2019).mp4" to 1000, "Quiet Hills (2008).mkv" to 1000)

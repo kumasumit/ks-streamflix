@@ -51,15 +51,21 @@ data class GuideStep(val prompt: Prompt? = null, val seekTo: Long? = null, val p
  * the last one, for anything but an episode, and when the next one cannot be played now (nothing is
  * jumped over).
  */
-fun nextEpisode(items: List<Item>, current: Item): Item? {
+fun nextEpisode(items: List<Item>, current: Item): Item? = neighbour(items, current, step = 1)
+
+/** The episode before [current], by the same rules as [nextEpisode]. */
+fun previousEpisode(items: List<Item>, current: Item): Item? = neighbour(items, current, step = -1)
+
+private fun neighbour(items: List<Item>, current: Item, step: Int): Item? {
     if (current.kind != ItemKind.EPISODE) return null
     val series = current.series ?: return null
     val order = compareBy<Item>({ it.season ?: 0 }, { it.episode ?: 0 }, { it.title }, { it.id })
-    val episodes = items.filter { it.kind == ItemKind.EPISODE && it.libraryId == current.libraryId && it.series == series }.sortedWith(order)
+    val sorted = items.filter { it.kind == ItemKind.EPISODE && it.libraryId == current.libraryId && it.series == series }.sortedWith(order)
+    val episodes = if (step > 0) sorted else sorted.asReversed()
     // Another copy of the same numbered episode is not the next one.
-    val after = episodes.dropWhile { it.id != current.id }.drop(1)
+    val found = episodes.dropWhile { it.id != current.id }.drop(1)
         .firstOrNull { current.episode == null || it.episode != current.episode || it.season != current.season }
-    return after?.takeIf { it.available }
+    return found?.takeIf { it.available }
 }
 
 /**

@@ -67,6 +67,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import com.ks.streamflix.client.resources.client_item_watched
+import com.ks.streamflix.client.resources.client_item_next_episode
+import com.ks.streamflix.client.resources.client_item_previous_episode
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.alpha
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -599,6 +608,8 @@ private fun SeriesScreen(vm: AppViewModel, state: UiState, screen: Screen.Series
 @Composable
 private fun DetailScreen(vm: AppViewModel, state: UiState, item: Item) {
     val play = remember { FocusRequester() }
+    // Previous or Next was used: the remote stays on that button while the next page loads.
+    var stepping by remember { mutableStateOf(false) }
     Column(Modifier.widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         BackRow(vm, item.series ?: item.title)
         Text(displayTitle(item), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
@@ -618,6 +629,16 @@ private fun DetailScreen(vm: AppViewModel, state: UiState, item: Item) {
             } else {
                 PrimaryButton(stringResource(Res.string.client_item_play), Modifier.focusRequester(play)) { vm.play(item, 0) }
             }
+            if (item.kind == ItemKind.EPISODE) {
+                EpisodeStep(stringResource(Res.string.client_item_previous_episode), state.previousEpisode) { stepping = true; vm.openEpisode(it) }
+                EpisodeStep(stringResource(Res.string.client_item_next_episode), state.nextEpisode) { stepping = true; vm.openEpisode(it) }
+            }
+            state.watched?.let { watched ->
+                OutlinedButton(
+                    onClick = { vm.setWatched(item, !watched) },
+                    modifier = Modifier.focusRing(PillShape).semantics { role = Role.Checkbox; toggleableState = ToggleableState(watched) },
+                ) { Text((if (watched) "☑ " else "☐ ") + stringResource(Res.string.client_item_watched)) }
+            }
             vm.plugins.itemActions.forEachIndexed { i, action ->
                 if (action.isAvailable()) OutlinedButton(onClick = { vm.runAction(i, item) }, modifier = Modifier.focusRing(PillShape)) { Text(action.label()) }
             }
@@ -625,7 +646,13 @@ private fun DetailScreen(vm: AppViewModel, state: UiState, item: Item) {
         vm.plugins.detailSections.forEach { it.Content(item) }
         ErrorText(state.error)
     }
-    LaunchedEffect(state.resumeMs) { if (vm.host.isTv) runCatching { play.requestFocus() } }
+    LaunchedEffect(state.resumeMs) { if (vm.host.isTv && !stepping) runCatching { play.requestFocus() } }
+}
+
+/** "Previous episode" or "Next episode": dimmed, and doing nothing, where there is none (it keeps its place for a remote). */
+@Composable
+private fun EpisodeStep(label: String, episode: Item?, open: (Item) -> Unit) {
+    OutlinedButton(onClick = { episode?.let(open) }, modifier = Modifier.focusRing(PillShape).alpha(if (episode == null) 0.4f else 1f)) { Text(label) }
 }
 
 @Composable

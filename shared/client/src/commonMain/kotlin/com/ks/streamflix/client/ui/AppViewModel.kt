@@ -24,6 +24,8 @@ import com.ks.streamflix.client.PlayRequest
 import com.ks.streamflix.client.PlaybackProblem
 import com.ks.streamflix.client.playback.STILL_WATCHING_AFTER
 import com.ks.streamflix.client.playback.Viewer
+import com.ks.streamflix.client.playback.previousEpisode
+import com.ks.streamflix.client.playback.nextEpisode
 import com.ks.streamflix.client.net.ApiException
 import com.ks.streamflix.client.net.StreamflixClient
 import com.ks.streamflix.client.net.normaliseServer
@@ -106,6 +108,11 @@ data class UiState(
     val rows: List<LibraryRow> = emptyList(),
     val libraryItems: List<Item> = emptyList(),
     val resumeMs: Long? = null,
+    /** Whether the item shown has been watched; null while unknown, or when the server does not say. */
+    val watched: Boolean? = null,
+    /** The episodes before and after the one shown. */
+    val previousEpisode: Item? = null,
+    val nextEpisode: Item? = null,
     val language: LanguageChoice = LanguageChoice.System,
     /** The item that had focus on each screen, so going back restores it (D-pad). */
     val lastFocused: Map<String, Long> = emptyMap(),
@@ -1138,9 +1145,10 @@ class AppViewModel(
             openPhoto(item)
             return
         }
-        _state.update { it.copy(resumeMs = null) }
+        forgetDetail()
         show(Screen.Detail(item))
         viewModelScope.launch { loadResume(c, item) }
+        loadNeighbours(c, item)
         sectionJobs.removeAll { it.isCompleted }
         plugins.detailSections.forEach { section -> sectionJobs += viewModelScope.launch { runCatching { section.load(c, item) } } }
     }
@@ -1166,7 +1174,49 @@ class AppViewModel(
 
     private suspend fun loadResume(c: StreamflixClient, item: Item) {
         val resume = plugins.resumeProviders.firstNotNullOfOrNull { runCatching { it(c, item) }.getOrNull() }
-        if (client?.serverKey == c.serverKey && (_state.value.screen as? Screen.Detail)?.item?.id == item.id) _state.update { it.copy(resumeMs = resume?.takeIf { ms -> ms > 0 }) }
+        val watched = runCatching { plugins.watched?.isWatched(c, item) }.getOrNull()
+        if (shows(c, item)) _state.update { it.copy(resumeMs = resume?.takeIf { ms -> ms > 0 }, watched = watched) }
+    }
+
+    /** Whether [item]'s page, on [c]'s server, is the one shown. */
+    private fun shows(c: StreamflixClient, item: Item) =
+        client?.serverKey == c.serverKey && (_state.value.screen as? Screen.Detail)?.item?.id == item.id
+
+    private fun forgetDetail() = _state.update { it.copy(resumeMs = null, watched = null, previousEpisode = null, nextEpisode = null) }
+
+    private fun loadNeighbours(c: StreamflixClient, item: Item) {
+        if (item.kind != ItemKind.EPISODE) return
+        viewModelScope.launch {
+            val items = runCatching { c.items(item.libraryId) }.getOrNull() ?: return@launch
+            if (shows(c, item)) _state.update { it.copy(previousEpisode = previousEpisode(items, item), nextEpisode = nextEpisode(items, item)) }
+        }
+    }
+
+    /** Shows [episode]'s page in place of the one shown, so Back leads where it led before. */
+    fun openEpisode(episode: Item) {
+        val c = client ?: return
+        val shown = (_state.value.screen as? Screen.Detail)?.item ?: return
+        _state.update { s -> s.copy(lastFocused = s.lastFocused.mapValues { if (it.value == shown.id) episode.id else it.value }) }
+        // The buttons stay while the new page loads, so a remote keeps its place on them.
+        _state.update { it.copy(screen = Screen.Detail(episode), resumeMs = null, watched = it.watched?.let { false }, error = null) }
+        viewModelScope.launch { loadResume(c, episode) }
+        loadNeighbours(c, episode)
+        sectionJobs.removeAll { it.isCompleted }
+        plugins.detailSections.forEach { section -> sectionJobs += viewModelScope.launch { runCatching { section.load(c, episode) } } }
+    }
+
+    /** Ticks or clears "Watched" on the page shown. */
+    fun setWatched(item: Item, watched: Boolean) {
+        val c = client ?: return
+        val state = plugins.watched ?: return
+        viewModelScope.launch {
+            try {
+                state.set(c, item, watched)
+                loadResume(c, item)
+            } catch (e: ApiException) {
+                if (e.status == 401 && client === c) unpaired() else if (shows(c, item)) _state.update { it.copy(error = e.code) }
+            }
+        }
     }
 
     /** Plays [item] from [startMs]: in the app's own player, or in another player through a stream link. */
@@ -1282,7 +1332,9 @@ class AppViewModel(
         _state.update { s -> s.copy(lastFocused = s.lastFocused.mapValues { if (it.value == from.id) to.id else it.value }) }
         if ((backStack.lastOrNull() as? Screen.Detail)?.item?.id != from.id) return
         backStack[backStack.lastIndex] = Screen.Detail(to)
-        _state.update { it.copy(resumeMs = null) }
+        forgetDetail()
+        viewModelScope.launch { loadResume(c, to) }
+        loadNeighbours(c, to)
         plugins.detailSections.forEach { section -> viewModelScope.launch { runCatching { section.load(c, to) } } }
     }
 

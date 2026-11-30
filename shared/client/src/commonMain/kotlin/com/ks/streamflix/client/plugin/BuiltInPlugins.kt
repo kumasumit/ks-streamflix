@@ -49,6 +49,14 @@ class WatchStatePlugin : ClientPlugin {
         context.addResumePosition { client, item ->
             client.continueWatching().firstOrNull { it.item.id == item.id }?.progress?.positionMs
         }
+        context.setWatchedState(object : WatchedState {
+            override suspend fun isWatched(client: StreamflixClient, item: Item) =
+                client.progress(item.libraryId).any { it.itemId == item.id && it.watched }
+
+            override suspend fun set(client: StreamflixClient, item: Item, watched: Boolean) {
+                client.setWatched(item.id, watched)
+            }
+        })
         context.addPlaybackListener(object : PlaybackListener {
             override suspend fun progress(client: StreamflixClient, item: Item, positionMs: Long, durationMs: Long) {
                 client.saveProgress(item.id, positionMs, durationMs)

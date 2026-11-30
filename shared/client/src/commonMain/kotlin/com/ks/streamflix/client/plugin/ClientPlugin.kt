@@ -42,6 +42,14 @@ class ItemAction(
     val run: suspend (client: StreamflixClient, item: Item) -> Unit,
 )
 
+/** Whether the viewer has watched an item, for the "Watched" box on its page. */
+interface WatchedState {
+    /** Null when the server keeps no such thing. */
+    suspend fun isWatched(client: StreamflixClient, item: Item): Boolean?
+
+    suspend fun set(client: StreamflixClient, item: Item, watched: Boolean)
+}
+
 /** A part of an item's page under its title (details, tracks, a subtitle choice). [load] runs when the page opens. */
 interface DetailSection {
     suspend fun load(client: StreamflixClient, item: Item)
@@ -91,6 +99,7 @@ interface ServerListener {
 class ClientPluginContext internal constructor(val host: PlatformHost) {
     internal val homeSections = mutableListOf<HomeSection>()
     internal val itemActions = mutableListOf<ItemAction>()
+    internal var watched: WatchedState? = null
     internal val playbackListeners = mutableListOf<PlaybackListener>()
     internal val resumeProviders = mutableListOf<suspend (StreamflixClient, Item) -> Long?>()
     internal val cardImages = mutableListOf<suspend (StreamflixClient, Item, Int) -> ImageBitmap?>()
@@ -105,6 +114,7 @@ class ClientPluginContext internal constructor(val host: PlatformHost) {
 
     fun addHomeSection(section: HomeSection) { homeSections += section }
     fun addItemAction(action: ItemAction) { itemActions += action }
+    fun setWatchedState(state: WatchedState) { watched = state }
     fun addPlaybackListener(listener: PlaybackListener) { playbackListeners += listener }
 
     /**
@@ -141,6 +151,7 @@ class ClientPluginContext internal constructor(val host: PlatformHost) {
 class InstalledPlugins(
     val homeSections: List<HomeSection>,
     val itemActions: List<ItemAction>,
+    val watched: WatchedState?,
     val playbackListeners: List<PlaybackListener>,
     val resumeProviders: List<suspend (StreamflixClient, Item) -> Long?>,
     val cardImages: List<suspend (StreamflixClient, Item, Int) -> ImageBitmap?> = emptyList(),
@@ -159,7 +170,7 @@ class InstalledPlugins(
             val context = ClientPluginContext(host)
             plugins.forEach { it.install(context) }
             return InstalledPlugins(
-                context.homeSections, context.itemActions, context.playbackListeners, context.resumeProviders,
+                context.homeSections, context.itemActions, context.watched, context.playbackListeners, context.resumeProviders,
                 context.cardImages, context.detailSections, context.playDecorators, context.settingsSections,
                 context.libraryPages, context.itemPages, context.signOutListeners, context.serverListeners,
             )
