@@ -31,13 +31,18 @@ class Ffmpeg(val ffprobe: File?, val ffmpeg: File?) {
 
     /** Reads [file]'s streams, or null when ffprobe is missing or fails. */
     suspend fun probe(itemId: Long, file: Path): MediaInfo? {
+        val json = probeJson(file) ?: return null
+        return runCatching { parseProbe(itemId, json) }.getOrNull()
+    }
+
+    /** ffprobe's JSON about [file]'s container and streams, tags included, or null when it is missing or fails. */
+    suspend fun probeJson(file: Path): String? {
         val probe = ffprobe ?: return null
-        val json = slots.withPermit {
+        return slots.withPermit {
             withContext(Dispatchers.IO) {
                 run(listOf(probe.path, "-v", "error", "-print_format", "json", "-show_format", "-show_streams", file.toString()), 60)
             }
-        } ?: return null
-        return runCatching { parseProbe(itemId, json) }.getOrNull()
+        }
     }
 
     /** The times (s) of [file]'s video keyframes, read from the packets without decoding; null on failure. */
