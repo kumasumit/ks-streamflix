@@ -25,6 +25,7 @@ import com.ks.streamflix.client.PlaybackProblem
 import com.ks.streamflix.client.playback.STILL_WATCHING_AFTER
 import com.ks.streamflix.client.playback.Viewer
 import com.ks.streamflix.client.playback.previousEpisode
+import com.ks.streamflix.client.playback.episodeRun
 import com.ks.streamflix.client.playback.nextEpisode
 import com.ks.streamflix.client.net.ApiException
 import com.ks.streamflix.client.net.StreamflixClient
@@ -1245,10 +1246,11 @@ class AppViewModel(
         var request = PlayRequest(url, c.authHeaders, item.title, startMs, serverPins = pins, convert = convert)
         // A decorator may refuse with a reason the user should see (the server is busy, no FFmpeg).
         plugins.playDecorators.forEach { d -> request = d(c, item, request) }
-        // Only the TV player has buttons for them. Without the list the video still plays.
-        if (host.isTv && item.kind == ItemKind.EPISODE) {
+        request = request.copy(item = item)
+        // For the player's Previous and Next. Without the list the video still plays.
+        if (host.hasPlayer && item.kind == ItemKind.EPISODE) {
             val items = try { c.items(item.libraryId) } catch (e: ApiException) { emptyList() }
-            request = request.copy(previous = previousEpisode(items, item), next = nextEpisode(items, item))
+            request = request.copy(episodes = episodeRun(items, item))
         }
         return request
     }
@@ -1336,10 +1338,10 @@ class AppViewModel(
     }
 
     /**
-     * The player’s Previous and Next episode buttons: [item] is saved where it was left (not counted
-     * as watched), and [to] takes the player’s place, from where it was last left.
+     * The player moves from [item] to [to], the episode before or after it, from its beginning:
+     * [item] is saved where it was left, or as watched to its end ([watched]).
      */
-    fun skipTo(item: Item, to: Item, positionMs: Long, durationMs: Long) {
+    fun skipTo(item: Item, to: Item, positionMs: Long, durationMs: Long, watched: Boolean = false) {
         val c = client ?: return
         val playing = _state.value.screen as? Screen.Playing ?: return
         if (playing.item.id != item.id || leaving === playing) return
@@ -1347,12 +1349,12 @@ class AppViewModel(
         leaving = playing
         unattended = 0
         work {
-            plugins.playbackListeners.forEach { runCatching { it.stopped(c, item, positionMs, durationMs) } }
+            val left = if (watched) durationMs else positionMs
+            plugins.playbackListeners.forEach { runCatching { it.stopped(c, item, left, durationMs) } }
             try {
-                val resume = plugins.resumeProviders.firstNotNullOfOrNull { runCatching { it(c, to) }.getOrNull() } ?: 0
-                val request = playRequest(c, to, resume)
+                val request = playRequest(c, to, 0)
                 if (_state.value.screen !== playing) return@work
-                heard = resume to 0L
+                heard = 0L to 0L
                 _state.update { it.copy(screen = Screen.Playing(to, request), error = null) }
                 movedOn(c, item, to)
                 plugins.playbackListeners.forEach { runCatching { it.started(c, to) } }

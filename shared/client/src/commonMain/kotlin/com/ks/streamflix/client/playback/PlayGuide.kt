@@ -56,6 +56,16 @@ fun nextEpisode(items: List<Item>, current: Item): Item? = neighbour(items, curr
 /** The episode before [current], by the same rules as [nextEpisode]. */
 fun previousEpisode(items: List<Item>, current: Item): Item? = neighbour(items, current, step = -1)
 
+/**
+ * [current] with the episodes before and after it that follow on without a gap, in order (by the
+ * rules of [nextEpisode]: it ends where the next one cannot be played). Alone for a film.
+ */
+fun episodeRun(items: List<Item>, current: Item): List<Item> {
+    val before = generateSequence(previousEpisode(items, current)) { previousEpisode(items, it) }.toList()
+    val after = generateSequence(nextEpisode(items, current)) { nextEpisode(items, it) }.toList()
+    return before.asReversed() + current + after
+}
+
 private fun neighbour(items: List<Item>, current: Item, step: Int): Item? {
     if (current.kind != ItemKind.EPISODE) return null
     val series = current.series ?: return null

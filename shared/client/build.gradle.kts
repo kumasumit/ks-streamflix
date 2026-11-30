@@ -22,6 +22,8 @@ kotlin {
         compileSdk = libs.versions.androidCompileSdk.get().toInt()
         minSdk = libs.versions.androidMinSdk.get().toInt()
         androidResources { enable = true }
+        // What the Android apps feed ks-utility’s player screen, tested on this machine.
+        withHostTest {}
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
     }
 
@@ -54,6 +56,14 @@ kotlin {
                 api(project(":shared:secrets"))
             }
         }
+        getByName("androidHostTest") {
+            dependencies {
+                implementation(kotlin("test"))
+                implementation(libs.kotlinx.coroutines.test)
+                // ks-utility’s checks of an app’s episode list and marks.
+                implementation("com.ks:playback-ui-testkit")
+            }
+        }
         val desktopTest = getByName("desktopTest") {
             dependencies {
                 implementation(libs.kotlinx.coroutines.test)
@@ -83,6 +93,8 @@ kotlin {
             // The player engine: KS JaiPlayer's playback module (specs/playback-engine.md).
             // It brings Media3, HLS for the server's remux and transcode streams (plugin `transcode`), and its FFmpeg decoder.
             implementation(libs.ks.playback.engine)
+            // The player’s screen, shared with KS JaiPlayer.
+            implementation(libs.ks.playback.ui)
             // Device pairing (J-PAKE), the same code as on the server.
             implementation(project(":shared:pairing"))
             implementation(libs.androidx.activity.compose)

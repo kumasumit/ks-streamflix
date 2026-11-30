@@ -2,6 +2,7 @@ package com.ks.streamflix.client
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.ks.utility.playbackengine.player.PlayerEngine
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -12,6 +13,12 @@ import kotlinx.coroutines.flow.StateFlow
  */
 interface PlaybackEngine {
     val state: StateFlow<PlaybackState>
+
+    /** The engine in the form ks-utility's player screen drives. */
+    val shared: PlayerEngine
+
+    /** What the next video opened through [shared] needs besides its address: the headers and keys for its subtitle files. */
+    fun prepare(source: PlaybackSource)
 
     /** Opens [source] at [startMs] and starts playing. */
     fun open(source: PlaybackSource, startMs: Long)

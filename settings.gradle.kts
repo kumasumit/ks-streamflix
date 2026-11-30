@@ -21,6 +21,8 @@ includeBuild("ks-utility/kotlin")
 // ks-utility's playback engine (com.ks:playback-engine, specs/playback-module.md there), a build of
 // its own: the phone and Google TV player.
 includeBuild("ks-utility/kotlin/playback-engine")
+// ks-utility’s shared player screen (com.ks:playback-ui, specs/playback-ui.md there), for the phone and TV.
+includeBuild("ks-utility/kotlin/playback-ui")
 
 include(":shared:api", ":shared:server", ":shared:pairing")
 include(":shared:ffmpeg", ":shared:secrets")

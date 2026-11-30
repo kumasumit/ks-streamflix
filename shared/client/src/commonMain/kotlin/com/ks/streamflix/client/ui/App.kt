@@ -185,9 +185,10 @@ fun StreamflixApp(vm: AppViewModel, header: @Composable () -> Unit = {}) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 val screen = state.screen
                 if (screen is Screen.Playing) {
-                    // A new request (the conversion asked for after a failure) gets a new player.
-                    key(screen.request) {
-                        val jumps = PlayerJumps { to, p, d -> vm.skipTo(screen.item, to, p, d) }
+                    // A new request (another episode, or the conversion after a failure) gets a new player,
+                    // unless the host’s player stays and opens it itself.
+                    key(if (host.keepsPlayer) Unit else screen.request) {
+                        val jumps = PlayerJumps { to, p, d, watched -> vm.skipTo(screen.item, to, p, d, watched) }
                         CompositionLocalProvider(LocalPlayerJumps provides jumps) {
                             host.Player(
                                 screen.request,

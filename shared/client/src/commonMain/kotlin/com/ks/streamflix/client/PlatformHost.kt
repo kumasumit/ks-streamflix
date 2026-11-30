@@ -84,10 +84,14 @@ data class PlayRequest(
     val guide: PlayGuide? = null,
     /** Which try this is after the server was lost and found again (train D): each gets a new player. */
     val attempt: Int = 0,
-    /** The episodes before and after this one, for the TV player’s buttons; null: none. */
-    val previous: Item? = null,
-    val next: Item? = null,
-)
+    /** The video itself. */
+    val item: Item? = null,
+    /** For an episode: those that follow one another around it, itself included, in order. */
+    val episodes: List<Item> = emptyList(),
+) {
+    val previous: Item? get() = episodes.getOrNull(episodes.indexOfFirst { it.id == item?.id } - 1)
+    val next: Item? get() = episodes.indexOfFirst { it.id == item?.id }.let { at -> if (at < 0) null else episodes.getOrNull(at + 1) }
+}
 
 /** Why the built-in player could not play. */
 enum class PlaybackProblem {
@@ -129,6 +133,9 @@ interface PlatformHost {
 
     /** True when the app has its own player screen (Android); otherwise [openExternally] plays. */
     val hasPlayer: Boolean
+
+    /** The built-in player stays when another video takes its place, instead of a new one for each. */
+    val keepsPlayer: Boolean get() = false
 
     /** False when the built-in player cannot send [PlayRequest.headers]: it then gets a stream link (a key in the URL). */
     val playerSendsHeaders: Boolean get() = true

@@ -12,6 +12,7 @@ import com.ks.utility.playbackengine.audio.MediaKind
 import com.ks.utility.playbackengine.net.PinnedHttp
 import com.ks.utility.playbackengine.player.MediaRef
 import com.ks.utility.playbackengine.player.PlaybackStatus
+import com.ks.utility.playbackengine.player.PlayerEngine
 import com.ks.utility.playbackengine.player.ServerPin
 import com.ks.utility.playbackengine.ui.VideoSurface
 import java.io.File
@@ -57,9 +58,27 @@ class JaiPlayerEngine(private val context: Context, private val detailed: Boolea
         )
     }.stateIn(scope, SharingStarted.Eagerly, PlaybackState())
 
-    override fun open(source: PlaybackSource, startMs: Long) {
+    /** The engine as ks-utility's player screen drives it: its subtitle files are fetched here. */
+    override val shared: PlayerEngine = object : PlayerEngine by engine {
+        override fun open(media: MediaRef, startPositionMs: Long) {
+            engine.open(media, startPositionMs)
+            // No subtitles unless one is chosen (the file's own text tracks stay off).
+            engine.selectSubtitleTrack(null)
+        }
+
+        override fun addSubtitle(uri: String) =
+            if (uri.startsWith("http", ignoreCase = true)) showSubtitle(ExternalSubtitle(uri, null, null)) else engine.addSubtitle(uri)
+
+        override fun release() = this@JaiPlayerEngine.release()
+    }
+
+    override fun prepare(source: PlaybackSource) {
         headers = source.headers
         pins = source.serverPins.map(::ServerPin).toSet()
+    }
+
+    override fun open(source: PlaybackSource, startMs: Long) {
+        prepare(source)
         engine.open(MediaRef(source.url, source.title, pins, if (pins.isEmpty()) emptyMap() else headers), startMs)
         // No subtitles unless one was chosen (the file's own text tracks stay off).
         val chosen = source.externalSubtitles.firstOrNull { it.selected }
@@ -126,7 +145,10 @@ class JaiPlayerEngine(private val context: Context, private val detailed: Boolea
     @Composable
     override fun VideoSurface(modifier: Modifier, fill: Boolean) = VideoSurface(engine, modifier.fillMaxSize(), fill)
 
+    private var released = false
     override fun release() {
+        if (released) return
+        released = true
         scope.cancel()
         engine.release()
     }

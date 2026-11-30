@@ -65,6 +65,7 @@ androidx-activity-compose = { module = "androidx.activity:activity-compose", ver
 # First-party: the ks-utility submodule, included with includeBuild in settings.gradle.kts (no version).
 ks-utility = { module = "com.ks:utility" }
 ks-playback-engine = { module = "com.ks:playback-engine" }
+ks-playback-ui = { module = "com.ks:playback-ui" }
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }

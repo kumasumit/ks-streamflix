@@ -1,0 +1,69 @@
+package com.ks.streamflix.client
+
+import com.ks.streamflix.api.Item
+import com.ks.streamflix.api.ItemKind
+import com.ks.streamflix.api.MarkKind
+import com.ks.streamflix.api.MarkSource
+import com.ks.streamflix.api.PlaybackMark
+import com.ks.streamflix.client.playback.PlayGuide
+import com.ks.utility.playbackui.testkit.marksProblems
+import com.ks.utility.playbackui.testkit.navigatorProblems
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+
+/** What the server's data looks like to ks-utility's player screen, checked with its own test kit. */
+class ServerEpisodesTest {
+    private fun episode(n: Int) = Item(n.toLong(), 1, ItemKind.EPISODE, "Episode $n", series = "Show", season = 1, episode = n, size = 1, container = "mp4")
+
+    private fun request(n: Int, of: Int = 3, guide: PlayGuide? = null) = PlayRequest(
+        "https://server/items/$n", emptyMap(), "Episode $n", 0, item = episode(n),
+        episodes = (1..of).map(::episode), guide = guide,
+        subtitles = listOf(PlaySubtitle("https://server/subtitles/$n.vtt", "eng", "English")),
+    )
+
+    private val marks = listOf(
+        PlaybackMark(MarkKind.INTRO, 10_000, 40_000, MarkSource.CHAPTERS),
+        PlaybackMark(MarkKind.CREDITS, 500_000, 600_000, MarkSource.SEASON),
+    )
+
+    @Test fun theEpisodeListKeepsTheKitsRules() = runTest {
+        val episodes = ServerEpisodes()
+        // As the app does: asked for a neighbour, it comes back with that episode's request.
+        lateinit var navigator: com.ks.utility.playbackui.EpisodeNavigator
+        navigator = episodes.navigator { to -> episodes.show(request(to.id.toInt())) }
+        episodes.show(request(2))
+        assertEquals(emptyList(), navigatorProblems(navigator))
+    }
+
+    @Test fun theFirstAndLastEpisodesHaveOneNeighbourAndAFilmNone() {
+        assertNull(episodesOf(request(1), { null })!!.previous)
+        assertNull(episodesOf(request(3), { null })!!.next)
+        assertNull(episodesOf(PlayRequest("https://server/film", emptyMap(), "Film", 0, item = Item(9, 1, ItemKind.MOVIE, "Film", size = 1, container = "mkv")), { null }))
+    }
+
+    @Test fun marksAndSubtitlesAreThoseOfTheVideoPlaying() = runTest {
+        val episodes = ServerEpisodes()
+        episodes.show(request(2, guide = PlayGuide(marks, autoSkipIntro = true, autoPlayNext = false)))
+        assertEquals(emptyList(), marksProblems(episodes.marks, "2", 600_000))
+        assertEquals(emptyList(), episodes.marks.marks("3").first())
+        assertEquals(listOf("https://server/subtitles/2.vtt"), episodes.subtitles("2").first().map { it.uri })
+        assertTrue(episodes.settings().skipAutomatically)
+        assertFalse(episodes.settings().playNextAutomatically)
+    }
+
+    @Test fun anEpisodeLeftInItsCreditsCountsAsWatched() {
+        val playing = PlaybackState(positionMs = 0, durationMs = 600_000)
+        val marked = request(2, guide = PlayGuide(marks))
+        assertFalse(marked.watched(400_000, playing))
+        assertTrue(marked.watched(500_000, playing))
+        // Without a credits mark, only close to the end.
+        assertFalse(request(2).watched(570_000, playing))
+        assertTrue(request(2).watched(585_000, playing))
+        assertTrue(request(2).watched(0, playing.copy(ended = true)))
+    }
+}

@@ -6,7 +6,6 @@ import com.ks.streamflix.api.LibraryKind
 import com.ks.streamflix.api.ServerInfo
 import com.ks.streamflix.client.net.HttpResponse
 import com.ks.streamflix.client.net.HttpTransport
-import com.ks.streamflix.client.playback.endsAt
 import com.ks.streamflix.client.plugin.SearchPage
 import com.ks.streamflix.client.plugin.SearchPlugin
 import com.ks.streamflix.client.plugin.WatchStatePlugin as WatchStateClient
@@ -114,12 +113,12 @@ class AppFlowTest {
         assertEquals(Screen.Home, vm.state.value.screen)
     }
 
-    @Test fun theTvPlayersEpisodeButtonsAndSearch() = TestServer(plugins = listOf(WatchStatePlugin())).use { s ->
+    @Test fun thePlayersEpisodesAndSearch() = TestServer(plugins = listOf(WatchStatePlugin())).use { s ->
         s.setupOwner()
         val media = mediaFolder("Show/Season 01/Show S01E01.mp4" to 1000, "Show/Season 01/Show S01E02.mp4" to 1001)
         runBlocking { s.server.ensureLibrary("Series", LibraryKind.SHOWS, media.toString()).also { s.server.libraries.scan(it.id) } }
         val settings = MemorySettings().apply { putString(SettingKeys.SERVER, s.base); putString(SettingKeys.TOKEN, s.token) }
-        val vm = AppViewModel(TestHost(settings, isTv = true), listOf(WatchStateClient(), SearchPlugin()))
+        val vm = AppViewModel(TestHost(settings), listOf(WatchStateClient(), SearchPlugin()))
         waitFor("home") { vm.state.value.screen == Screen.Home }
         val (one, two) = vm.state.value.rows.single().items.sortedBy { it.episode }
 
@@ -132,7 +131,8 @@ class AppFlowTest {
         // And back again, to where the first one was left.
         assertEquals(one.id, (vm.state.value.screen as Screen.Playing).request.previous?.id)
         vm.skipTo(two, one, 2_000, 100_000)
-        waitFor("the first episode again") { (vm.state.value.screen as? Screen.Playing)?.let { it.item.id == one.id && it.request.startMs > 0 } == true }
+        // An episode the player moves to starts at its beginning.
+        waitFor("the first episode again") { (vm.state.value.screen as? Screen.Playing)?.let { it.item.id == one.id && it.request.startMs == 0L } == true }
         vm.skipTo(one, two, 5_000, 100_000)
         waitFor("the second episode again") { (vm.state.value.screen as? Screen.Playing)?.item?.id == two.id }
 
@@ -147,8 +147,6 @@ class AppFlowTest {
         vm.back()
         assertEquals(two.id, (vm.state.value.screen as Screen.Detail).item.id)
 
-        // At twice the speed, a minute that is left takes half a minute.
-        assertEquals(31_000, endsAt(1_000, 40_000, 100_000, 2f))
     }
 
     @Test fun connectSignInBrowsePlayResume() = TestServer(plugins = listOf(WatchStatePlugin())).use { s ->

@@ -114,6 +114,7 @@ class AndroidHost(
     override val transport: HttpTransport = UrlConnectionTransport()
     override val preferredLanguages: List<String> = LocaleList.getDefault().toLanguageTags().split(',')
     override val hasPlayer = true
+    override val keepsPlayer = true
     // Pairing by PIN, TLS with the server's pinned key (specs/plan-phase1-security.md).
     // The name the owner gave the device ("Living Room TV"), else its maker and model.
     override val pairing: DevicePairing = PinPairing(
@@ -139,7 +140,6 @@ class AndroidHost(
             sound = Sound.entries.firstOrNull { it.name == settings.getString(SOUND_SETTING) } ?: Sound.Original,
             onSound = { settings.putString(SOUND_SETTING, it.name) },
             onFailure = onFailure,
-            onNext = onNext,
             system = trainA,
         )
 
