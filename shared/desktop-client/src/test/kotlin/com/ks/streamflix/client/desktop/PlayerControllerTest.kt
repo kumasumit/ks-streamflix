@@ -28,12 +28,14 @@ internal class FakeEngine : PlayerEngine {
     override val state = MutableStateFlow(PlaybackState())
     var opened: Pair<MediaRef, Long>? = null
     var stopped = 0
+    var opens = 0
+    fun timeOut() = set { copy(status = PlaybackStatus.Error, error = PlayerError.Network, timedOut = true) }
     val subtitles = mutableListOf<String>()
 
     private fun set(change: PlaybackState.() -> PlaybackState) { state.value = state.value.change() }
     fun playing(position: Long, duration: Long = 600_000) = set { copy(status = PlaybackStatus.Playing, positionMs = position, durationMs = duration) }
     override fun open(media: MediaRef, startPositionMs: Long) {
-        if (media.uri == NOTHING) return stop()
+        opens++
         opened = media to startPositionMs
         set { copy(status = PlaybackStatus.Opening, media = media, positionMs = startPositionMs, error = null) }
     }
@@ -60,6 +62,19 @@ class PlayerControllerTest {
     private var exited: Long? = null
     private var failed: PlaybackProblem? = null
     private var nexts = 0
+
+    @Test fun aStreamThatNeverStartsIsOpenedOnceMoreThenReported() {
+        val controller = controller(PlayRequest("https://server:8742/stream", emptyMap(), "Film", 5_000, serverPins = setOf(pin)))
+        engine.timeOut()
+        controller.tick()
+        assertEquals(2, engine.opens)
+        assertEquals(5_000, engine.opened!!.second)
+        assertNull(failed)
+        engine.timeOut()
+        controller.tick()
+        assertEquals(2, engine.opens)
+        assertEquals(PlaybackProblem.NETWORK, failed)
+    }
 
     private val episode = Item(id = 2, libraryId = 1, kind = ItemKind.EPISODE, title = "Two", series = "Show", season = 1, episode = 2, container = "mkv", size = 1)
 

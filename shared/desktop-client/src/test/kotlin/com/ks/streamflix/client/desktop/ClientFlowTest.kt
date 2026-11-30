@@ -216,7 +216,8 @@ class ClientFlowTest {
                         { p, d -> vm.playbackProgress(film, p, d) }, { p, d -> vm.playbackStopped(film, p, d) },
                         { problem, p -> vm.playbackFailed(film, p, problem) }, { _, _ -> })
                     controller.start()
-                    waitFor("playing ${request.url}; state ${engine.state.value}", 45_000) {
+                    // Long enough for the engine to give up on a stream that never starts (30 s) and the retry.
+                    waitFor("playing ${request.url}; state ${engine.state.value}", 90_000) {
                         controller.tick()
                         engine.state.value.let { it.status == PlaybackStatus.Playing && it.positionMs > from + 1_500 && it.durationMs > 80_000 && it.hasVideo }
                     }

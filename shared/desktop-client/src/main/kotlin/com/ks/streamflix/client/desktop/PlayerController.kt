@@ -65,6 +65,8 @@ class PlayerController(
     private var left = false
     private var closed = false
     private var failed = false
+    /** A stream that did not start in time has been opened once more. */
+    private var reopened = false
     private var subtitlePending = true
     private var shownAt = clock()
     private var lastTick = clock()
@@ -83,8 +85,11 @@ class PlayerController(
             fail(PlaybackProblem.UNTRUSTED, request.startMs)
             return
         }
-        engine.open(MediaRef(request.url, request.title, request.serverPins.map(::ServerPin).toSet(), request.headers), request.startMs)
+        open(request.startMs)
     }
+
+    private fun open(positionMs: Long) =
+        engine.open(MediaRef(request.url, request.title, request.serverPins.map(::ServerPin).toSet(), request.headers), positionMs)
 
     fun tick() {
         if (closed) return
@@ -98,6 +103,13 @@ class PlayerController(
         if (asking && s.status == PlaybackStatus.Playing) engine.pause()
         keepAwake(s.isPlaying)
         if (s.status == PlaybackStatus.Error) {
+            // The engine gave up on a stream that never started: once more before it counts as a failure.
+            if (s.timedOut && !reopened) {
+                reopened = true
+                subtitlePending = true
+                open(maxOf(s.positionMs, request.startMs))
+                return
+            }
             if (!failed) fail(s.error?.let(::problemOf) ?: PlaybackProblem.OTHER, s.positionMs)
             return
         }
@@ -130,7 +142,7 @@ class PlayerController(
         if (closed) return
         closed = true
         keepAwake(false)
-        engine.stopSafely()
+        engine.stop()
     }
 
     private fun keepAwake(on: Boolean) {
@@ -344,14 +356,3 @@ class PlayerController(
         const val CONTROLS_HIDE_MS = 4_000L
     }
 }
-
-/** Not a media address: the engine ends what plays and then cannot open this. */
-internal const val NOTHING = "stopped:"
-
-/**
- * Ends playback without [PlayerEngine.stop], which frees the picture's buffers on the caller's thread
- * while libVLC's decoder may still be writing them: where the app draws the frames itself (Windows),
- * that crashes. Opening something else ends the old media first and frees them afterwards, in order.
- * To go once ks-utility's engine does the same in `stop` (specs/desktop-client.md).
- */
-internal fun PlayerEngine.stopSafely() = open(MediaRef(NOTHING, ""))

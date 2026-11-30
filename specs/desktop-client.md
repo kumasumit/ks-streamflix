@@ -74,7 +74,6 @@ Client: `.dmg` 85.6 MB, app 169 MB (libVLC part 46 MB). Server: `.dmg` 94.3 MB, 
 
 ## Limits and open items
 
-- **Engine (for ks-utility):** `VlcPlayerEngine.stop()` frees the frame buffers on the caller's thread while libVLC may still write them, which crashes where the app draws the frames (Windows, and a Mac without the video layer). The client opens nothing instead (`stopSafely`).
-- **Engine (for ks-utility):** a stream's HDR information is not read (colours are guessed from the picture's size), so "Dolby and HDR as JaiPlayer plays a file" is not met for HDR over the network until the engine does.
+- **Engine (ks-utility `a51ba7b`):** `stop` now waits for libVLC, so the client's workaround is gone; HDR colours are read from MP4, MKV and HLS streams (not MPEG-TS); a stream not started in 30 s is reported (`timedOut`), and the player opens it once more before saying the server cannot be reached. The cause of the intermittent Windows stall is unknown.
 - Not checked: the client's window on a real screen (video layer, full screen, keys, mouse), HDR and Dolby by ear and eye, a packaged Windows client, an installed copy.
 - No sound presets, fit or fill, picture-in-picture or media keys outside the window.
