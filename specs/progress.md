@@ -287,6 +287,7 @@ Built on `dev`, not committed when written ([Phase 2](plan-phase2.md#decisions-d
 
 - **Fixed on `dev`, not yet in a DEV build:** the series “Love” took another series’ pictures (first TMDB result): chosen by the audio language now ([Plan](media-server-plan.md)); automated tests against a stand-in only, the real TMDB not tried.
 - **Sent to ks-utility (`playback-ui`):** the TV list’s focus frame overlaps the next row; dragging the phone’s seek bar jumps back (the root’s swipe gesture seeks too; cause from the code).
+- **Owner, next:** “now collect all the fixes and do it properly”. Also sent to ks-utility: playback pauses while a player panel is open and resumes on a tap outside or Back (the owner’s “shade”); the controls’ dimming leaves a strip at a phone’s cut-out; the 2× badge over a long title. Here: the Mac window’s Rename button has an outline.
 - **Asked by the owner for the next build, not started:** a Songs library ([plan](plan-songs-photos.md) had it after phase 2).
 - **DEV run [46425033782](https://github.com/kumasumit/ks-streamflix/actions/runs/46425033782)** on `d3c1eb1`: device files after about 4 minutes, all files after 6; marked failed only because GitHub gave no runner to the macOS verification.
 

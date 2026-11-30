@@ -359,7 +359,7 @@ private fun ServerCard(name: String, rename: (String) -> Unit, addresses: List<S
             if (editing == null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(Res.string.client_desktop_name, name))
-                    TextButton(onClick = { typed = name }, modifier = Modifier.focusRing()) { Text(stringResource(Res.string.client_desktop_rename)) }
+                    OutlinedButton(onClick = { typed = name }, modifier = Modifier.focusRing()) { Text(stringResource(Res.string.client_desktop_rename)) }
                 }
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
