@@ -106,3 +106,7 @@ compose.desktop {
         buildTypes.release.proguard { isEnabled.set(false) }
     }
 }
+
+// The release check reads the app folder beside the installer (ks-utility's release-version), which
+// packaging the installer alone does not write.
+tasks.matching { it.name == "packageReleaseMsi" }.configureEach { dependsOn("createReleaseDistributable") }
