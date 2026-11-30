@@ -169,6 +169,11 @@ class HomeAwayTest {
     private class Pairing : DevicePairing {
         val unreachable: MutableSet<Int> = java.util.concurrent.ConcurrentHashMap.newKeySet()
         val probes = CopyOnWriteArrayList<Probe>()
+        private val active = AtomicInteger()
+        @Volatile private var lastRequest = 0L
+
+        /** No request on its way, and none for [millis]: nothing late can change what the app has stored. */
+        fun quietFor(millis: Long) = active.get() == 0 && System.currentTimeMillis() - lastRequest >= millis
         override val deviceName = "Test phone"
         override fun trust(serverId: String) = Unit
         override fun trustOnly(serverId: String?) = Unit
@@ -196,7 +201,13 @@ class HomeAwayTest {
             return object : HttpTransport {
                 override suspend fun request(method: String, url: String, headers: Map<String, String>, body: String?): HttpResponse {
                     if (URI(url).port in unreachable) throw IOException("no route")
-                    return real.request(method, url, headers, body)
+                    active.incrementAndGet()
+                    try {
+                        return real.request(method, url, headers, body)
+                    } finally {
+                        lastRequest = System.currentTimeMillis()
+                        active.decrementAndGet()
+                    }
                 }
             }
         }
@@ -232,6 +243,8 @@ class HomeAwayTest {
         fun startedAtHome(): AppViewModel = app().also { vm ->
             vm.shows("home")
             waitFor("the addresses") { saved.current != null && saved.endpoints(key) != null }
+            // The start asks for the list more than once: a late answer must not land after the test changes the server.
+            waitFor("the start to end", { vm.seen() }) { pairing.quietFor(750) }
         }
     }
 
@@ -373,8 +386,8 @@ class HomeAwayTest {
 
     @Test fun aDeviceNoLongerAllowedFromOutsideIsToldAtOnce() = world {
         val vm = startedAtHome()
-        allow(false)
         pairing.unreachable += homePort
+        allow(false)
         vm.onForeground()
         waitFor("refused", { vm.seen() }) { vm.state.value.error == "remote.error.notAllowed" && !vm.state.value.busy }
         assertTrue(clock.pauses.isEmpty())
