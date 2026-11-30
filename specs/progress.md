@@ -293,7 +293,7 @@ Built on `dev`, not committed when written ([Phase 2](plan-phase2.md#decisions-d
 
 - **Known issue, released as is** (owner, 2026-11-30: “Release, fix next”): an MKV whose Cues are listed only in a second, chained SeekHead cannot be jumped through on Android and Google TV (Media3 1.11.1 reads Cues from the first SeekHead only; “The Vvaan” and 21 more of the owner’s files). In the release notes; the fix belongs in ks-utility’s `playback-engine`, next update.
 
-- **Candidate ks-utility `7901d6c`** (2026-11-30): TV list rows clear of the focus ring; the phone seek bar ends where it is let go; dimming past the cutout; the 2× badge below a long title. Not in it: pause while a player panel is open.
+- **Candidate ks-utility `7901d6c`** (2026-11-30): TV list rows clear of the focus ring; the phone seek bar ends where it is let go; dimming past the cutout; the 2× badge below a long title. **`04ea054`** adds the pause while a player panel is open (audio, subtitles, speed, sound; not the episode list) and plays on when it closes.
 
 - **After tonight’s release, all at once in phase 2** (owner): Songs, the MKV seek fix, the TMDB logo and match, the hint for episodes in a Movies library ([Phase 2 plan](plan-phase2.md)).
 

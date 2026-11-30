@@ -1,5 +1,6 @@
 # 2026-11-30
 
+- [Playback engine](playback-engine.md), [Progress](progress.md): an open player panel pauses (ks-utility `04ea054`).
 - [Phase 2 plan](plan-phase2.md), [Progress](progress.md): what the owner moved to after the release.
 - [Progress](progress.md): moved to the candidate `7901d6c`.
 - [Progress](progress.md): known issue, MKVs whose seek index is in a second SeekHead.
