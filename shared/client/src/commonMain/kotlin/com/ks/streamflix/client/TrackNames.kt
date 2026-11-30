@@ -4,18 +4,18 @@ package com.ks.streamflix.client
 expect fun languageName(code: String): String
 
 /**
- * Audio and subtitle tracks as the lists show them: the language's name, then the file's title.
- * Files often give several tracks the same two, so those are numbered.
+ * Audio and subtitle tracks as the lists show them: the language’s name (“Hindi”), and the file’s
+ * title only for a track with no language (files often put a site’s name there). Tracks left with
+ * the same name are numbered: “Hindi 1”, “Hindi 2”.
  */
 fun trackNames(tracks: List<Pair<String?, String?>>): List<String> {
     val names = tracks.map { (language, title) ->
-        listOfNotNull(language?.let(::languageName), title?.takeIf { it.isNotBlank() && !it.equals(language, ignoreCase = true) })
-            .distinct().joinToString(" · ")
+        language?.takeIf { it.isNotBlank() && !it.equals("und", ignoreCase = true) }?.let(::languageName) ?: title?.trim().orEmpty()
     }
     val times = names.groupingBy { it }.eachCount()
     val seen = mutableMapOf<String, Int>()
     return names.map { name ->
         if (name.isEmpty() || times.getValue(name) == 1) name
-        else "$name (${(seen.getOrElse(name) { 0 } + 1).also { seen[name] = it }})"
+        else "$name ${(seen.getOrElse(name) { 0 } + 1).also { seen[name] = it }}"
     }
 }

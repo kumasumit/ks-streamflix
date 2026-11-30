@@ -1,5 +1,6 @@
 # 2026-11-30
 
+- [Progress](progress.md): track lists show the language only, numbered when several.
 - [Playback engine](playback-engine.md), [Progress](progress.md): the shared Sound panel replaces StreamFlix’s sound options; Samsung and LG dropped.
 - [Playback engine](playback-engine.md), [Dependencies](dependencies.md), [Progress](progress.md): the phone and TV player moved to ks-utility’s shared screen.
 - [Phase 2](plan-phase2.md): faster release order (owner): phase 1, 2A on the shared player screen, 2B to 2D together, 2E.

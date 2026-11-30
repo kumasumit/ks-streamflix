@@ -10,8 +10,8 @@ class TrackNamesTest {
         try {
             Locale.setDefault(Locale.ENGLISH)
             assertEquals(
-                listOf("Hindi · Site (1)", "Hindi · Site (2)", "Chinese · Site", "English", "xx9", ""),
-                trackNames(listOf("hin" to "Site", "hin" to "Site", "chi" to "Site", "en" to "English", "xx9" to null, null to null)),
+                listOf("Hindi 1", "Hindi 2", "Chinese", "English", "Director", "xx9", ""),
+                trackNames(listOf("hin" to "Site", "hin" to "Other", "chi" to "Site", "en" to "English", "und" to "Director", "xx9" to null, null to null)),
             )
         } finally {
             Locale.setDefault(before)
