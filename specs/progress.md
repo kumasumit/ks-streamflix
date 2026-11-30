@@ -271,6 +271,8 @@ Built on `dev`, not committed when written ([Phase 2](plan-phase2.md#decisions-d
 
 - **Moved to ks-utility `1b91319`** (2026-11-30): its player screen’s fixes for the findings of the `e69104c` round; the DEV build on it replaces run 46411599885.
 
+- **Release candidate ks-utility `0b0e1f71`** (2026-11-30). On `baef2a6` (`1b91319`) the TV retest passed for the chosen audio, subtitles listed once, the list and focus fixes, the equalizer’s Reset, Previous and Next, Home and subtitle position; the Pixel was locked. Added for later: “Watched” wrapping on the TV and Mac page; video quality on item pages (owner).
+
 ## Next action
 
 Build phase 1 on `dev` (one consolidated pull request, [#1](https://github.com/kumasumit/ks-streamflix/pull/1)), then one DEV build, a consolidated report and the owner's approval of the exact commit. `v1.4.0` stays untouched; the next release takes a new version.

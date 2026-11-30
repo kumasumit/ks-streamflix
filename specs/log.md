@@ -1,5 +1,6 @@
 # 2026-11-30
 
+- [Progress](progress.md): moved to the release candidate `0b0e1f71`; TV results of `baef2a6`.
 - [Progress](progress.md): moved to ks-utility `1b91319`.
 - [Playback engine](playback-engine.md), [Episode page](episode-page.md), [Progress](progress.md): fixes from the `e69104c` test round, on ks-utility `db817e2`.
 - [Progress](progress.md): test results of `e69104c` on the TV, Pixel and Mac.
