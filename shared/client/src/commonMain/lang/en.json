@@ -25,7 +25,6 @@
   "client.item.startOver": "Start over",
   "client.item.episode": "Season {season}, episode {episode}",
   "client.continue.heading": "Continue watching",
-  "client.action.jaiplayer": "Open in KS JaiPlayer",
   "client.settings.server": "Server: {server}",
   "client.settings.user": "Signed in as {name}",
   "client.settings.device": "This device: {name}",

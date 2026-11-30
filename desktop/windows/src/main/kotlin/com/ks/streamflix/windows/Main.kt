@@ -1,9 +1,7 @@
 package com.ks.streamflix.windows
 
 import com.ks.streamflix.browserremote.browserRemotePlugins
-import com.ks.streamflix.client.DesktopJaiPlayer
 import com.ks.streamflix.client.DesktopVariant
-import com.ks.streamflix.client.plugin.JaiPlayerPlugin
 import com.ks.streamflix.client.plugin.MediaInfoPlugin as MediaInfoClient
 import com.ks.streamflix.client.plugin.MetadataPlugin as MetadataClient
 import com.ks.streamflix.client.plugin.WatchStatePlugin as WatchStateClient
@@ -47,7 +45,6 @@ fun main(args: Array<String>) {
         ) + browserRemotePlugins() + firewall,
         clientPlugins = listOf(
             WatchStateClient(), MetadataClient(), MediaInfoClient(),
-            JaiPlayerPlugin(DesktopJaiPlayer::isInstalled) { url, _ -> DesktopJaiPlayer.open(url) },
         ),
         system = WindowsSystem(firewall = firewall),
     )

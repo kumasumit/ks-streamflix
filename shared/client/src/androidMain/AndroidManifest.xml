@@ -9,11 +9,6 @@
     <!-- App updates (ks-utility app-update rules); Android asks before every install. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
-    <!-- KS JaiPlayer, for "Open in KS JaiPlayer" (Android 11+ package visibility). -->
-    <queries>
-        <package android:name="com.ks.jaiplayer" />
-    </queries>
-
     <!-- No cleartext: the home server speaks TLS with its own pinned key. -->
     <application
         android:label="${appLabel}"

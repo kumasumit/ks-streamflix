@@ -25,13 +25,11 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.ks.streamflix.client.AndroidHost
-import com.ks.streamflix.client.AndroidJaiPlayer
 import com.ks.streamflix.client.AndroidSettings
 import com.ks.streamflix.client.GitHubUpdater
 import com.ks.streamflix.client.LocalNetworkPermission
 import com.ks.streamflix.client.androidUpdater
 import com.ks.streamflix.client.plugin.AppUpdatePlugin
-import com.ks.streamflix.client.plugin.JaiPlayerPlugin
 import com.ks.streamflix.client.plugin.MediaInfoPlugin
 import com.ks.streamflix.client.plugin.MetadataPlugin
 import com.ks.streamflix.client.plugin.PhotosPlugin
@@ -105,7 +103,6 @@ class MainActivity : ComponentActivity() {
                         SubtitlesPlugin(), TranscodePlugin(),
                         PhotosPlugin(), SearchPlugin(),
                         PlaybackMarksPlugin(),
-                        JaiPlayerPlugin({ AndroidJaiPlayer.canOpen(app) }) { url, title -> AndroidJaiPlayer.open(app, url, title) },
                         AppUpdatePlugin(updates),
                         if (tv) WatchNextPlugin(TvWatchNextRow(app)) else null,
                     ),

@@ -25,7 +25,6 @@
   "client.item.startOver": "शुरू से चलाएं",
   "client.item.episode": "सीज़न {season}, एपिसोड {episode}",
   "client.continue.heading": "देखना जारी रखें",
-  "client.action.jaiplayer": "KS JaiPlayer में खोलें",
   "client.settings.server": "सर्वर: {server}",
   "client.settings.user": "{name} के रूप में लॉगिन",
   "client.settings.device": "यह डिवाइस: {name}",

@@ -12,7 +12,6 @@ import androidx.compose.ui.unit.dp
 import com.ks.streamflix.api.Item
 import com.ks.streamflix.client.net.StreamflixClient
 import com.ks.streamflix.client.resources.Res
-import com.ks.streamflix.client.resources.client_action_jaiplayer
 import com.ks.streamflix.client.resources.client_continue_heading
 import com.ks.streamflix.client.ui.ItemRow
 import org.jetbrains.compose.resources.stringResource
@@ -66,26 +65,5 @@ class WatchStatePlugin : ClientPlugin {
                 if (durationMs > 0) client.saveProgress(item.id, positionMs, durationMs)
             }
         })
-    }
-}
-
-/**
- * Plugin `jaiplayer`: "Open in KS JaiPlayer" on an item's page, with a stream link (the player
- * cannot send the sign-in header). [isInstalled] and [open] come from the platform.
- */
-class JaiPlayerPlugin(private val isInstalled: () -> Boolean, private val open: (url: String, title: String) -> Boolean) : ClientPlugin {
-    override val id = "jaiplayer"
-
-    override fun install(context: ClientPluginContext) {
-        context.addItemAction(
-            ItemAction(
-                id = "jaiplayer",
-                label = { stringResource(Res.string.client_action_jaiplayer) },
-                isAvailable = isInstalled,
-                run = { client, item ->
-                    if (!open(client.streamLink(item.id), item.title)) throw com.ks.streamflix.client.net.ApiException(0, "client.error.noPlayer")
-                },
-            ),
-        )
     }
 }

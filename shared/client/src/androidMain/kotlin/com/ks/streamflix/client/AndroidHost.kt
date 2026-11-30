@@ -1,10 +1,7 @@
 package com.ks.streamflix.client
 
-import android.content.ActivityNotFoundException
 import android.content.Context
-import android.content.Intent
 import android.content.res.Configuration
-import android.net.Uri
 import android.os.LocaleList
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -104,29 +101,6 @@ private object CredentialBox {
     }
 }
 
-/** KS JaiPlayer through its `ACTION_VIEW` hand-off (specs/cross-repo.md in KS-Suite). */
-object AndroidJaiPlayer {
-    const val PACKAGE = "com.ks.jaiplayer"
-
-    private fun intent(url: String, title: String) = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(Uri.parse(url), "video/*")
-        setPackage(PACKAGE)
-        putExtra(Intent.EXTRA_TITLE, title)
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-
-    /** True when JaiPlayer is installed and accepts a stream URL. */
-    fun canOpen(context: Context): Boolean =
-        context.packageManager.queryIntentActivities(intent("http://localhost/x", ""), 0).isNotEmpty()
-
-    fun open(context: Context, url: String, title: String): Boolean = try {
-        context.startActivity(intent(url, title))
-        true
-    } catch (_: ActivityNotFoundException) {
-        false
-    }
-}
-
 private const val SOUND_SETTING = "playerSound"
 
 /** The Android and Google TV app: the built-in player on KS JaiPlayer's playback module. */
@@ -178,7 +152,8 @@ class AndroidHost(
         }
     }
 
-    override fun openExternally(url: String): Boolean = AndroidJaiPlayer.open(context, url, "")
+    // Everything plays in the app’s own player: nothing is handed to another app.
+    override fun openExternally(url: String) = false
 
     /** What this device decodes (its codecs) and shows (its display), for the server's decision. */
     // Read on the main thread, at the first play.

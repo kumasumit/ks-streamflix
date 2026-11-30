@@ -231,6 +231,7 @@ Built on `dev`, not committed when written ([Phase 2](plan-phase2.md#decisions-d
 
 ## Decisions and blockers
 
+- Removed (owner, 2026-11-30): “Open in KS JaiPlayer” and the `jaiplayer` client plugin; nothing is handed to another app (as decided on 2026-11-29). To follow: `CLAUDE.md` still names it, and KS-Suite’s `cross-repo.md` still lists the hand-off. The owner also wants one playback screen for StreamFlix and JaiPlayer; today the screen is StreamFlix’s own, only the engine is shared.
 - Built (owner, 2026-11-30, after ks-download-manager v0.5.0), in no test build yet: the TV player has Previous and Next episode, play/pause and 10 s buttons, a clock and “Ends at”; the home screen has Search (client plugin `search`, over every library by name). **No Search or Home button in the player** (owner: the player is to serve JaiPlayer too). The speed list opens with the chosen speed and the two above it in view. StreamFlix’s own design; Jellyfin is only a reference.
 - Decided (owner, 2026-11-30): the playback speeds are 0.25, 0.5, then 1 to 4 in steps of 0.25 (no 0.75); `watchingSpeeds` in `shared/client`.
 - Decided (owner, 2026-11-29): the phone and TV player runs on JaiPlayer's playback module; no hand-off to the JaiPlayer app; desktop unchanged.
