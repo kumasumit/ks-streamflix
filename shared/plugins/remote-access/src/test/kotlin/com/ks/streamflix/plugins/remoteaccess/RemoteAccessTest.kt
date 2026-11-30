@@ -552,6 +552,29 @@ class RemoteAccessTest {
         }
     }
 
+    @Test fun revokingADeviceEndsItsOpenRemoteStreamsWithin15Seconds() = server().use { s ->
+        s.setupOwner()
+        val size = 64 * 1024 * 1024
+        s.films("Big.Film.2020.mkv" to size)
+        val device = s.device()
+        val port = open()
+        val far = "https://127.0.0.1:$port"
+        val link = device.send("$far${ApiV1.item(1)}/link", "POST").body().decode<StreamLink>().path
+        val away = listOf(device.stream("$far${ApiV1.stream(1)}"), device.stream("$far$link", signed = false))
+        val started = System.nanoTime()
+        runBlocking { s.server.auth.revokeDevice(device.id) }
+        away.forEach {
+            val (read, _) = drain(it, bytesPerSecond = size / 18L)
+            assertTrue(read < size - 1024 * 1024, "the remote stream was cut, not finished (read $read bytes)")
+        }
+        val millis = (System.nanoTime() - started) / 1_000_000
+        Measurement.record("remote.revoked", "$millis ms")
+        assertTrue(millis < 15_000, "ended within 15 s ($millis ms)")
+        assertEquals(401, device.send("$far${ApiV1.LIBRARIES}").statusCode())
+        // Its link is refused too: no device may use it from outside any more.
+        assertEquals(403, device.send("$far$link", signed = false).statusCode())
+    }
+
     @Test fun stopRemoteAccessEndsRemoteStreamsWithin15SecondsAndHomePlaysOn() = cutWhileHomePlaysOn("stopped") { _, _ ->
         val port = remote.service!!.listeningOn!!
         // What the menu bar and tray item calls.

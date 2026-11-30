@@ -1,5 +1,7 @@
 # 2026-11-30
 
+- [Validation evidence](validation.md): tests added for unauthorised range requests, revocation of an open remote stream, 2,000 files of one size and a server app with no playback library.
+- [Measurements and Jellyfin benchmark](benchmarks.md): method, scripts and an empty results table.
 - [Progress](progress.md): shared player screen approved; the TV player’s own controls switched off behind `TV_CONTROLS`.
 - [Progress](progress.md): “Open in KS JaiPlayer” removed; one shared playback screen with JaiPlayer asked for.
 - [Progress](progress.md): TV player episode and transport buttons, clock and end time built; Search on the home screen; Search and Home kept out of the player.

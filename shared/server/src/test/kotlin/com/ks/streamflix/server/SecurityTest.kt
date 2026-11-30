@@ -183,6 +183,33 @@ class SecurityTest {
     }
 
     @Test
+    fun `a range request without valid authorization gets nothing from the network listener`() {
+        val media = mediaFolder("Film.2020.mkv" to 64 * 1024)
+        TestServer().use { t ->
+            t.setupOwner()
+            runBlocking { t.server.ensureLibrary("Films", LibraryKind.MOVIES, media.toString()) }
+            t.send("${ApiV1.libraryScan(1)}", "POST")
+            val client = t.pinnedClient()
+            val credential = pairedCredential(t, client)
+            fun range(path: String, authorization: String?) = client.send(
+                HttpRequest.newBuilder(URI("${t.networkBase}$path")).header("Range", "bytes=1000-1999")
+                    .apply { authorization?.let { header("Authorization", it) } }.build(),
+                HttpResponse.BodyHandlers.ofByteArray(),
+            )
+            val allowed = range(ApiV1.stream(1), "Bearer $credential")
+            assertEquals(206, allowed.statusCode())
+            assertEquals(1000, allowed.body().size)
+            // Nothing, a wrong or cut-off credential, a session of the server computer, a made-up key.
+            for (authorization in listOf(null, "Bearer ${credential}x", "Bearer ${credential.dropLast(2)}", "Bearer ${t.token}", "Basic $credential")) {
+                val answer = range(ApiV1.stream(1), authorization)
+                assertEquals(401, answer.statusCode(), "$authorization")
+                assertTrue(answer.body().size < 1000, "no part of the file: $authorization")
+            }
+            assertEquals(401, range("${ApiV1.stream(1)}?key=made-up", null).statusCode())
+        }
+    }
+
+    @Test
     fun `removing a user revokes their devices`() = TestServer().use { t ->
         t.setupOwner()
         val user = runBlocking { t.server.auth.addUser("kid", "secret-pass") }

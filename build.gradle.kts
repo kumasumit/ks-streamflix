@@ -400,6 +400,28 @@ tasks.register("installerSizeReport") {
     }
 }
 
+// A server-only install carries no playback library (specs/plan-phase2.md, train 2A; validation V23).
+val serverHasNoPlayer = listOf("mac", "windows").map { os ->
+    tasks.register("${os}ServerHasNoPlayer") {
+        group = "verification"
+        val app = project(":desktop:$os")
+        evaluationDependsOn(app.path)
+        val libraries = app.configurations.named("runtimeClasspath").flatMap { it.incoming.resolutionResult.rootComponent }
+        doLast {
+            val seen = mutableSetOf<String>()
+            val todo = ArrayDeque(listOf(libraries.get()))
+            while (todo.isNotEmpty()) {
+                val component = todo.removeFirst()
+                if (!seen.add(component.id.displayName)) continue
+                component.dependencies.filterIsInstance<org.gradle.api.artifacts.result.ResolvedDependencyResult>().forEach { todo.add(it.selected) }
+            }
+            check(seen.size > 10) { "The $os server's libraries were not read: $seen" }
+            val players = seen.filter { name -> listOf("playback-engine", "playbackengine", "vlcj", "libvlc", "media3").any { it in name.lowercase() } }
+            check(players.isEmpty()) { "The $os server app carries a playback library: $players" }
+        }
+    }
+}
+
 tasks.register("check") {
     group = "verification"
     description = "Runs every module's checks and reports the measurements."
@@ -407,5 +429,6 @@ tasks.register("check") {
     if (findProject(":shared:plugins:browser-remote") != null) dependsOn(":shared:plugins:browser-remote:check")
     if (desktopClient) dependsOn(":shared:desktop-client:check", ":desktop:mac:client:check", ":desktop:windows:client:check")
     dependsOn(sizeReport)
+    dependsOn(serverHasNoPlayer)
 }
 

@@ -123,6 +123,34 @@ class DriveTest {
     }
 
     @Test
+    fun `among 2000 files of one size none is taken for another`() = runBlocking {
+        // All the same length: only their contents tell them apart.
+        fun bytes(n: Int) = ByteArray(4096).also { java.util.Random(n.toLong()).nextBytes(it) }
+        val folder = Files.createTempDirectory("sf-many")
+        repeat(2000) { Files.write(folder.resolve("Film$it.2020.mkv"), bytes(it)) }
+        val libraries = service()
+        val library = libraries.addLibrary("Films", LibraryKind.MOVIES, listOf(folder.toString()))
+        libraries.scan(library.id)
+        val before = libraries.items(library.id).associate { it.title to it.id }
+        assertEquals(2000, before.size)
+
+        // Half are deleted, as many others arrive, and a quarter of the rest are moved.
+        repeat(1000) { Files.delete(folder.resolve("Film$it.2020.mkv")) }
+        repeat(1000) { Files.write(folder.resolve("New$it.2021.mkv"), bytes(10_000 + it)) }
+        val sub = Files.createDirectories(folder.resolve("Moved"))
+        for (i in 1000 until 1250) Files.move(folder.resolve("Film$i.2020.mkv"), sub.resolve("Moved$i.2020.mkv"))
+        val result = libraries.scan(library.id)
+        assertEquals(1000, result.removed)
+        assertEquals(1000, result.added)
+
+        val after = libraries.items(library.id).associate { it.title to it.id }
+        val gone = (0 until 1000).map { before.getValue("Film$it") }.toSet()
+        assertTrue(after.values.none { it in gone }, "a deleted film’s identity went to another file")
+        for (i in 1000 until 1250) assertEquals(before.getValue("Film$i"), after["Moved$i"], "moved film $i")
+        for (i in 1250 until 2000) assertEquals(before.getValue("Film$i"), after["Film$i"], "untouched film $i")
+    }
+
+    @Test
     fun `a folder is found again when its volume is mounted elsewhere`() = runBlocking {
         val mounts = Files.createTempDirectory("sf-mounts")
         var mountedAt: Path = Files.createDirectories(mounts.resolve("E"))
