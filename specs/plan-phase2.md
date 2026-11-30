@@ -97,6 +97,16 @@ Android and Google TV keep their IDs. One release tag (`mac-v…`, `windows-v…
 
 **Accepted when:** every validation line has evidence; every budget is met or the miss is explained; the Jellyfin comparison is recorded in `specs/benchmarks.md`; no doc contradicts the code.
 
+## Decisions during the build (orchestrator, 2026-11-30)
+
+| # | Question | Decision |
+|---|---|---|
+| B1 | Converted (HLS) playlists and segments can be fetched with the session ID alone | **Fix in 2A.** Every playlist and segment request needs the device credential, or a device-bound short link that expires, as direct streams do. A session ID alone is refused. This is a release blocker for the phase 1 security claim, so it is fixed on `dev` and goes in the next DEV candidate |
+| B2 | When are the plain key files removed? | **In the release that turns on 2B's flag.** On first start, the key and credentials are moved to Keychain, DPAPI or Android Keystore and read back to check them; then the plain file is deleted. If the move fails, the plain file stays and the dashboard says so. Builds with the flag off keep the plain files |
+| B3 | Restoring a kept (automatic) backup makes devices pair again | **Accepted, as planned:** automatic backups leave out keys and credential hashes. Before restoring, the restore screen says "Devices will need to pair again" and points to the encrypted identity export, which avoids that |
+| B4 | DNS-01 or dynamic-DNS updating for browser remote | **No provider APIs in phase 2.** Use Let's Encrypt IP certificates, or a name the owner keeps up to date (router DDNS or their own domain) with HTTP-01. Before asking for a certificate, the server checks that the name resolves to its public address and gives a clear message if it doesn't. Provider APIs need their own decision later |
+| B5 | Editing outdated sections of `CLAUDE.md` | **Yes,** as train 2E says. Only facts change (modules, FFmpeg, the Server and client split); the rules stay as they are |
+
 ## Order and why
 
 2A first, because pinned playback closes the last P0 security item and the desktop client unblocks the Server/Client split. 2B next, because profiles and several servers change sign-in for every client and must land before remote access. 2C before 2D, so a server with remote access on can always be backed up and moved. 2E last, measuring the finished product.
@@ -115,3 +125,4 @@ The five trains, their order and acceptance criteria, and the way of working wit
 - 2026-11-29: approved by the owner.
 - 2026-11-29, Claude Opus 5.5 · medium: train 2A takes Skip intro and Next episode (owner: "In phase 2").
 - 2026-11-30, Claude Opus 5.5 · medium: names and identities of the Server and the desktop client.
+- 2026-11-30, Claude Opus 5.5 · medium: decisions B1 to B5 during the build.
