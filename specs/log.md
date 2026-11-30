@@ -1,5 +1,6 @@
 # 2026-11-30
 
+- [Progress](progress.md): the server can be renamed in its window.
 - [Progress](progress.md): TV test findings; resume under 30 s and player track names fixed.
 - [Progress](progress.md): Original is the default sound; the update check is a switch; server renaming from the apps asked for.
 - [Progress](progress.md): track lists show the language only, numbered when several.

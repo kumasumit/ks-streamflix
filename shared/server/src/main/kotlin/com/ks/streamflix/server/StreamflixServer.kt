@@ -73,6 +73,9 @@ class StreamflixServer(private val config: ServerConfig, plugins: List<ServerPlu
     val streaming: com.ks.streamflix.server.domain.StreamActivity
     /** The server's name, shown by clients. */
     val name: String get() = core.serverName.current
+
+    /** The owner renames the server on its own computer; empty goes back to the computer's name. */
+    fun rename(name: String) = core.serverName.set(name)
     private val secrets = config.secureStore?.let { ProtectedSecrets(it) }
     /** True when the system's secure store failed in this run, or a key could not be moved into it. */
     val secureStoreFailed: Boolean get() = secrets?.failed == true

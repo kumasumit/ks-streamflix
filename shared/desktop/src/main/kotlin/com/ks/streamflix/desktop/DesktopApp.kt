@@ -8,9 +8,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -24,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path as DrawPath
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.window.Notification
 import androidx.compose.ui.window.Tray
 import androidx.compose.ui.window.isTraySupported
@@ -32,12 +38,17 @@ import com.ks.streamflix.client.DesktopSystem
 import com.ks.streamflix.client.DesktopSystemPlugin
 import com.ks.streamflix.client.DesktopVariant
 import com.ks.streamflix.client.ProvideLanguage
+import com.ks.streamflix.client.resources.client_desktop_name
+import com.ks.streamflix.client.resources.client_desktop_name_help
+import com.ks.streamflix.client.resources.client_desktop_rename
 import com.ks.streamflix.client.resources.client_desktop_tray_open
 import com.ks.streamflix.client.resources.client_desktop_tray_quit
 import com.ks.streamflix.client.resources.client_desktop_tray_running
 import com.ks.streamflix.client.resources.client_desktop_tray_running_text
 import com.ks.streamflix.client.resources.client_desktop_tray_stop_remote
 import com.ks.streamflix.client.resources.client_desktop_tray_tooltip
+import com.ks.streamflix.client.resources.common_cancel
+import com.ks.streamflix.client.resources.common_save
 import com.ks.streamflix.client.settings.resolveLanguage
 import java.awt.desktop.AppReopenedListener
 import kotlinx.coroutines.delay
@@ -229,7 +240,16 @@ fun runDesktopApp(args: Array<String>, dataDir: Path, serverPlugins: List<Server
             ) {
                 StreamflixApp(vm, header = {
                     system.firewall?.let { FirewallCard(it) }
-                    ServerCard(if (loopbackOnly) listOf(local) else addresses, server.secureStoreFailed) { server.dashboardLink() }
+                    var name by remember { mutableStateOf(server.name) }
+                    ServerCard(
+                        name,
+                        rename = { chosen ->
+                            runCatching { server.rename(chosen) }
+                            name = server.name
+                            vm.serverRenamed(server.name)
+                        },
+                        if (loopbackOnly) listOf(local) else addresses, server.secureStoreFailed,
+                    ) { server.dashboardLink() }
                 })
             }
         }
@@ -237,6 +257,8 @@ fun runDesktopApp(args: Array<String>, dataDir: Path, serverPlugins: List<Server
 }
 
 private const val TRAY_HINT_SHOWN = "desktop.trayHintShown"
+/** The longest server name (the server cuts longer ones). */
+private const val MAX_SERVER_NAME = 60
 
 private fun openDashboard(desktop: Desktop?, link: String) {
     runCatching { desktop?.takeIf { it.isSupported(Desktop.Action.BROWSE) }?.browse(java.net.URI(link)) }
@@ -323,13 +345,33 @@ private fun FirewallCard(rule: FirewallRule) {
 private enum class FirewallStep { ASK, WAIT, ADDED, NOT_ADDED }
 
 @Composable
-private fun ServerCard(addresses: List<String>, keysUnprotected: Boolean, dashboardLink: () -> String) {
+private fun ServerCard(name: String, rename: (String) -> Unit, addresses: List<String>, keysUnprotected: Boolean, dashboardLink: () -> String) {
+    /** The name being typed; null while it is not being changed. */
+    var typed by remember { mutableStateOf<String?>(null) }
+    fun save() { typed?.let(rename); typed = null }
     Row(
         Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outline, CardShape).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(stringResource(Res.string.client_desktop_server), fontWeight = FontWeight.SemiBold)
+            val editing = typed
+            if (editing == null) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(Res.string.client_desktop_name, name))
+                    TextButton(onClick = { typed = name }, modifier = Modifier.focusRing()) { Text(stringResource(Res.string.client_desktop_rename)) }
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        editing, { typed = it.take(MAX_SERVER_NAME) }, singleLine = true, modifier = Modifier.widthIn(max = 320.dp),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { save() }),
+                    )
+                    OutlinedButton(onClick = { save() }, modifier = Modifier.focusRing()) { Text(stringResource(Res.string.common_save)) }
+                    TextButton(onClick = { typed = null }, modifier = Modifier.focusRing()) { Text(stringResource(Res.string.common_cancel)) }
+                }
+                Text(stringResource(Res.string.client_desktop_name_help), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             Text(
                 stringResource(Res.string.client_desktop_addresses, addresses.joinToString(", ")),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

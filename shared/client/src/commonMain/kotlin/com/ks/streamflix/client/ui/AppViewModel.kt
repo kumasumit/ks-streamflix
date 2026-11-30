@@ -1024,6 +1024,9 @@ class AppViewModel(
 
     fun openSettings() = show(Screen.Settings)
 
+    /** The server of this window was renamed here: its new name is shown at once. */
+    fun serverRenamed(name: String) = _state.update { it.copy(serverName = name) }
+
     /** The search page, over the screen shown; nothing in an app without one. */
     fun openSearch() { plugins.searchPage?.let { openPage(it()) } }
 

@@ -179,5 +179,8 @@
   "client.search.title": "खोजें",
   "client.search.hint": "फ़िल्म, सीरीज़ या एपिसोड का नाम",
   "client.search.none": "कुछ नहीं मिला।",
-  "client.search.failed": "लाइब्रेरी पढ़ी नहीं जा सकीं। वापस जाकर फिर कोशिश करें।"
+  "client.search.failed": "लाइब्रेरी पढ़ी नहीं जा सकीं। वापस जाकर फिर कोशिश करें।",
+  "client.desktop.name": "नाम: {name}",
+  "client.desktop.rename": "नाम बदलें",
+  "client.desktop.nameHelp": "फ़ोन और TV अगली बार खुलने पर यह नाम दिखाते हैं। कंप्यूटर का नाम रखने के लिए इसे खाली छोड़ें।"
 }
