@@ -15,10 +15,10 @@ Updated 2026-11-30. How it is kept: KS-Suite [working method](https://github.com
 
 ## Releases
 
-- **Production:** `v1.3.1` (all four builds, 2026-11-27); `main` is at its commit `e3293cc`.
-- **`v1.4.0` did not publish:** the tag is on `dev` commit `582e11b`, which is not on `main`, so the release run [46038589029](https://github.com/kumasumit/ks-streamflix/actions/runs/46038589029) stopped at its version check. The tag stays; the changes since `v1.3.1` (bundled FFmpeg among them) are unreleased.
-- **ks-utility:** `v0.20.0` on `dev`.
-- **DEV build and release pull request:** see below; the pull request from `dev` to `main` is open, not merged.
+- **Production, 2026-11-30** (phase 1, ks-utility `v0.22.0`), each approved by the owner: `android-v1.5.1`, `google-tv-v1.5.1` and `mac-v1.5.1` from `3efbdfa` (“Approve 3efbdfa”, then “Split as 1.5.1”); `windows-v1.5.2` (Beta) from `dfdc71f` (“Approve dfdc71f”). Release pull requests [#1](https://github.com/kumasumit/ks-streamflix/pull/1) and [#2](https://github.com/kumasumit/ks-streamflix/pull/2); `main` is at `dfdc71f`.
+- **Published nothing:** `v1.5.0` (cancelled: no Mac runner), `windows-v1.5.1` (the release check needs the app folder, which packaging the installer did not write; fixed in `dfdc71f`), `v1.4.0` (tag not on `main`). The tags stay.
+- **Release runs to remember:** the Mac verification once got no runner (re-run passed); `PhotosFlowTest` timed out once on the Windows runner (re-run passed).
+- **Before 1.5:** `v1.3.1` (all four builds, 2026-11-27).
 
 ## Owner's Mac test of `5aa6fde` (2026-11-29)
 
@@ -300,4 +300,4 @@ Built on `dev`, not committed when written ([Phase 2](plan-phase2.md#decisions-d
 
 ## Next action
 
-Build phase 1 on `dev` (one consolidated pull request, [#1](https://github.com/kumasumit/ks-streamflix/pull/1)), then one DEV build, a consolidated report and the owner's approval of the exact commit. `v1.4.0` stays untouched; the next release takes a new version.
+Phase 2, all at once ([plan](plan-phase2.md), “Added after the 2026-11-30 release”). First: StreamFlix’s CI triggers (not on tags or `main`; “CI phase 2” on `dev` only; a newer run cancels an older one per branch). Songs’ first module is a patch in the session notes (songs-patches/).

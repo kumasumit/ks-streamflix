@@ -1,5 +1,6 @@
 # 2026-11-30
 
+- [Progress](progress.md): 1.5.1 (Android, Google TV, macOS) and 1.5.2 (Windows, Beta) released.
 - [Phase 2 plan](plan-phase2.md): the photo flow test’s waits.
 - [Phase 2 plan](plan-phase2.md): the Mac app installs its own updates (owner).
 - [Songs and Photos](plan-songs-photos.md): Songs takes audio and video songs (owner).
