@@ -1,5 +1,6 @@
 # 2026-11-30
 
+- [Progress](progress.md): TV player buttons (with Search and Home), clock and end time asked for and put on hold until ks-download-manager has a release.
 - [Progress](progress.md): playback speeds are now the owner’s list (0.25, 0.5, then 1 to 4 in steps of 0.25) in the phone, TV and desktop apps.* **Update**: [Progress](progress.md): Previous episode, Next episode and a Watched box on an item’s page (owner).
 * **Update**: [Desktop client](desktop-client.md): the engine's fixes at ks-utility `a51ba7b` adopted.
 * **Update**: [Desktop client](desktop-client.md): DEV builds with both desktop apps through the release workflow's `trains` input.

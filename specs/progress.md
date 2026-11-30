@@ -231,6 +231,7 @@ Built on `dev`, not committed when written ([Phase 2](plan-phase2.md#decisions-d
 
 ## Decisions and blockers
 
+- **On hold** (owner, 2026-11-30) until ks-download-manager has a release: TV player buttons (play/pause, rewind, forward, next episode, Search, Home), a clock and the time the video ends. StreamFlix’s own design; Jellyfin is only a reference.
 - Decided (owner, 2026-11-30): the playback speeds are 0.25, 0.5, then 1 to 4 in steps of 0.25 (no 0.75); `watchingSpeeds` in `shared/client`.
 - Decided (owner, 2026-11-29): the phone and TV player runs on JaiPlayer's playback module; no hand-off to the JaiPlayer app; desktop unchanged.
 - The four `DEV_*` secrets are set (2026-11-28).
