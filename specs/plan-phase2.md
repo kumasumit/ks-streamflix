@@ -106,6 +106,8 @@ Android and Google TV keep their IDs. One release tag (`mac-v…`, `windows-v…
 | B3 | Restoring a kept (automatic) backup makes devices pair again | **Accepted, as planned:** automatic backups leave out keys and credential hashes. Before restoring, the restore screen says "Devices will need to pair again" and points to the encrypted identity export, which avoids that |
 | B4 | DNS-01 or dynamic-DNS updating for browser remote | **No provider APIs in phase 2.** Use Let's Encrypt IP certificates, or a name the owner keeps up to date (router DDNS or their own domain) with HTTP-01. Before asking for a certificate, the server checks that the name resolves to its public address and gives a clear message if it doesn't. Provider APIs need their own decision later |
 | B5 | Editing outdated sections of `CLAUDE.md` | **Yes,** as train 2E says. Only facts change (modules, FFmpeg, the Server and client split); the rules stay as they are |
+| B6 | An in-app QR scanner (CameraX and ZXing)? | **Owner, 2026-11-30: "No QR for now".** PIN pairing on every device in phase 2. The QR code already built stays behind its own flag, off in every build, with no new library. Train 2B's acceptance becomes "a phone and the TV pair by PIN". QR is a later, separate decision |
+| B7 | Where is the Windows firewall rule offered? | **Owner, 2026-11-30: the Server asks on first start.** It offers a rule for private networks only, behind Windows' administrator prompt. The installer template stays unchanged. Saying no is remembered, and the dashboard can offer it again |
 
 ## Order and why
 
@@ -125,4 +127,4 @@ The five trains, their order and acceptance criteria, and the way of working wit
 - 2026-11-29: approved by the owner.
 - 2026-11-29, Claude Opus 5.5 · medium: train 2A takes Skip intro and Next episode (owner: "In phase 2").
 - 2026-11-30, Claude Opus 5.5 · medium: names and identities of the Server and the desktop client.
-- 2026-11-30, Claude Opus 5.5 · medium: decisions B1 to B5 during the build.
+- 2026-11-30, Claude Opus 5.5 · medium: decisions B1 to B5 during the build; B6 and B7 by the owner.
