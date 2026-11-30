@@ -1,4 +1,6 @@
 # 2026-11-30
+* **Added**: [Validation evidence](validation.md), part of train 2E: 52 lines, 14 passed by automated test, none by a device check alone, 38 open.
+* **Update**: [Overview](overview.md), [Media server plan](media-server-plan.md) and the README match the code (Netty, SQLDelight, bundled FFmpeg, the playback engine, pairing, platform tags, phase 2 behind flags).
 * **Added**: [Browser remote access](browser-remote.md), the last part of train 2D built behind flag D with acme4j 5.1.0 (new dependency, server apps only); DNS-01 and dynamic DNS updates need a decision; [Dependencies](dependencies.md), [Remote access](remote-listener.md), [Home and away](endpoints.md) and [Progress](progress.md) follow.
 * **Added**: [Home and away](endpoints.md) and [Reaching the server through a VPN](vpn-guide.md), the second part of train 2D built behind flag D with no new dependency; [Remote access, the server side](remote-listener.md) (now on IPv6 too), [Several servers](several-servers.md) and [Progress](progress.md) follow.
 * **Added**: [Remote access, the server side](remote-listener.md), the first part of train 2D built behind flag D (needs B) with no new dependency; [Device names and permissions](device-permissions.md) and [Progress](progress.md) follow.

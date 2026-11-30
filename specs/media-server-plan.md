@@ -8,11 +8,13 @@ status: approved
 
 # Media server plan
 
-KS StreamFlix becomes a home media server in the spirit of [Jellyfin](https://jellyfin.org/): it runs on a computer at home, scans the owner's video folders, and streams them to its own apps. There are four apps: **macOS** and **Windows** (the server, with a desktop window to manage it and watch on that computer), **Android** (phone and tablet) and **Google TV** (clients), plus simple pages in a browser. It is free and open source (MIT, [LICENSE](../LICENSE)).
+KS StreamFlix becomes a home media server in the spirit of [Jellyfin](https://jellyfin.org/): it runs on a computer at home, scans the owner's video folders, and streams them to its own apps. There are four apps: **macOS** and **Windows** (the server, with a desktop window to manage it and browse; playback opens in another player), **Android** (phone and tablet) and **Google TV** (clients), plus simple pages in a browser. It is free and open source (MIT, [LICENSE](../LICENSE)).
 
 Jellyfin's [documentation](https://jellyfin.org/docs/) and download repository ([repo.jellyfin.org](https://repo.jellyfin.org/)) are a **feature reference only**. Jellyfin is GPL-2.0: no Jellyfin code, assets, text, API definitions or FFmpeg builds are copied or bundled. StreamFlix has its own design, its own API and its own words.
 
 > Status: approved by the owner on 2026-11-23, with one APK for Android and Google TV. Stages 1 to 6 are built (see [Stage notes](#stage-notes)); released from v1.0.0 on.
+>
+> Updated 2026-11-30 to match the code on `dev`. Later work is in [Phase 1](plan-phase1-security.md) (unreleased) and [Phase 2](plan-phase2.md) (behind build flags that are off). The [Roadmap](#roadmap) and [Stage notes](#stage-notes) are history: they say how each stage was planned and built at the time.
 
 ## What the server does
 
@@ -20,8 +22,8 @@ Jellyfin's [documentation](https://jellyfin.org/docs/) and download repository (
 |---|---|---|
 | **Libraries** | The owner adds libraries (a name, a kind: films or series, one or more folders). | 1 |
 | **Scanning** | Walks the folders for video files; reads the title and year from the file or folder name (`Film Name (2019)`), and series, season and episode from the path (`Show/Season 01/Show S01E02`). A rescan adds new files, updates changed ones (size and modified time) and removes missing ones. Runs at start-up and on request; watching folders for changes comes later. | 1 |
-| **Users** | One owner account, created on first run. Passwords are stored as PBKDF2-HMAC-SHA256 hashes; clients sign in for a random session token. More users, per-library access and parental ratings come later. | 1 (owner), 5 (users) |
-| **Direct play** | Streams the original file over HTTP with byte ranges (seek works), when the client can play it. | 1 |
+| **Users** | An owner account, created on first run on the server computer, and further users with per-library access and age limits. Passwords are stored as PBKDF2-HMAC-SHA256 hashes. Since [phase 1](plan-phase1-security.md) apps pair by PIN and hold a device credential; password sign-in answers only on the server computer. | 1 (owner), 5 (users) |
+| **Direct play** | Streams the original file with byte ranges (seek works), when the client can play it; over TLS to paired devices since phase 1. | 1 |
 | **Media details** | Reads duration, video and audio codecs, audio and subtitle tracks with `ffprobe`. These details decide when transcoding is needed. | 3 |
 | **Metadata** | Local first: posters and backdrops next to the file (`poster.jpg`, `folder.jpg`, `fanart.jpg`), and `.nfo` files. Online: TMDB, with the owner's own free API key, switched off by default. Images are resized on the server to the size the client asks for. | 3 |
 | **Subtitles** | Side-car `.srt`/`.vtt` files and embedded text subtitle tracks, served as WebVTT. | 3 |
@@ -29,7 +31,9 @@ Jellyfin's [documentation](https://jellyfin.org/docs/) and download repository (
 | **Transcoding** | When a client cannot play a file (codec, container, bitrate), FFmpeg converts it on the fly to HLS (H.264/AAC), with hardware encoding where the computer has it (VideoToolbox on macOS; NVENC or AMF on Windows), else a software encoder in the bundled FFmpeg. Remuxing (copying streams into a new container) is tried before re-encoding. | 4 |
 | **Discovery** | Clients on the home network find the server without typing an address (a UDP broadcast answer on the local network). | 2 |
 | **Admin pages** | Setup, libraries, users, scan status and server settings, as pages served by the server, in English and Hindi. | 1 (setup, libraries), 5 (the rest) |
-| **Later, not planned yet** | Music, photos, live TV and recording, DLNA, Chromecast, synced group watching, plugins, remote access outside the home. Each needs its own plan. | — |
+| **Photos** | Photo libraries ([plan](plan-songs-photos.md)); built after the stages, unreleased. | — |
+| **Remote access** | Built in phase 2 behind build flags, off ([listener](remote-listener.md), [browser](browser-remote.md)). | — |
+| **Later** | Music (after phase 2), live TV and recording, casting: each has its own plan. DLNA and synced group watching are not planned. | — |
 
 ## A minimal core, plugins for the rest
 
@@ -54,6 +58,12 @@ Every app keeps a bare-minimum core and adds every other feature as a plugin (ow
 | Transcoding | `transcode` | Remux and FFmpeg HLS transcoding, hardware encoding | 4 |
 | Users | `users` | More users, per-library access, parental ratings | 5 |
 | Folder watching | `folder-watch` | Rescan when files change | 5 |
+| Skip intro marks | `playback-marks` | Intro, recap and credits times (does nothing without flag A) | phase 2 |
+| QR pairing | `qr-pairing` | Pairing by QR code or link (flag B) | phase 2 |
+| Network administration | `network-admin` | A few tasks from the home network (flag B) | phase 2 |
+| Backup | `backup` | Backup, restore and moving a server (flag C) | phase 2 |
+| Remote access | `remote-access` | The remote listener and signed addresses (flags B and D) | phase 2 |
+| Browser remote | `browser-remote` | Browser access from outside; exists only with flag D | phase 2 |
 
 The "What the server does" table above says what each feature does; the stage column there and here agree.
 
@@ -61,17 +71,17 @@ The "What the server does" table above says what each feature does; the stage co
 
 | Platform folder | Role | Notes |
 |---|---|---|
-| `desktop/mac/` | **Server + desktop app** | macOS entry point and `.dmg`: runs the server, with a Compose Desktop window (and menu-bar item) to start and stop it, show its address, manage libraries and browse; playback hands off to JaiPlayer or the browser. The owner's Mac is the first server. |
+| `desktop/mac/` | **Server + desktop app** | macOS entry point and `.dmg`: runs the server, with a Compose Desktop window and menu-bar item to show its address, open the dashboard and browse; playback hands off to JaiPlayer or the browser. With flag A it is named KS StreamFlix Server and a separate [client](desktop-client.md) plays. The owner's Mac is the first server. |
 | `desktop/windows/` | **Server + desktop app** | The same for Windows (tray item), `.msi`, built and tested on CI ([Testing](https://github.com/kumasumit/ks-suite/blob/main/specs/testing.md)). |
-| `mobile/android/` | **Client** | Android phone and tablet app: touch layout, Media3 ExoPlayer, "Open in JaiPlayer". |
-| `tv/google-tv/` | **Client** | Google TV app: Compose for TV, Media3 ExoPlayer, D-pad first, "Open in JaiPlayer". The skeleton in `app/` moves here when its build is created. |
+| `mobile/android/` | **Client** | Android phone and tablet app: touch layout, the [playback engine](playback-engine.md), "Open in KS JaiPlayer" when it is installed and takes stream links. |
+| `tv/google-tv/` | **Client** | Google TV app: the same screens (Compose Multiplatform) and player, D-pad first. |
 | `shared/` | Code used by several apps | Written once: `shared/api` (Kotlin Multiplatform: the wire models, used by all four apps), `shared/server` (the server core, used by macOS and Windows), `shared/plugins/<id>` (server plugins), and from stage 2 `shared/client` (Kotlin Multiplatform + Compose Multiplatform: the API client, state and screens of all four apps). |
 | browser | **Client** | Simple pages served by the server, with the browser's own video player. Written in Kotlin on the server (HTML text), no JavaScript framework. |
 | `mobile/ios/` | not a target | Stays empty (`.gitkeep`). |
 
 - **Linux and NAS:** the server is a JVM program, so the same `.jar` runs on Linux. The suite has no Linux platform folder, so Linux is not a release target; a plain archive (and perhaps a container image) is a later decision for the owner.
-- **Suite changes this needs:** StreamFlix's targets in the suite's [Platform folders](https://github.com/kumasumit/ks-suite/blob/main/specs/platform-folders.md) table become `desktop/mac`, `desktop/windows`, `mobile/android`, `tv/google-tv` with `shared/`. The [cross-repo](https://github.com/kumasumit/ks-suite/blob/main/specs/cross-repo.md) edge StreamFlix → JaiPlayer stays as it is, with an `http(s)` stream URL as the data. Both are changed in the KS-Suite repository, not here.
-- All four apps are released together, with one version tag; the API carries a version number (`/api/v1`) so an older client can tell when the server is too new for it.
+- **Suite:** the targets are `desktop/mac`, `desktop/windows`, `mobile/android` and `tv/google-tv` with `shared/` ([Platform folders](https://github.com/kumasumit/ks-suite/blob/main/specs/platform-folders.md)). StreamFlix takes the playback engine from ks-utility, not from the JaiPlayer app's repository; the "Open in KS JaiPlayer" hand-off passes an `http(s)` stream URL.
+- A plain `v…` tag releases all four builds, a platform tag only its own; the API carries a version number (`/api/v1`) so an app and a server can tell which of them is too old.
 
 ## Engines and libraries
 
@@ -85,12 +95,13 @@ Only what each stage needs, each justified when it is added ([Dependencies](depe
 | [`kotlinx.serialization`](https://github.com/Kotlin/kotlinx.serialization) JSON | The API's request and response bodies, on server and client | Apache-2.0 | 1 |
 | SLF4J simple logger (desktop apps only) | Ktor's log output | MIT | 1 |
 | `ks-utility` | Language files (English and Hindi), app updates | MIT, first-party | 1 |
-| FFmpeg and ffprobe, **installed by the owner** | Media details, remuxing, transcoding | LGPL-2.1+, or GPL if the build has GPL parts | 3, 4 |
+| FFmpeg and ffprobe, **bundled** in the desktop apps (first an installed copy) | Media details, remuxing, transcoding, pictures | LGPL-2.1+ for the bundled build | 3, 4 |
+| Bouncy Castle | The server certificate and PIN pairing | MIT-style | phase 1 |
 | Compose Multiplatform, lifecycle ViewModel | The screens and state of all four apps (`shared/client`) | Apache-2.0 | 2 |
-| Media3 ExoPlayer (+ HLS), Compose for TV | Playback and TV focus on Android and Google TV | Apache-2.0 | 2 |
+| ks-utility `playback-engine` (Media3 inside) | Playback on Android and Google TV ([Playback engine](playback-engine.md)); TV focus is Compose Multiplatform's own | MIT; Media3 Apache-2.0; its FFmpeg decoder LGPL-2.1+ | 2, phase 1 |
 | TMDB API (a web service, no library) | Online metadata, owner's own key, off by default | TMDB terms of use; the attribution notice is shown | 3 |
 
-- **FFmpeg is never bundled.** It runs as a separate program that the owner installs (Homebrew on macOS, a download or `winget` on Windows), the way JaiPlayer needs VLC. The server looks for it on `PATH` and in the usual places, lets the owner set its path, and shows a clear message when it is missing: direct play keeps working without it. Running a separate program keeps StreamFlix MIT whatever licence the owner's FFmpeg build has.
+- **FFmpeg is bundled** in the macOS and Windows apps: an LGPL-only build made from the official source, run as a separate program (rules and encoders in [Constraints](constraints.md#server)). `STREAMFLIX_FFMPEG_DIR` comes first, then the bundled copy, then `PATH`. Without FFmpeg the server still runs and direct play works.
 - **Architecture** (owner: "latest modern architecture"): coroutines throughout; the server in layers (`domain` services, `data` on SQLDelight, `http` routes on Ktor); the apps in one Kotlin Multiplatform module with one-way data flow (ViewModel + `StateFlow`, Compose Multiplatform screens), platform folders holding only entry points and packaging.
 - **Size and speed** are measured and reported, never failing the build; stability is tested ([Recorded measurements](quality-budgets.md)).
 - **No Jellyfin API compatibility.** Jellyfin's own clients will not connect to StreamFlix. Copying its API would tie StreamFlix to a large GPL project's design; StreamFlix's API stays small and its own.
@@ -154,7 +165,7 @@ Each stage is built and tested on `dev` and ends in something that works on its 
 1. **Four apps:** macOS and Windows are the server with a desktop window; Android and Google TV are clients. Kotlin/JVM server (code in `shared/`); the jar also runs on Linux unofficially.
 2. **Android and Google TV: separate apps** (changed 2026-11-25 by the suite rule): a phone app and a Google TV app with the same package name, from v1.1.0. Until then one APK switched its layout on a TV.
 3. **Modern architecture** (changed by the owner the same day): Ktor with coroutines for the server, SQLDelight on SQLite for the database, `kotlinx.serialization` for JSON, and one Kotlin Multiplatform + Compose Multiplatform client module for the four apps.
-4. **Transcoding engine:** FFmpeg installed by the owner and run as a separate program, never bundled; from stage 4.
-5. **Desktop playback:** the macOS and Windows apps hand playback to JaiPlayer (or the browser) instead of having their own player, which keeps them small.
+4. **Transcoding engine:** FFmpeg run as a separate program, from stage 4. First installed by the owner and never bundled; changed later: the desktop apps bundle an LGPL build ([Per-platform plan](plan-per-platform.md), step 4).
+5. **Desktop playback:** the macOS and Windows apps hand playback to JaiPlayer (or the browser) instead of having their own player, which keeps them small. Phase 2 (flag A) keeps this for the server app and adds a separate [client](desktop-client.md) with a player.
 6. **A minimal core with plugins:** every feature outside the core is a compiled-in plugin, so each app includes only what it lists.
 7. **Measurements** (changed by the owner on 2026-11-28; until then budgets the build checked): app size and speed are measured and reported, stability is tested ([Recorded measurements](quality-budgets.md)).

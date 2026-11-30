@@ -19,6 +19,7 @@ okf_version: "0.2"
 * [Several servers per client](several-servers.md) - Phase 2, build flag B: the phone, TV and desktop client apps keep several paired servers, each with its own pinned key, credential, addresses, profile choice and focus, and switch between them without pairing again.
 * [Backup, restore and moving a server](backup-restore.md) - Phase 2, build flag C: daily and before-update backups of the server's data, restore from the dashboard, and a passphrase-encrypted export that moves the server to another computer, with clients refusing a second copy.
 * [Drives, moved servers and network shares](drives.md) - Phase 2, build flag C: Locate Drive on the dashboard, the note about network shares, what the Windows firewall rule still needs, and how drives are validated.
+* [Validation evidence](validation.md) - Phase 2, train 2E: every line of the architecture review's validation plan and every acceptance criterion of trains 2A to 2D, with today's evidence and what is still open.
 * [App updates](app-updates.md) - How KS StreamFlix finds a newer version of itself on GitHub, shows it in Settings and installs it, using the suite's shared app-update helpers.
 
 # Plans
