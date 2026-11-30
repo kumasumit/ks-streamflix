@@ -109,6 +109,10 @@ Android and Google TV keep their IDs. One release tag (`mac-v…`, `windows-v…
 | B6 | An in-app QR scanner (CameraX and ZXing)? | **Owner, 2026-11-30: "No QR for now".** PIN pairing on every device in phase 2. The QR code already built stays behind its own flag, off in every build, with no new library. Train 2B's acceptance becomes "a phone and the TV pair by PIN". QR is a later, separate decision |
 | B7 | Where is the Windows firewall rule offered? | **Owner, 2026-11-30: the Server asks on first start.** It offers a rule for private networks only, behind Windows' administrator prompt. The installer template stays unchanged. Saying no is remembered, and the dashboard can offer it again |
 
+## Faster release order (owner, 2026-11-30)
+
+The owner asked to finish StreamFlix fast once ks-utility's work is done, and chose "Combine 2B–2D". Releases are now: **phase 1** (on ks-utility v0.22.0) → **2A** (with the shared player screen, `playback-ui`, [KS-Suite plan](https://github.com/kumasumit/ks-suite/blob/dev/specs/plan-playback-ui.md), replacing StreamFlix's own player screen) → **2B, 2C and 2D together** as one DEV candidate, one owner test and one release (flags B, C and D on together) → **2E**. Each train's acceptance criteria stay as written; the combined release must meet all three. Building order inside the combined release stays 2B, 2C, 2D.
+
 ## Order and why
 
 2A first, because pinned playback closes the last P0 security item and the desktop client unblocks the Server/Client split. 2B next, because profiles and several servers change sign-in for every client and must land before remote access. 2C before 2D, so a server with remote access on can always be backed up and moved. 2E last, measuring the finished product.
@@ -128,3 +132,4 @@ The five trains, their order and acceptance criteria, and the way of working wit
 - 2026-11-29, Claude Opus 5.5 · medium: train 2A takes Skip intro and Next episode (owner: "In phase 2").
 - 2026-11-30, Claude Opus 5.5 · medium: names and identities of the Server and the desktop client.
 - 2026-11-30, Claude Opus 5.5 · medium: decisions B1 to B5 during the build; B6 and B7 by the owner.
+- 2026-11-30, Claude Opus 5.5 · medium: faster release order, 2B to 2D released together, 2A on the shared player screen (owner).

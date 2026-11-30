@@ -1,5 +1,7 @@
 # 2026-11-30
 
+- [Phase 2](plan-phase2.md): faster release order (owner): phase 1, 2A on the shared player screen, 2B to 2D together, 2E.
+- [Progress](progress.md): phase 1 candidate `8d78b77` installed on the TV, Pixel and Mac for the owner’s test.
 - [Validation evidence](validation.md): tests added for unauthorised range requests, revocation of an open remote stream, 2,000 files of one size and a server app with no playback library.
 - [Measurements and Jellyfin benchmark](benchmarks.md): method, scripts and an empty results table.
 - [Progress](progress.md): shared player screen approved; the TV player’s own controls switched off behind `TV_CONTROLS`.
