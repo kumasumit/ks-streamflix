@@ -3,6 +3,7 @@ package com.ks.streamflix.plugins.tmdb
 import com.ks.streamflix.server.plugin.StoredSetting
 import com.ks.streamflix.server.plugin.StoredData
 import com.ks.streamflix.secrets.ProtectedSecrets
+import com.ks.streamflix.ffmpeg.Ffmpeg
 import com.ks.streamflix.api.ApiV1
 import com.ks.streamflix.api.ImageKind
 import com.ks.streamflix.api.Item
@@ -60,6 +61,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
 import java.time.Duration
+import java.util.Locale
 import kotlin.io.path.exists
 import kotlin.io.path.getLastModifiedTime
 import kotlin.io.path.isRegularFile
@@ -70,10 +72,12 @@ import kotlin.io.path.writeText
  * Plugin `tmdb`: details and posters from The Movie Database, with the owner's own free API key.
  * Off until the owner turns it on; then only titles and years are sent to TMDB, nothing about the
  * owner. Local files (`local-metadata`) win over it. Clients show TMDB's attribution notice.
+ * A series' audio languages, read on this computer, choose between series of one name ([pickShow]).
  */
 class TmdbPlugin(
     private val apiBase: String = "https://api.themoviedb.org/3",
     private val imageBase: String = "https://image.tmdb.org/t/p",
+    private val audioLanguages: suspend (Path) -> List<String> = ffmpegLanguages(Ffmpeg.locate()),
 ) : ServerPlugin {
     override val id = "tmdb"
 
@@ -144,9 +148,9 @@ class TmdbPlugin(
         context.addMetadataProvider(object : MetadataProvider {
             override val id = "tmdb"
             override val priority = 10
-            override suspend fun details(item: Item, file: Path) = lookup(item, load(), dir)?.details
+            override suspend fun details(item: Item, file: Path) = lookup(item, file, load(), dir)?.details
             override suspend fun image(item: Item, file: Path, kind: ImageKind): Path? {
-                val found = lookup(item, load(), dir) ?: return null
+                val found = lookup(item, file, load(), dir) ?: return null
                 val path = (if (kind == ImageKind.POSTER) found.poster else found.backdrop) ?: return null
                 return download(path, if (kind == ImageKind.POSTER) "w780" else "w1280", dir)
             }
@@ -197,26 +201,27 @@ class TmdbPlugin(
     // ---- Looking things up -------------------------------------------------------------------------
 
     /** What TMDB says about [item], from the cache or from TMDB (one lookup at a time). */
-    private suspend fun lookup(item: Item, settings: Settings, dir: Path): Found? {
+    private suspend fun lookup(item: Item, file: Path, settings: Settings, dir: Path): Found? {
         val key = settings.apiKey
         // Photos and phone videos are never looked up: their names are the owner's own.
         if (!settings.enabled || key == null || item.kind == ItemKind.PHOTO || item.kind == ItemKind.VIDEO) return null
         val query = when (item.kind) {
             ItemKind.MOVIE -> "movie|${item.title}|${item.year}"
-            ItemKind.EPISODE -> "episode|${item.series}|${item.season}|${item.episode}"
+            // "2": answers from before the series was chosen by its language are looked up again.
+            ItemKind.EPISODE -> "episode2|${item.series}|${item.season}|${item.episode}"
             ItemKind.PHOTO, ItemKind.VIDEO -> return null
         } + "|${settings.language}"
         val cache = dir.resolve("cache/${sha(query)}.json")
         if (fresh(cache)) return runCatching { ApiV1.json.decodeFromString<Found>(cache.readText()) }.getOrNull()
         return lock.withLock {
             if (fresh(cache)) return@withLock runCatching { ApiV1.json.decodeFromString<Found>(cache.readText()) }.getOrNull()
-            val found = runCatching { fetch(item, key, settings.language) }.getOrNull() ?: return@withLock null
+            val found = runCatching { fetch(item, file, key, settings.language) }.getOrNull() ?: return@withLock null
             cache.writeText(ApiV1.json.encodeToString(found))
             found
         }
     }
 
-    private suspend fun fetch(item: Item, key: String, language: String): Found = withContext(Dispatchers.IO) {
+    private suspend fun fetch(item: Item, file: Path, key: String, language: String): Found = withContext(Dispatchers.IO) {
         fun enc(s: String) = URLEncoder.encode(s, Charsets.UTF_8)
         when (item.kind) {
             ItemKind.MOVIE -> {
@@ -230,7 +235,9 @@ class TmdbPlugin(
             }
             ItemKind.PHOTO, ItemKind.VIDEO -> Found()
             ItemKind.EPISODE -> {
-                val show = get("/search/tv?query=${enc(item.series ?: item.title)}&language=$language", key)?.firstResult()
+                val name = item.series ?: item.title
+                val results = get("/search/tv?query=${enc(name)}&language=$language", key)?.results().orEmpty()
+                val show = pickShow(results, name, if (results.isEmpty()) emptyList() else audioLanguages(file))
                     ?: return@withContext Found()
                 val showId = (show["id"] as? JsonPrimitive)?.longOrNull ?: return@withContext Found()
                 val ep = if (item.season != null && item.episode != null) get("/tv/$showId/season/${item.season}/episode/${item.episode}?language=$language", key) else null
@@ -268,8 +275,8 @@ class TmdbPlugin(
     private fun fresh(file: Path): Boolean =
         file.isRegularFile() && System.currentTimeMillis() - file.getLastModifiedTime().toMillis() < KEEP_MILLIS
 
-    private fun JsonObject.firstResult() = (this["results"] as? JsonArray)?.firstOrNull() as? JsonObject
-    private fun JsonObject.str(k: String) = (this[k] as? JsonPrimitive)?.contentOrNull
+    private fun JsonObject.firstResult() = results()?.firstOrNull()
+    private fun JsonObject.results() = (this["results"] as? JsonArray)?.filterIsInstance<JsonObject>()
     private fun JsonObject.num(k: String) = (this[k] as? JsonPrimitive)?.doubleOrNull
     private fun sha(s: String) = MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
 
@@ -298,4 +305,43 @@ button{height:2.25rem;border:0;border-radius:8px;background:#18181b;color:#fafaf
     }
 
     private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;")
+}
+
+private fun JsonObject.str(k: String) = (this[k] as? JsonPrimitive)?.contentOrNull
+
+/** Films and series made in other languages are most often dubbed into these. */
+private val USUAL_DUBS = setOf("hi", "en")
+
+/**
+ * The series among TMDB's [results] for [name], given the file's audio languages [spoken]
+ * (two-letter codes). Series called exactly [name] come first; among them, one made in a language
+ * of the file, a language that is not a usual dub before one that is. With none: the first result,
+ * unless that is a guess (several of that name, or the file speaks a language it was not made in
+ * that is no usual dub). Then there is no answer, and a frame of the video is shown instead.
+ */
+internal fun pickShow(results: List<JsonObject>, name: String, spoken: List<String>): JsonObject? {
+    val exact = results.filter { r -> r.str("name").equals(name, ignoreCase = true) || r.str("original_name").equals(name, ignoreCase = true) }
+    val candidates = exact.ifEmpty { results }
+    spoken.sortedBy { it in USUAL_DUBS }.forEach { code ->
+        candidates.firstOrNull { it.str("original_language") == code }?.let { return it }
+    }
+    val guess = spoken.isNotEmpty() && (exact.size > 1 || spoken.any { it !in USUAL_DUBS })
+    return candidates.firstOrNull().takeUnless { guess }
+}
+
+/** Three-letter codes as files write them (`tam`, `ger`) to TMDB's two letters (`ta`, `de`). */
+private val TWO_LETTERS: Map<String, String> = Locale.getISOLanguages().associateBy { Locale(it).isO3Language } +
+    mapOf(
+        "alb" to "sq", "arm" to "hy", "baq" to "eu", "bur" to "my", "chi" to "zh", "cze" to "cs", "dut" to "nl", "fre" to "fr",
+        "geo" to "ka", "ger" to "de", "gre" to "el", "ice" to "is", "mac" to "mk", "may" to "ms", "per" to "fa", "rum" to "ro",
+        "slo" to "sk", "tib" to "bo", "wel" to "cy",
+    )
+
+internal fun twoLetters(code: String): String? {
+    val c = code.lowercase().substringBefore('-')
+    return if (c.length == 2) c else TWO_LETTERS[c]
+}
+
+internal fun ffmpegLanguages(ffmpeg: Ffmpeg): suspend (Path) -> List<String> = { file ->
+    ffmpeg.probe(0, file)?.audio.orEmpty().mapNotNull { it.language?.let(::twoLetters) }.distinct()
 }

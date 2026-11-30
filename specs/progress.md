@@ -283,6 +283,13 @@ Built on `dev`, not committed when written ([Phase 2](plan-phase2.md#decisions-d
 - **Candidate ks-utility `d3c1eb1`:** workflow-only on top of `aad7ac5` (faster DEV builds; no AAB unless `build-aab`), so the device results above stand.
 - **Next:** the owner’s test of `9e4a10a` and approval.
 
+## Owner’s hand test of `9e4a10a` (2026-11-30, in progress)
+
+- **Fixed on `dev`, not yet in a DEV build:** the series “Love” took another series’ pictures (first TMDB result): chosen by the audio language now ([Plan](media-server-plan.md)); automated tests against a stand-in only, the real TMDB not tried.
+- **Sent to ks-utility (`playback-ui`):** the TV list’s focus frame overlaps the next row; dragging the phone’s seek bar jumps back (the root’s swipe gesture seeks too; cause from the code).
+- **Asked by the owner for the next build, not started:** a Songs library ([plan](plan-songs-photos.md) had it after phase 2).
+- **DEV run [46425033782](https://github.com/kumasumit/ks-streamflix/actions/runs/46425033782)** on `d3c1eb1`: device files after about 4 minutes, all files after 6; marked failed only because GitHub gave no runner to the macOS verification.
+
 ## Next action
 
 Build phase 1 on `dev` (one consolidated pull request, [#1](https://github.com/kumasumit/ks-streamflix/pull/1)), then one DEV build, a consolidated report and the owner's approval of the exact commit. `v1.4.0` stays untouched; the next release takes a new version.

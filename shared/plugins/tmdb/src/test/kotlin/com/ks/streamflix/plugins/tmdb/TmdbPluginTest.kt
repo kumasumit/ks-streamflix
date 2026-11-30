@@ -15,6 +15,8 @@ import com.ks.streamflix.server.mediaFolder
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.net.InetSocketAddress
@@ -49,6 +51,32 @@ class TmdbPluginTest {
         assertTrue(signedIn(true) { settings(TmdbSettingsUpdate(false)).hasKey })
         assertTrue(signedIn(true) { settings().hasKey })
         assertFalse("test-key-123" in file.readText())
+    }
+
+    private fun show(id: Int, language: String, name: String = "Love") =
+        ApiV1.json.parseToJsonElement("""{"id":$id,"name":"$name","original_language":"$language","overview":"$language"}""").jsonObject
+
+    private fun picked(vararg results: JsonObject, spoken: List<String>) = pickShow(results.toList(), "Love", spoken)?.get("overview").toString().trim('"')
+
+    @Test fun aSeriesOfTheSameNameIsChosenByTheFilesLanguage() {
+        val turkish = show(1, "tr"); val english = show(2, "en"); val hindi = show(3, "hi"); val tamil = show(4, "ta")
+        // The language that is no usual dub wins over the dub on the same file.
+        assertEquals("ta", picked(turkish, english, hindi, tamil, spoken = listOf("hi", "ta")))
+        assertEquals("en", picked(turkish, english, spoken = listOf("en")))
+        // Not sure: nothing rather than another series' pictures.
+        assertEquals("null", picked(turkish, spoken = listOf("hi", "ta")))
+        assertEquals("null", picked(turkish, english, spoken = listOf("hi")))
+        // The only series of that name, dubbed.
+        assertEquals("ko", picked(show(5, "ko"), spoken = listOf("hi")))
+        // Nothing to judge with: TMDB's first, as before.
+        assertEquals("tr", picked(turkish, tamil, spoken = emptyList()))
+        // An exact name before a longer one.
+        assertEquals("en", picked(show(6, "tr", "Love Is in the Air"), english, spoken = emptyList()))
+    }
+
+    @Test fun fileLanguageCodesBecomeTmdbCodes() {
+        assertEquals(listOf("ta", "hi", "de", "de", "fr", "en"), listOf("tam", "hin", "ger", "deu", "fre", "en").map(::twoLetters))
+        assertEquals(null, twoLetters("und"))
     }
 
     @Test fun offUntilTurnedOnThenFillsDetailsAndPosters() {

@@ -1,5 +1,6 @@
 # 2026-11-30
 
+- [Media server plan](media-server-plan.md), [Progress](progress.md): series of one name chosen by audio language; findings of the owner’s hand test.
 - [Progress](progress.md), [Playback engine](playback-engine.md): the retest of `9e4a10a`, the notification shade decision and ks-utility `d3c1eb1`.
 - [Episode page](episode-page.md), [Playback engine](playback-engine.md), [Progress](progress.md): video quality labels and the fixes from the `f5182a2` round, on ks-utility `aad7ac5`.
 - [Progress](progress.md): moved to the release candidate `0b0e1f71`; TV results of `baef2a6`.
