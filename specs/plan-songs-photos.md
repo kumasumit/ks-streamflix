@@ -1,13 +1,13 @@
 ---
 type: Plan
 title: Songs and Photos libraries
-description: "Approved by the owner on 2026-11-29: Photos and Songs as library kinds alongside Movies and Series, built after phase 2, Photos first."
+description: "Approved by the owner on 2026-11-29: Photos and Songs as library kinds alongside Movies and Series; Photos in phase 1, Songs in the DEV build after the 2026-11-30 release."
 tags: [plan, photos, songs, music, libraries]
 ---
 
 # Songs and Photos libraries
 
-**Status:** approved by the owner, 2026-11-29 ("Approve as recommended"). **Photos is part of phase 1** (owner, 2026-11-29: "Add to phase 1"), on the phone, Google TV and the browser on the server computer; the desktop client's Photos screens come with phase 2's desktop clients. **Songs** comes after phase 2, in one consolidated DEV cycle. Made by Claude Opus 5.5 · medium effort in the KS-Suite orchestrator session. The page view is the "Songs & Photos" tab of the [Streamflix Progress Review](https://claude.ai/artifact/RKGJjsGiZkgV9PywCQCygR).
+**Status:** approved by the owner, 2026-11-29 ("Approve as recommended"). **Photos is part of phase 1** (owner, 2026-11-29: "Add to phase 1"), on the phone, Google TV and the browser on the server computer; the desktop client's Photos screens come with phase 2's desktop clients. **Songs** is in the DEV build after the 2026-11-30 release, not after phase 2 (owner, 2026-11-30: “Fixes only tonight”). Made by Claude Opus 5.5 · medium effort in the KS-Suite orchestrator session. The page view is the "Songs & Photos" tab of the [Streamflix Progress Review](https://claude.ai/artifact/RKGJjsGiZkgV9PywCQCygR).
 
 ## Library kinds
 
@@ -38,7 +38,7 @@ tags: [plan, photos, songs, music, libraries]
 | SP4a | **While someone streams:** background thumbnail making stops. A picture someone is looking at now is still made: it waits up to 2 s, then pictures are made one at a time at the lowest priority. |
 | SP9a | **Who changes albums (phase 1):** only the administrator, on the dashboard in the browser on the server computer (the existing administration rule). Paired phones and TVs, the owner's too, browse albums but don't change them. Revisited with viewing profiles in phase 2's train 2B. |
 | SP9b | **Folder albums** are one per folder of a library: two library folders that share a relative path (for example `2024/Trip` under two drives) are two albums, never merged. When their names clash, each shows its top folder's name after it ("2024/Trip · Photos drive"). |
-| SP10 | Songs play through ks-utility's `playback-engine`. Queue, shuffle, repeat, background service and notifications stay in the StreamFlix app (engine boundary). Direct play first; only formats a client can't play are converted to AAC with the bundled FFmpeg. Gapless where the engine supports it. |
+| SP10 | Songs play through ks-utility's `playback-engine`, on **the same player screen as films and series** (owner, 2026-11-30: “for songs use the same player we use for movies and series”): no separate now-playing screen; an album’s tracks are Previous and Next. Queue, shuffle, repeat, background service and notifications stay in the StreamFlix app (engine boundary). Direct play first; only formats a client can't play are converted to AAC with the bundled FFmpeg. Gapless where the engine supports it. |
 
 ## Photos
 
@@ -86,4 +86,5 @@ Sizes and start-up stay within the suite's [performance budgets](https://github.
 - 2026-11-29, Claude Opus 5.5 · medium: SP5a, age limits don't apply to Photos and Songs; library access decides.
 - 2026-11-29, Claude Opus 5.5 · medium: SP9a, albums are changed only on the server computer's dashboard in phase 1; SP9b, folder albums are never merged across library folders.
 - 2026-11-29, Claude Opus 5.5 · medium: SP9 serves cached JPEG instead of WebP, keeping SP3 (no new library).
+- 2026-11-30, Claude Sonnet 5.5 · medium (ks-streamflix session): Songs moves to the DEV build after the 2026-11-30 release; the same player screen as films and series.
 - 2026-11-29, Claude Opus 5.5 · medium: SP6a, location removed from JPEG originals, other formats refused with a clear message; SP4a, on-screen pictures are still made while someone streams.
