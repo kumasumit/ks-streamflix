@@ -3,6 +3,7 @@ package com.ks.streamflix.client
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -190,6 +191,9 @@ fun PlayerScreen(
     // so there it is the stop, which the small window does not bring.
     val away = remember { AwayPause(play = engine::play, pause = engine::pause) }
     val host = LocalContext.current.activity() as? ComponentActivity
+    // The phone's left-side swipe, on whenever the player is open; not on a TV.
+    val brightness = remember(host) { if (isTv) null else host?.windowBrightness() }
+    DisposableEffect(brightness) { onDispose { brightness?.restore() } }
     val smallWindow = system && !isTv
     fun leftApp() {
         if (exited) return
@@ -286,6 +290,7 @@ fun PlayerScreen(
                     if (isTv) PlayerFormFactor.Tv else PlayerFormFactor.Phone,
                     // The device's own volume keys do this.
                     volumeControls = false,
+                    brightness = brightness,
                     inPictureInPicture = small,
                     // First in the subtitle list: the app’s language (set for this profile) and English.
                     subtitleLanguages = listOf(Locale.getDefault().language, "en"),
@@ -336,6 +341,12 @@ private fun FullScreen(keepOn: Boolean) {
         onDispose { view.keepScreenOn = false }
     }
 }
+
+private fun Activity.windowBrightness() = WindowBrightness(
+    window = { window.attributes.screenBrightness },
+    system = { Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128) / 255f },
+    apply = { level -> window.attributes = window.attributes.apply { screenBrightness = level } },
+)
 
 private tailrec fun Context.activity(): Activity? = when (this) {
     is Activity -> this
