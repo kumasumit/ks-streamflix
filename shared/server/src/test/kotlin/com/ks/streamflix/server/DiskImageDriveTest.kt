@@ -41,15 +41,31 @@ class DiskImageDriveTest {
             runCatching { Files.createFile(mount.resolve(".metadata_never_index")) }
         }
 
+    /** Whether the system still lists a volume at [mount]: what hdiutil answers is not always that. */
+    private fun isMounted(mount: Path): Boolean {
+        val real = runCatching { mount.toRealPath().toString() }.getOrDefault(mount.toString())
+        val list = ProcessBuilder("/sbin/mount").redirectErrorStream(true).start().inputStream.bufferedReader().readText()
+        return list.lineSequence().any { " on $real (" in it || " on $mount (" in it }
+    }
+
     private fun detach(mount: Path) {
         // Something on a busy machine (Spotlight, a scanner) may hold the volume for a moment.
+        val said = StringBuilder()
         val detached = (1..DETACH_TRIES).any { attempt ->
             if (attempt > 1) Thread.sleep(2_000)
-            run("/usr/bin/hdiutil", "detach", "-quiet", mount.toString()) || run("/usr/bin/hdiutil", "detach", "-quiet", "-force", mount.toString()) ||
+            for (command in listOf(
+                listOf("/usr/bin/hdiutil", "detach", mount.toString()),
+                listOf("/usr/bin/hdiutil", "detach", "-force", mount.toString()),
                 // Ejecting the whole disk image, where detaching its mount point is refused.
-                run("/usr/sbin/diskutil", "eject", mount.toString())
+                listOf("/usr/sbin/diskutil", "eject", mount.toString()),
+            )) {
+                if (!isMounted(mount)) break
+                run(*command.toTypedArray())
+                if (attempt == DETACH_TRIES) said.appendLine(runCatching { Files.readString(work.resolve("hdiutil.log")) }.getOrDefault(""))
+            }
+            !isMounted(mount)
         }
-        check(detached) { "$mount stays mounted" }
+        check(detached) { "$mount stays mounted: $said" }
         mounted.remove(mount)
     }
 
@@ -71,7 +87,7 @@ class DiskImageDriveTest {
     private fun unavailable(reason: String) = println("Disk image test not run: $reason")
 
     private companion object {
-        const val DETACH_TRIES = 15
+        const val DETACH_TRIES = 10
     }
 
     @Test
