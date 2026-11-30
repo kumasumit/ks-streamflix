@@ -9,8 +9,8 @@ A free, open-source home media server with its own apps: the server on macOS and
 - Link between specs with relative markdown links (`[Dependencies](dependencies.md)`), so they also work on GitHub.
 
 ## Stack
-- Server: Kotlin/JVM 17 with coroutines, Ktor (CIO engine), SQLDelight on SQLite, JSON with `kotlinx.serialization`; layers `domain` / `data` / `http`. FFmpeg (stage 4) is installed by the owner and run as a separate program, never bundled.
-- Apps (stage 2): one Kotlin Multiplatform + Compose Multiplatform module `shared/client` (API client, ViewModel + StateFlow, screens) for all four apps; separate phone and Google TV apps (two APKs and AABs) with Media3/ExoPlayer.
+- Server: Kotlin/JVM 17 with coroutines, Ktor (Netty engine), SQLDelight on SQLite, JSON with `kotlinx.serialization`; layers `domain` / `data` / `http`. FFmpeg is run as a separate program; the desktop apps bundle their own LGPL build (see Server constraints).
+- Apps (stage 2): one Kotlin Multiplatform + Compose Multiplatform module `shared/client` (API client, ViewModel + StateFlow, screens) for all four apps; separate phone and Google TV apps (two APKs and AABs) whose player is ks-utility’s playback engine (Media3/ExoPlayer inside it).
 - **No size or speed budgets** (owner, 2026-11-28): `./gradlew check` and CI report the measured values and never fail on them; include them in each DEV build report. Stability tests are ordinary tests. See `specs/quality-budgets.md`.
 - Package: `com.ks.streamflix`. minSdk 26 · targetSdk latest stable
 - Interface text with an apostrophe uses ’ (U+2019): the language tool escapes `'` for Android, and Compose resources show the backslash.
@@ -20,14 +20,20 @@ A free, open-source home media server with its own apps: the server on macOS and
 |---|---|---|
 | `:shared:api` | `shared/api` | API wire models (`/api/v1`), Kotlin Multiplatform (JVM, Android), used by every app; `shared/api/lang` holds the API's error texts for the server and the apps |
 | `:shared:server` | `shared/server` | Server core only: libraries, scanner, name parser, database, owner account, HTTP API, direct play, plugin API |
-| `:shared:plugins:<id>` | `shared/plugins/<id>` | One server plugin each: `web` (browser pages), `watch-state` (progress, own database), `discovery` (UDP), `local-metadata` (posters, `.nfo`), `tmdb` (online details, off by default), `media-info` (ffprobe), `subtitles` (WebVTT), `transcode` (direct play / remux / transcode to HLS), `users` (users, libraries per user, age limits), `folder-watch` (rescan on changes), `frame-posters` (a poster from the video when there is none), `photos` (a photo library's pictures) |
+| `:shared:plugins:<id>` | `shared/plugins/<id>` | One server plugin each: `web` (browser pages), `watch-state` (progress, own database), `discovery` (UDP), `local-metadata` (posters, `.nfo`), `tmdb` (online details, off by default), `media-info` (ffprobe), `subtitles` (WebVTT), `transcode` (direct play / remux / transcode to HLS), `users` (users, libraries per user, age limits; flag B: viewing profiles and device permissions), `folder-watch` (rescan on changes), `frame-posters` (a poster from the video when there is none), `photos` (a photo library's pictures), `playback-marks` (intro and credits marks, flag A), `qr-pairing` (flag B), `network-admin` (administration from the home network, flag B), `backup` (backup, restore, moving a server, flag C), `remote-access` (remote listener switch and addresses, flag D), `browser-remote` (browser access from outside, built only with flag D) |
 | `:shared:ffmpeg` | `shared/ffmpeg` | Not a plugin: finds and runs FFmpeg (the bundled copy first) for the plugins that need it |
+| `:shared:pairing` | `shared/pairing` | Device pairing (PIN with J-PAKE; QR), used by the server and the apps |
+| `:shared:secrets` | `shared/secrets` | The macOS Keychain and Windows DPAPI stores (flag B) |
 | `:shared:client` | `shared/client` | The apps: API client, `AppViewModel` (StateFlow), client plugins (`watch-state`, `jaiplayer`, `metadata`, `media-info`, `subtitles`, `transcode`), Compose Multiplatform screens, language files; `jvmSharedMain` (HTTP and discovery on java.net), `androidMain` (the player screen on ks-utility’s playback engine, and everything both Android apps run: the activity, the manifest with permissions and the update provider, R8 rules), `desktopMain` |
 | `:shared:desktop` | `shared/desktop` | The macOS and Windows app: the server plus its window |
 | `:desktop:mac` | `desktop/mac` | macOS entry point: picks the plugins |
 | `:desktop:windows` | `desktop/windows` | Windows entry point: picks the plugins |
+| `:shared:desktop-client` | `shared/desktop-client` | The desktop client app (host, pinned connection, player), with flag A only; the desktop app is then named KS StreamFlix Server |
+| `:desktop:mac:client`, `:desktop:windows:client` | `desktop/mac/client`, `desktop/windows/client` | The desktop client’s entry points and installers (flag A only) |
 | `:mobile:android` | `mobile/android` | The phone app (APK + AAB): phone launcher entry |
 | `:tv:google-tv` | `tv/google-tv` | The Google TV app (`-google-tv` APK + AAB): Leanback entry, banner, `FORM_FACTOR` meta-data (TV layout) |
+
+Phase 2 code is behind build flags A to E (`streamflix.trains` in `gradle.properties`, empty by default; `-Pstreamflix.trains=A,B`); see `specs/plan-phase2.md`.
 
 ## Core and plugins
 - **Keep the core bare minimum** (owner's rule): every feature outside the core is a plugin in its own module, compiled in and listed by each app's entry point, so an app carries only what it lists. See `specs/media-server-plan.md`. Never add a feature to the core when it can be a plugin.
@@ -35,7 +41,7 @@ A free, open-source home media server with its own apps: the server on macOS and
 ## Platform constraints (Android and Google TV apps)
 - **D-pad first.** Every screen must be usable with the remote's arrow, select, and back keys. Restore focus to the last item when returning to a screen. Back from the player returns to the exact row and item.
 - **The desktop server runs until Quit:** closing the window leaves it in the menu bar / notification area; start at login (on by default in production, off in DEV; installed app only) and staying awake while someone watches are each OS's own (`desktop/mac/MacSystem.kt`, `desktop/windows/WindowsSystem.kt`, behind `DesktopSystem`). See `specs/constraints.md`.
-- **Lean means lean.** Keep the release APK small (its size is reported, not limited). Ask before adding a dependency. Prefer what's already in Media3, Compose, and Room.
+- **Lean means lean.** Keep the release APK small (its size is reported, not limited). Ask before adding a dependency. Prefer what's already in Media3 and Compose.
 - **Low-RAM TVs.** Load images at their display size. Never keep a full-resolution bitmap in a row. Cap the decoded-image cache.
 - **10-foot UI.** Overscan-safe margins are 48dp horizontal, 27dp vertical.
 - **Separate phone and Google TV apps.** `mobile/android` and `tv/google-tv` are two application modules with the same package name (`com.ks.streamflix`), version and keystore, configured once in the root `build.gradle.kts`; the TV app's versionCode adds 1,000,000,000 (Google Play needs a different code per bundle). Both only add a launcher entry to what `shared/client/src/androidMain` declares. The TV app declares `android.software.leanback` required and `android.hardware.touchscreen` not required, has the banner (320×180), and marks itself with the `com.ks.streamflix.FORM_FACTOR` meta-data (`isTvBuild`): the layout follows the app, not the device. Each app updates to its own build (`UpdatePlatform.GOOGLE_TV` / `ANDROID`).
@@ -47,7 +53,7 @@ A free, open-source home media server with its own apps: the server on macOS and
 - Never follow a file path from a request: files are served by item id only, and only files inside a library folder.
 - Every route that serves an item checks the access rules (`call.visibleItem(core, id)` or `core.access`); a hidden item answers "not found".
 - **The desktop apps bundle FFmpeg** (LGPL only, built from the pinned official source by `gradle/bundled-ffmpeg.gradle.kts`: VideoToolbox on macOS; Media Foundation, NVENC and AMF on Windows; no libx264). `Ffmpeg.locate` takes `STREAMFLIX_FFMPEG_DIR` first, then the bundled copy, then `PATH`. Without FFmpeg the server still runs; never crash. The `BundledFfmpegTest` in each desktop module checks the bundled build.
-- An "Open in JaiPlayer" option sends an explicit `ACTION_VIEW` intent to `com.ks.jaiplayer`. It falls back to the built-in ExoPlayer when JaiPlayer isn't installed.
+- An "Open in JaiPlayer" option sends an explicit `ACTION_VIEW` intent to `com.ks.jaiplayer`. It falls back to the built-in player when JaiPlayer isn't installed.
 
 ## Commands
 ```bash
