@@ -1,5 +1,6 @@
 # 2026-11-30
 
+- [Phase 2 plan](plan-phase2.md): the phone’s brightness swipe (owner).
 - [Phase 2 plan](plan-phase2.md): identifying a title and matching regional series (owner).
 - [Playback engine](playback-engine.md), [Progress](progress.md): the Sound panel keeps playing (ks-utility `6663e7e`).
 - [Playback engine](playback-engine.md), [Progress](progress.md): an open player panel pauses (ks-utility `04ea054`).
