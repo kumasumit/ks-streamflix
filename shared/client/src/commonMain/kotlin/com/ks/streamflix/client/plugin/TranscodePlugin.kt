@@ -30,14 +30,15 @@ class TranscodePlugin : ClientPlugin {
             val profile = context.host.deviceProfile ?: return@addPlayDecorator request
             stop(client)
             val decision = try {
-                client.playback(item.id, PlaybackRequest(profile, request.startMs, request.burnSubtitleIndex, request.convert))
+                client.playback(item.id, PlaybackRequest(profile, request.startMs, request.burnSubtitleIndex, request.convert, request.audio?.streamIndex))
             } catch (e: ApiException) {
                 // A server without the plugin answers 404: play the file. Other refusals (busy, no FFmpeg) are shown.
                 if (e.status == 404) return@addPlayDecorator request else throw e
             }
             if (decision.method == PlayMethod.DIRECT) return@addPlayDecorator request
             session = decision.sessionId?.let { client to it }
-            request.copy(url = client.url(decision.path), hls = true)
+            // A conversion carries the one chosen audio: there is nothing left to pick in the player.
+            request.copy(url = client.url(decision.path), hls = true, audio = null)
         }
         context.addPlaybackListener(object : PlaybackListener {
             override suspend fun stopped(client: StreamflixClient, item: Item, positionMs: Long, durationMs: Long) {

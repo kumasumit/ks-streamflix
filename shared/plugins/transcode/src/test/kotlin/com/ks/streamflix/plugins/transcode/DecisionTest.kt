@@ -20,6 +20,18 @@ class DecisionTest {
     @Test fun directWhenEverythingFits() =
         assertEquals(PlayMethod.DIRECT, Decision.plan(info(), "mkv", tv).method)
 
+    @Test fun theViewersAudioIsTheOneUsed() {
+        val two = info().copy(audio = listOf(AudioStream(1, "aac", 2, "hin", default = true), AudioStream(2, "dts", 6, "eng")))
+        assertEquals(1, Decision.plan(two, "mkv", tv).audioIndex)
+        // Chosen, though the client cannot play it: the stream is remuxed with that one, as AAC.
+        val chosen = Decision.plan(two, "mkv", tv, audioStreamIndex = 2)
+        assertEquals(PlayMethod.REMUX, chosen.method)
+        assertEquals(2, chosen.audioIndex)
+        assertFalse(chosen.copyAudio)
+        // A stream the file does not have: the default.
+        assertEquals(1, Decision.plan(two, "mkv", tv, audioStreamIndex = 9).audioIndex)
+    }
+
     @Test fun remuxWhenOnlyTheContainerDoesNotFit() {
         val p = Decision.plan(info(), "mkv", chrome)
         assertEquals(PlayMethod.REMUX, p.method)

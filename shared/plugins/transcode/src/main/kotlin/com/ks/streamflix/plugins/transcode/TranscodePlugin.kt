@@ -154,7 +154,7 @@ class TranscodePlugin(
                         val info = ffmpeg.probe(id, file)
                         // Without FFmpeg (or a file it cannot read) the client gets the file as it is.
                         if (info == null) return@post call.respond(PlaybackDecision(PlayMethod.DIRECT, ApiV1.stream(id)))
-                        val plan = Decision.plan(info, item.container, request.profile, request.burnSubtitleIndex, request.convert)
+                        val plan = Decision.plan(info, item.container, request.profile, request.burnSubtitleIndex, request.convert, request.audioStreamIndex)
                         val duration = info.durationMs
                         if (plan.method == PlayMethod.DIRECT || duration == null || duration <= 0) {
                             return@post call.respond(PlaybackDecision(PlayMethod.DIRECT, ApiV1.stream(id), durationMs = duration))

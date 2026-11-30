@@ -1,8 +1,13 @@
 package com.ks.streamflix.client.plugin
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
@@ -14,22 +19,30 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.dp
+import com.ks.streamflix.api.AudioStream
 import com.ks.streamflix.api.ImageKind
 import com.ks.streamflix.api.Item
 import com.ks.streamflix.api.ItemDetails
 import com.ks.streamflix.api.MediaInfo
 import com.ks.streamflix.api.SubtitleTrack
+import com.ks.streamflix.client.ChosenAudio
 import com.ks.streamflix.client.PlaySubtitle
+import com.ks.streamflix.client.TrackChoice
 import com.ks.streamflix.client.trackNames
 import com.ks.streamflix.client.net.StreamflixClient
 import com.ks.streamflix.client.resources.Res
 import com.ks.streamflix.client.resources.client_media_audio
 import com.ks.streamflix.client.resources.client_media_subtitles
-import com.ks.streamflix.client.resources.client_subtitles_heading
 import com.ks.streamflix.client.resources.client_subtitles_off
+import com.ks.streamflix.client.resources.client_tracks_audio
+import com.ks.streamflix.client.resources.client_tracks_count
+import com.ks.streamflix.client.resources.client_tracks_no_subtitles
+import com.ks.streamflix.client.resources.client_tracks_subtitles
+import com.ks.streamflix.client.resources.client_tracks_unnamed
 import com.ks.streamflix.client.resources.details_attribution_tmdb
 import com.ks.streamflix.client.ui.formatTime
-import com.ks.streamflix.client.ui.ChoiceButton
+import com.ks.streamflix.client.ui.PillShape
+import com.ks.streamflix.client.ui.focusRing
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -121,52 +134,135 @@ class MediaInfoPlugin : ClientPlugin {
 }
 
 /**
- * Plugin `subtitles` (pairs with the server plugin): a subtitle choice on an item's page (Off or
- * a track; the default track is chosen first), which the built-in player then shows.
+ * Plugin `subtitles` (pairs with the server plugin): the audio and subtitle choice on a film or
+ * episode page, two buttons opening a list each (specs/episode-page.md), which the built-in player
+ * then starts with. The viewer's choice is remembered for that item on this device.
  */
 class SubtitlesPlugin : ClientPlugin {
     override val id = "subtitles"
 
     override fun install(context: ClientPluginContext) {
+        val lists = context.host.trackLists
+        val settings = context.host.settings
         var forItem by mutableStateOf<Long?>(null)
         // The saved server the tracks are from: two servers use the same item IDs.
         var forServer: String? = null
-        var tracks by mutableStateOf<List<SubtitleTrack>>(emptyList())
+        /** Null until the server has answered, and for a server without subtitles. */
+        var tracks by mutableStateOf<List<SubtitleTrack>?>(null)
+        var audio by mutableStateOf<List<AudioStream>>(emptyList())
         var chosen by mutableStateOf<String?>(null)
+        /** The ffprobe index of the audio the viewer chose; null: left to the player. */
+        var chosenAudio by mutableStateOf<Int?>(null)
 
         context.addDetailSection(object : DetailSection {
             override suspend fun load(client: StreamflixClient, item: Item) {
                 forItem = item.id
                 forServer = client.serverKey
-                tracks = emptyList()
-                val found = runCatching { client.subtitles(item.id) }.getOrDefault(emptyList())
-                if (forServer != client.serverKey) return
+                tracks = null
+                audio = emptyList()
+                val found = runCatching { client.subtitles(item.id) }.getOrNull()
+                val heard = runCatching { client.mediaInfo(item.id) }.getOrNull()?.audio.orEmpty()
+                if (forServer != client.serverKey || forItem != item.id) return
+                val kept = TrackMemory.read(settings.getString(TrackMemory.key(forServer, item.id)))
+                val usual = (found?.firstOrNull { it.default } ?: found?.firstOrNull { it.forced })?.id
+                chosen = when {
+                    kept.subtitlesOff -> null
+                    found?.any { it.id == kept.subtitle } == true -> kept.subtitle
+                    else -> usual
+                }
+                chosenAudio = kept.audio?.takeIf { index -> heard.any { it.index == index } }
+                audio = heard
                 tracks = found
-                chosen = (tracks.firstOrNull { it.default } ?: tracks.firstOrNull { it.forced })?.id
             }
 
             @Composable
             override fun Content(item: Item) {
-                if (forItem != item.id || tracks.isEmpty()) return
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(stringResource(Res.string.client_subtitles_heading), style = MaterialTheme.typography.titleSmall)
-                    // One row however many tracks a file has (some have 50): it scrolls sideways and follows the remote's focus.
-                    val choices = listOf<Pair<String?, String>>(null to stringResource(Res.string.client_subtitles_off)) + tracks.map { it.id }.zip(trackNames(tracks.map { it.language to it.label }))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(choices) { (id, label) -> ChoiceButton(label, chosen == id) { chosen = id } }
+                if (forItem != item.id) return
+                val subtitles = tracks
+                if (subtitles == null && audio.isEmpty()) return
+                var open by remember(item.id) { mutableStateOf<String?>(null) }
+                fun keep(change: (KeptTracks) -> KeptTracks) {
+                    val key = TrackMemory.key(forServer, item.id)
+                    settings.putString(key, TrackMemory.write(change(TrackMemory.read(settings.getString(key)))))
+                }
+                val unnamed = stringResource(Res.string.client_tracks_unnamed, "%n%")
+                fun choices(pairs: List<Pair<String, String?>>) = pairs.zip(trackNames(pairs.map { it.second to null })) { (id, language), name ->
+                    TrackChoice(id, language, name.ifEmpty { unnamed.replace("%n%", (pairs.indexOfFirst { it.first == id } + 1).toString()) })
+                }
+                val heard = choices(audio.map { it.index.toString() to it.language })
+                val heardNow = (chosenAudio ?: audio.firstOrNull { it.default }?.index ?: audio.firstOrNull()?.index)?.toString()
+                val read = choices(subtitles.orEmpty().map { it.id to it.language })
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (heard.isNotEmpty()) {
+                        TrackButton(
+                            stringResource(Res.string.client_tracks_audio, heard.firstOrNull { it.id == heardNow }?.name.orEmpty()),
+                            pluralStringResource(Res.plurals.client_tracks_count, heard.size, heard.size.toString()),
+                        ) { open = "audio" }
                     }
+                    if (subtitles != null) {
+                        if (read.isEmpty()) TrackButton(stringResource(Res.string.client_tracks_no_subtitles), null, enabled = false) {}
+                        else TrackButton(
+                            stringResource(Res.string.client_tracks_subtitles, read.firstOrNull { it.id == chosen }?.name ?: stringResource(Res.string.client_subtitles_off)),
+                            pluralStringResource(Res.plurals.client_media_subtitles, read.size, read.size.toString()),
+                        ) { open = "subtitles" }
+                    }
+                }
+                when (open) {
+                    "audio" -> lists.Audio(heard, heardNow, { id ->
+                        chosenAudio = id.toInt()
+                        keep { it.copy(audio = id.toInt()) }
+                        open = null
+                    }) { open = null }
+                    "subtitles" -> lists.Subtitles(read, chosen, { id ->
+                        chosen = id
+                        keep { it.copy(subtitle = id, subtitlesOff = id == null) }
+                        open = null
+                    }) { open = null }
                 }
             }
         })
         context.addPlayDecorator { client, item, request ->
-            val available = tracks.takeIf { forItem == item.id && forServer == client.serverKey }.orEmpty()
+            if (forItem != item.id || forServer != client.serverKey) return@addPlayDecorator request.copy(subtitles = emptyList())
+            val available = tracks.orEmpty()
             fun asPlay(track: SubtitleTrack) = PlaySubtitle(client.url(track.path), track.language, track.label)
             // The player can switch between the text tracks while watching.
-            val all = request.copy(subtitles = available.filterNot { it.burnIn }.map(::asPlay))
+            val all = request.copy(
+                subtitles = available.filterNot { it.burnIn }.map(::asPlay),
+                audio = audio.indexOfFirst { it.index == chosenAudio }.takeIf { it >= 0 }?.let { ChosenAudio(audio[it].index, it) },
+            )
             val track = available.firstOrNull { it.id == chosen } ?: return@addPlayDecorator all
             // A picture track is burned in by the server's transcode plugin; a text track is drawn by the player.
             if (track.burnIn) all.copy(burnSubtitleIndex = track.streamIndex)
             else all.copy(subtitle = asPlay(track))
+        }
+    }
+}
+
+/** A page's choice for one item: an audio stream, a subtitle, or subtitles off. */
+data class KeptTracks(val audio: Int? = null, val subtitle: String? = null, val subtitlesOff: Boolean = false)
+
+/** How a page's choice is kept in the settings: `audio|subtitle`, with `-` for subtitles off. */
+object TrackMemory {
+    fun key(server: String?, item: Long) = "tracks.${server.orEmpty()}.$item"
+
+    fun write(kept: KeptTracks) = "${kept.audio ?: ""}|${if (kept.subtitlesOff) "-" else kept.subtitle.orEmpty()}"
+
+    fun read(value: String?): KeptTracks {
+        val parts = value?.split('|', limit = 2) ?: return KeptTracks()
+        val subtitle = parts.getOrNull(1).orEmpty()
+        return KeptTracks(parts[0].toIntOrNull(), subtitle.takeIf { it.isNotEmpty() && it != "-" }, subtitle == "-")
+    }
+}
+
+/** “Audio: Hindi ▾” with how many there are; without anything to choose it takes no focus. */
+@Composable
+private fun TrackButton(label: String, count: String?, enabled: Boolean = true, onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, enabled = enabled, modifier = Modifier.focusRing(PillShape)) {
+        Text(label)
+        if (count != null) {
+            Surface(Modifier.padding(start = 8.dp), shape = PillShape, color = MaterialTheme.colorScheme.surfaceVariant) {
+                Text(count, Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall)
+            }
         }
     }
 }

@@ -57,8 +57,6 @@ class JaiPlayerEngine(private val context: Context, private val detailed: Boolea
 
     /** The engine as ks-utility's player screen drives it: its subtitle files are fetched here. */
     override val shared: PlayerEngine = object : PlayerEngine by engine {
-        override val state = PlainNamedState(engine.state)
-
         override fun open(media: MediaRef, startPositionMs: Long) {
             engine.open(media, startPositionMs)
             // No subtitles unless one is chosen (the file's own text tracks stay off).

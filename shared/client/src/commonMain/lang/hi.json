@@ -81,10 +81,19 @@
     "other": "{count} ऑडियो ट्रैक"
   },
   "client.media.subtitles": {
-    "one": "{count} सबटाइटल ट्रैक",
-    "other": "{count} सबटाइटल ट्रैक"
+    "one": "{count} सबटाइटल",
+    "other": "{count} सबटाइटल"
   },
   "client.subtitles.heading": "सबटाइटल",
+  "client.tracks.audio": "ऑडियो: {track} ▾",
+  "client.tracks.audioHeading": "ऑडियो",
+  "client.tracks.subtitles": "सबटाइटल: {track} ▾",
+  "client.tracks.noSubtitles": "सबटाइटल: कोई नहीं",
+  "client.tracks.unnamed": "ट्रैक {number}",
+  "client.tracks.count": {
+    "one": "{count} ट्रैक",
+    "other": "{count} ट्रैक"
+  },
   "client.subtitles.off": "बंद",
   "client.desktop.tray.dashboard": "डैशबोर्ड खोलें",
   "client.pair.heading": "{server} से पेयर करें",

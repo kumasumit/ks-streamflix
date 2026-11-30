@@ -252,6 +252,12 @@ Built on `dev`, not committed when written ([Phase 2](plan-phase2.md#decisions-d
 - **Fixes for one next build, none built.** StreamFlix: subtitles listed twice and “Hindi (1)” in the player; a clear message while macOS’s folder question is open after an update; Previous and Next dimmed on the episode page after the player moved; the [episode page](episode-page.md). ks-utility (`playback-ui`): audio and subtitle list layout (mockup A), “Watch credits” and Sound panel focus, focus after the play/pause key, Back with a list open, subtitles under the controls, the “2×” badge behind the buttons, the Sound panel’s hint in portrait.
 - Decided (owner, 2026-11-30, “Pause at once”): leaving the app pauses and saves the place; it plays on at the return; Picture-in-Picture keeps playing; no background audio for video. **Built** (`AwayPause`, with tests); device check below.
 
+## Episode page and pause (2026-11-30)
+
+- **Pause on leaving**, first build `b2d90ee` (DEV run 46402492148) on the Pixel: Home paused and the return played on; in the app switcher it kept playing, fixed since (pauses on the activity’s pause). Recheck on the next build; the Pixel was in use by someone else, so testing stopped.
+- Seen on the Pixel with that DEV build: Android warns that `libandroidx.graphics.path.so` and `libffmpegJNI.so` are not 16 KB aligned (a debuggable build).
+- **Episode page** built on ks-utility `a5c9998` ([spec](episode-page.md)); the player passes the app’s language and English first to the subtitle list. Not tried on a device.
+
 ## Next action
 
 Build phase 1 on `dev` (one consolidated pull request, [#1](https://github.com/kumasumit/ks-streamflix/pull/1)), then one DEV build, a consolidated report and the owner's approval of the exact commit. `v1.4.0` stays untouched; the next release takes a new version.

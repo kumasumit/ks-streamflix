@@ -42,10 +42,11 @@ object Decision {
      * plays the codecs but not the container; transcode (H.264/AAC) otherwise, or to burn in
      * picture subtitles. Audio that the client cannot play is turned into AAC in either case.
      */
-    fun plan(info: MediaInfo, container: String, profile: DeviceProfile, burnSubtitleIndex: Int? = null, convert: Boolean = false): Plan {
+    fun plan(info: MediaInfo, container: String, profile: DeviceProfile, burnSubtitleIndex: Int? = null, convert: Boolean = false, audioStreamIndex: Int? = null): Plan {
         val reasons = mutableListOf<String>()
         val video = info.video
-        val audio = info.audio.firstOrNull { it.default } ?: info.audio.firstOrNull()
+        // The viewer's choice where the file has it, else the file's default.
+        val audio = info.audio.firstOrNull { it.index == audioStreamIndex } ?: info.audio.firstOrNull { it.default } ?: info.audio.firstOrNull()
         val videoCodecOk = video == null || video.codec in profile.videoCodecs
         val heightOk = video == null || video.height <= profile.maxHeight
         val bitrateOk = info.bitrate == null || info.bitrate!! <= profile.maxBitrate

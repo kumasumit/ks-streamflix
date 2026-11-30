@@ -61,6 +61,9 @@ data class PairedServer(val serverId: String, val serverName: String, val creden
 /** A subtitle file for the built-in player (WebVTT, fetched with the same headers as the video). */
 data class PlaySubtitle(val url: String, val language: String?, val label: String)
 
+/** An audio track chosen on an item's page: its ffprobe index, and its place among the file's audio tracks. */
+data class ChosenAudio(val streamIndex: Int, val position: Int)
+
 /**
  * What the built-in player is asked to play. [subtitle] is the one to show, or null for none.
  * A server-side conversion is an HLS stream ([hls]) with the item's whole length and timeline.
@@ -84,6 +87,8 @@ data class PlayRequest(
     val guide: PlayGuide? = null,
     /** Which try this is after the server was lost and found again (train D): each gets a new player. */
     val attempt: Int = 0,
+    /** The audio chosen on the item's page; null: the player's own choice. */
+    val audio: ChosenAudio? = null,
     /** The video itself. */
     val item: Item? = null,
     /** For an episode: those that follow one another around it, itself included, in order. */
@@ -130,6 +135,9 @@ interface PlatformHost {
 
     /** Pairing by PIN (phone and TV); null: sign in on this computer (the desktop window). */
     val pairing: DevicePairing? get() = null
+
+    /** The lists an item's page opens to choose audio and subtitles. */
+    val trackLists: TrackLists get() = PlainTrackLists
 
     /** True when the app has its own player screen (Android); otherwise [openExternally] plays. */
     val hasPlayer: Boolean

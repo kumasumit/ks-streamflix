@@ -64,6 +64,7 @@ import com.ks.utility.playbackui.PlayerStateHolder
 import com.ks.utility.playbackui.PlayerTheme
 import com.ks.utility.playbackui.SoundStore
 import com.ks.utility.playbackui.ui.PlayerScreen as SharedPlayerScreen
+import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -157,14 +158,17 @@ fun PlayerScreen(
         engine.shared.open(video, request.startMs)
         switching = false
         retrying = false
-        if (chosen != null) {
+        val picked = request.audio
+        if (chosen != null || picked != null) {
             val opened = withTimeoutOrNull(TRACKS_WAIT_MS) {
                 engine.shared.state.first { it.media?.uri == video.uri && it.audioTracks.isNotEmpty() }
             }
             if (opened != null) {
-                chosen.audioIn(opened)?.let(engine.shared::selectAudioTrack)
+                // What was chosen on this video's own page comes first.
+                val heard = if (picked != null) opened.audioTracks.getOrNull(picked.position)?.id else chosen?.audioIn(opened)
+                heard?.takeIf { it != opened.audioTrackId }?.let(engine.shared::selectAudioTrack)
                 // A subtitle chosen for this very video (below) comes first.
-                if (request.subtitle == null) chosen.subtitleIn(opened)?.let(engine.shared::selectSubtitleTrack)
+                if (request.subtitle == null) chosen?.subtitleIn(opened)?.let(engine.shared::selectSubtitleTrack)
             }
         }
         val subtitle = request.subtitle ?: return@LaunchedEffect
@@ -186,16 +190,18 @@ fun PlayerScreen(
     var backKeyAt by remember { mutableLongStateOf(0L) }
     BackHandler { if (SystemClock.uptimeMillis() - backKeyAt > ONE_PRESS_MS) exit() }
     // Away from the app nothing plays: paused at once and the place saved, played on at the return.
-    // In Picture-in-Picture the app is not stopped, so the small window keeps playing.
+    // “At once” is when the app is paused, which the app switcher does too (it does not stop the
+    // app). Where there is a small window (Picture-in-Picture), entering it pauses the app as well,
+    // so there it is the stop, which the small window does not bring.
     val away = remember { AwayPause(play = engine::play, pause = engine::pause) }
     val host = LocalContext.current.activity() as? ComponentActivity
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+    LifecycleEventEffect(if (system && !isTv) Lifecycle.Event.ON_STOP else Lifecycle.Event.ON_PAUSE) {
         if (exited) return@LifecycleEventEffect
         val now = engine.state.value
         away.left(wasPlaying = now.playing || now.buffering, fromSmallWindow = host?.isInPictureInPictureMode == true)
         holder.onEvent(PlayerEvent.Background)
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_START) { if (!exited) away.returned() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (!exited) away.returned() }
     // Collected, not drawn: a video that finishes loading after the app was left waits too.
     LaunchedEffect(engine) { engine.state.collect { if (!exited) away.playingChanged(it.playing) } }
 
@@ -280,6 +286,8 @@ fun PlayerScreen(
                     // The device's own volume keys do this.
                     volumeControls = false,
                     inPictureInPicture = small,
+                    // First in the subtitle list: the app’s language (set for this profile) and English.
+                    subtitleLanguages = listOf(Locale.getDefault().language, "en"),
                 ),
                 slots = PlayerSlots(
                     video = { modifier, pinched -> engine.VideoSurface(modifier, pinched || fill) },

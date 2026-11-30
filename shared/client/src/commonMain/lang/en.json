@@ -81,10 +81,19 @@
     "other": "{count} audio tracks"
   },
   "client.media.subtitles": {
-    "one": "{count} subtitle track",
-    "other": "{count} subtitle tracks"
+    "one": "{count} subtitle",
+    "other": "{count} subtitles"
   },
   "client.subtitles.heading": "Subtitles",
+  "client.tracks.audio": "Audio: {track} ▾",
+  "client.tracks.audioHeading": "Audio",
+  "client.tracks.subtitles": "Subtitles: {track} ▾",
+  "client.tracks.noSubtitles": "Subtitles: none",
+  "client.tracks.unnamed": "Track {number}",
+  "client.tracks.count": {
+    "one": "{count} track",
+    "other": "{count} tracks"
+  },
   "client.subtitles.off": "Off",
   "client.desktop.tray.dashboard": "Open dashboard",
   "client.pair.heading": "Pair with {server}",

@@ -190,6 +190,8 @@ data class PlaybackRequest(
     val burnSubtitleIndex: Int? = null,
     /** The device could not play what it was given: transcode, whatever [profile] says. */
     val convert: Boolean = false,
+    /** The audio stream (ffprobe index) the viewer chose; null: the file's default. */
+    val audioStreamIndex: Int? = null,
 )
 
 @Serializable

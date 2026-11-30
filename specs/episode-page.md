@@ -1,7 +1,7 @@
 ---
 type: Specification
 title: Audio and subtitle choice on film and episode pages
-description: "Approved by the owner on 2026-11-30, not built yet: two buttons on a film or episode page open ks-utility's shared lists to choose the audio and subtitles playback starts with."
+description: "Approved by the owner on 2026-11-30: two buttons on a film or episode page open ks-utility's shared lists to choose the audio and subtitles playback starts with."
 tags: [ui, android, google-tv, audio, subtitles]
 ---
 
@@ -23,4 +23,9 @@ Owner’s approval (2026-11-30, “Approve episode page”, passed on by the orc
 
 ## State
 
-Not built. It waits for ks-utility’s commit with the shared lists; StreamFlix then moves its pin and builds the page. To settle when building: whether a choice is remembered per item or also for a series’ other episodes.
+**Built** (ks-utility `a5c9998`), not yet tried on a device.
+
+- The choice is remembered per item on the device (`TrackMemory`); not carried to a series’ other episodes from the page. While watching, the player carries the chosen tracks to the next episode.
+- The server converts with the chosen audio (`audioStreamIndex`); played directly, the player picks the track by its place in the file.
+- The computer’s window shows a plain list of its own (it carries no player screen); the desktop client (flag A) does not use the audio choice when it plays a file directly.
+- Open: in the player a film’s own text subtitles still appear a second time as the server’s files.

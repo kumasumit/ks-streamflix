@@ -60,15 +60,13 @@ class ServerEpisodesTest {
         assertFalse(episodes.settings().playNextAutomatically)
     }
 
-    @Test fun thePlayersTracksAreNamedByLanguageAlone() {
+    @Test fun tracksOfALanguageCarryOverHoweverTheFileTitlesThem() {
         java.util.Locale.setDefault(java.util.Locale.ENGLISH)
-        val state = com.ks.utility.playbackengine.player.PlaybackState(
-            subtitleTracks = listOf(Track(1, "SiteName", "eng"), Track(2, "SiteName", "hin"), Track(3, "Other", "hin"), Track(4, "Director", null), Track(5)),
+        val first = com.ks.utility.playbackengine.player.PlaybackState(
+            subtitleTracks = listOf(Track(1, "SiteName", "eng"), Track(2, "SiteName", "hin"), Track(3, "Other", "hin")), subtitleTrackId = 3,
         )
-        val named = plainTrackNames(state).subtitleTracks
-        assertEquals(listOf(1, 2, 3, 4, 5), named.map { it.id })
-        assertEquals(listOf("English", "Hindi 1", "Hindi 2", "Director", null), named.map { it.name })
-        assertTrue(named.all { it.language == null })
+        val next = com.ks.utility.playbackengine.player.PlaybackState(subtitleTracks = listOf(Track(7, null, "hin"), Track(8, "x", "eng"), Track(9, null, "hin")))
+        assertEquals(9, chosenTracks(first).subtitleIn(next))
     }
 
     @Test fun theChosenAudioAndSubtitleCarryOverByName() {

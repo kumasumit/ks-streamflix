@@ -112,6 +112,8 @@ class AndroidHost(
     override val transport: HttpTransport = UrlConnectionTransport()
     override val preferredLanguages: List<String> = LocaleList.getDefault().toLanguageTags().split(',')
     override val hasPlayer = true
+    // The same lists as in the player.
+    override val trackLists: TrackLists = SharedTrackLists(isTv)
     override val keepsPlayer = true
     // Pairing by PIN, TLS with the server's pinned key (specs/plan-phase1-security.md).
     // The name the owner gave the device ("Living Room TV"), else its maker and model.
