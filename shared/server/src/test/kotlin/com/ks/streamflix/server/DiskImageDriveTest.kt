@@ -34,13 +34,20 @@ class DiskImageDriveTest {
     }
 
     private fun attach(image: Path, mount: Path): Boolean =
-        run("/usr/bin/hdiutil", "attach", "-quiet", "-nobrowse", "-mountpoint", mount.toString(), image.toString()).also { if (it) mounted.add(mount) }
+        run("/usr/bin/hdiutil", "attach", "-quiet", "-nobrowse", "-mountpoint", mount.toString(), image.toString()).also {
+            if (!it) return@also
+            mounted.add(mount)
+            // Asks Spotlight to leave the volume alone: its indexing keeps a volume busy.
+            runCatching { Files.createFile(mount.resolve(".metadata_never_index")) }
+        }
 
     private fun detach(mount: Path) {
         // Something on a busy machine (Spotlight, a scanner) may hold the volume for a moment.
         val detached = (1..DETACH_TRIES).any { attempt ->
-            if (attempt > 1) Thread.sleep(1_000)
-            run("/usr/bin/hdiutil", "detach", "-quiet", mount.toString()) || run("/usr/bin/hdiutil", "detach", "-quiet", "-force", mount.toString())
+            if (attempt > 1) Thread.sleep(2_000)
+            run("/usr/bin/hdiutil", "detach", "-quiet", mount.toString()) || run("/usr/bin/hdiutil", "detach", "-quiet", "-force", mount.toString()) ||
+                // Ejecting the whole disk image, where detaching its mount point is refused.
+                run("/usr/sbin/diskutil", "eject", mount.toString())
         }
         check(detached) { "$mount stays mounted" }
         mounted.remove(mount)
@@ -64,7 +71,7 @@ class DiskImageDriveTest {
     private fun unavailable(reason: String) = println("Disk image test not run: $reason")
 
     private companion object {
-        const val DETACH_TRIES = 5
+        const val DETACH_TRIES = 15
     }
 
     @Test
