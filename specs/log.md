@@ -1,5 +1,6 @@
 # 2026-11-30
 
+- [Phase 2 plan](plan-phase2.md): the photo flow test’s waits.
 - [Phase 2 plan](plan-phase2.md): the Mac app installs its own updates (owner).
 - [Songs and Photos](plan-songs-photos.md): Songs takes audio and video songs (owner).
 - [Phase 2 plan](plan-phase2.md): the phone’s brightness swipe (owner).

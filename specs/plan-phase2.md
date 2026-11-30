@@ -127,6 +127,7 @@ The owner: everything found tonight that isn’t a phase 1 fix is built after to
 4. Anything from tonight’s hand test that doesn’t make tonight’s build: nothing so far (the Audio and Subtitles buttons with counts are in).
 5. **Identify a title** (owner, 2026-11-30: “Love” goes to phase 2): a manual Identify / Fix match action (search TMDB, pick the title, fetch the details again); better matching for regional series (original language from the audio tracks, first-air year, read more TMDB result pages than the first); a TMDB id read from the folder name (“Name [tmdbid-12345]”).
 6. **The Mac app installs its own updates** (owner, 2026-11-30): after the download is checked, the app replaces itself and opens again, with no dragging into Applications. Belongs in ks-utility’s desktop installer. To decide first: the app is not signed with an Apple Developer ID, so how the new copy passes macOS’s check.
+7. **Make `PhotosFlowTest`’s waits robust on slow runners** (a timeout stopped the first Windows 1.5.2 release attempt on 2026-11-30).
 
 ## Not in phase 2
 
