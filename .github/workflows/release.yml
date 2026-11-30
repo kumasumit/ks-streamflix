@@ -43,7 +43,7 @@ concurrency:
 
 jobs:
   release:
-    uses: kumasumit/ks-utility/.github/workflows/kotlin-app-release.yml@dev
+    uses: kumasumit/ks-utility/.github/workflows/kotlin-app-release.yml@main
     permissions:
       contents: write
       id-token: write
@@ -69,12 +69,6 @@ jobs:
         windows: Without an NVIDIA or AMD graphics card, video conversion may run in software (slower); Intel Quick Sync is not used.
         android: On Android and Google TV, some MKV files whose seek index is in a second SeekHead play but can't be jumped through; fixed in the next update.
         google-tv: On Android and Google TV, some MKV files whose seek index is in a second SeekHead play but can't be jumped through; fixed in the next update.
-      # DEV builds only (back to @main without these before a production release): keep the FFmpeg builds.
-      native-cache-env: STREAMFLIX_FFMPEG_CACHE
-      native-cache-paths: ks-utility/kotlin/playback-engine/build/ffmpeg-download
-      native-cache-files: |
-        gradle/bundled-ffmpeg.gradle.kts
-        ks-utility/kotlin/playback-engine/ffmpeg/build-ffmpeg.sh
     secrets:
       # A tag signs with the suite's key; a manual run (the DEV build) with the DEV key only.
       KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
