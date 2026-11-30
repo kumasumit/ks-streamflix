@@ -112,7 +112,7 @@ class PlayerControllerTest {
         c.key(Key.M); assertTrue(engine.state.value.muted)
         c.key(Key.DirectionUp); assertFalse(engine.state.value.muted); assertEquals(100, engine.state.value.volume)
         c.key(Key.RightBracket); assertEquals(1.25f, engine.state.value.speed)
-        c.key(Key.LeftBracket); c.key(Key.LeftBracket); assertEquals(0.75f, engine.state.value.speed)
+        c.key(Key.LeftBracket); c.key(Key.LeftBracket); assertEquals(0.5f, engine.state.value.speed)
         c.key(Key.A); assertEquals(PlayerMenu.Audio, c.menu)
         c.key(Key.C); assertEquals(PlayerMenu.Subtitles, c.menu)
         c.key(Key.F); assertTrue(screen.fullScreen)

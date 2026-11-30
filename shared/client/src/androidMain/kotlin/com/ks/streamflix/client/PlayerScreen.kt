@@ -79,6 +79,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.ks.streamflix.api.MarkKind
+import com.ks.streamflix.client.playback.watchingSpeeds
 import com.ks.streamflix.client.playback.GuideRun
 import com.ks.streamflix.client.playback.GuideStep
 import com.ks.streamflix.client.playback.Prompt
@@ -129,9 +130,6 @@ private const val PROGRESS_EVERY_MS = 10_000L
 private const val CONTROLS_HIDE_MS = 5_000L
 private const val ONE_PRESS_MS = 250L
 private const val GUIDE_EVERY_MS = 250L
-
-/** The speeds offered while watching. */
-private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f, 2.5f, 3f)
 
 /** A list to choose from, over the video. */
 private enum class Menu { Audio, Subtitles, Speed, Sound }
@@ -538,7 +536,7 @@ fun PlayerScreen(
                         }
                     }
                 }
-                Menu.Speed -> SPEEDS.map { speed -> Choice(speedLabel(speed), state.speed == speed) { engine.setSpeed(speed) } }
+                Menu.Speed -> watchingSpeeds.map { speed -> Choice(speedLabel(speed), state.speed == speed) { engine.setSpeed(speed) } }
                 Menu.Sound -> sounds.map { (value, label) -> Choice(label, chosenSound == value) { chosenSound = value; engine.setSound(value); onSound(value) } }
             }
             ChoiceList(title, choices, isTv, Modifier.align(Alignment.CenterEnd)) { menu = null; showControls() }

@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.ks.streamflix.client.playback.watchingSpeeds
 import com.ks.streamflix.api.MarkKind
 import com.ks.streamflix.client.PlaybackProblem
 import com.ks.streamflix.client.playback.Prompt
@@ -88,7 +89,6 @@ import com.ks.streamflix.client.trackNames
 import com.ks.streamflix.client.ui.formatTime
 import com.ks.utility.playbackengine.player.PlayerEngine
 import com.ks.utility.playbackengine.player.PlayerError
-import com.ks.utility.playbackengine.player.playbackSpeeds
 import com.ks.utility.playbackengine.ui.VideoSurface
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
@@ -273,7 +273,7 @@ fun DesktopPlayerScreen(controller: PlayerController, engine: PlayerEngine) {
                         }
                     }
                 }
-                PlayerMenu.Speed -> playbackSpeeds.map { speed -> Choice(speedLabel(speed), state.speed == speed) { controller.setSpeed(speed) } }
+                PlayerMenu.Speed -> watchingSpeeds.map { speed -> Choice(speedLabel(speed), state.speed == speed) { controller.setSpeed(speed) } }
             }
             Column(
                 Modifier.align(Alignment.CenterEnd).padding(16.dp).widthIn(min = 220.dp, max = 360.dp)

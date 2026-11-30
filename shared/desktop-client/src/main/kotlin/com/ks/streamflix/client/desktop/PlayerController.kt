@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
+import com.ks.streamflix.client.playback.watchingSpeeds
 import com.ks.streamflix.client.PlayRequest
 import com.ks.streamflix.client.PlaySubtitle
 import com.ks.streamflix.client.PlaybackProblem
@@ -18,7 +19,6 @@ import com.ks.utility.playbackengine.player.PlaybackStatus
 import com.ks.utility.playbackengine.player.PlayerEngine
 import com.ks.utility.playbackengine.player.PlayerError
 import com.ks.utility.playbackengine.player.ServerPin
-import com.ks.utility.playbackengine.player.playbackSpeeds
 
 /** A list to choose from, over the video. */
 enum class PlayerMenu { Audio, Subtitles, Speed }
@@ -212,7 +212,7 @@ class PlayerController(
 
     /** The next slower ([by] -1) or faster ([by] 1) speed. */
     fun stepSpeed(by: Int) {
-        val speeds = playbackSpeeds.sorted()
+        val speeds = watchingSpeeds.sorted()
         val now = state.speed
         val next = if (by > 0) speeds.firstOrNull { it > now + 0.001f } else speeds.lastOrNull { it < now - 0.001f }
         if (next != null) setSpeed(next) else interacted()
