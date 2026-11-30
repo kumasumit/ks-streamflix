@@ -1,5 +1,6 @@
 # 2026-11-30
 
+- [Progress](progress.md): moved to ks-utility `1b91319`.
 - [Playback engine](playback-engine.md), [Episode page](episode-page.md), [Progress](progress.md): fixes from the `e69104c` test round, on ks-utility `db817e2`.
 - [Progress](progress.md): test results of `e69104c` on the TV, Pixel and Mac.
 - [Episode page](episode-page.md), [Playback engine](playback-engine.md), [Progress](progress.md): the episode page choices built on ks-utility `a5c9998`; leaving pauses in the app switcher too.

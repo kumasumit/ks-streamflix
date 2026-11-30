@@ -269,6 +269,8 @@ Built on `dev`, not committed when written ([Phase 2](plan-phase2.md#decisions-d
 
 - ks-utility `db817e2` (Back answered by the shared screen). StreamFlix: the chosen audio is kept when a subtitle loads; the app switcher pauses; subtitles listed once; the episode page keeps Previous and Next after the player moved; buttons wrap and the page scrolls; a media file the computer holds back (macOS’s folder question) is reported with what to do. Tests added; device retest on the new build.
 
+- **Moved to ks-utility `1b91319`** (2026-11-30): its player screen’s fixes for the findings of the `e69104c` round; the DEV build on it replaces run 46411599885.
+
 ## Next action
 
 Build phase 1 on `dev` (one consolidated pull request, [#1](https://github.com/kumasumit/ks-streamflix/pull/1)), then one DEV build, a consolidated report and the owner's approval of the exact commit. `v1.4.0` stays untouched; the next release takes a new version.
