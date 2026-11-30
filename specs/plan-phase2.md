@@ -13,7 +13,7 @@ The owner's instruction (2026-11-29, to the ks-streamflix session): "after Photo
 
 ## Starts when
 
-Phase 1, Photos included, is released to production. Songs is not in the review; it follows phase 2 ([Songs and Photos](plan-songs-photos.md)).
+Phase 1, Photos included, is released to production. Songs is not in the review; the owner added it to phase 2 on 2026-11-30 (below).
 
 ## How it runs without stopping
 
@@ -117,9 +117,18 @@ The owner asked to finish StreamFlix fast once ks-utility's work is done, and ch
 
 2A first, because pinned playback closes the last P0 security item and the desktop client unblocks the Server/Client split. 2B next, because profiles and several servers change sign-in for every client and must land before remote access. 2C before 2D, so a server with remote access on can always be backed up and moved. 2E last, measuring the finished product.
 
+## Added after the 2026-11-30 release (owner)
+
+The owner: everything found tonight that isn’t a phase 1 fix is built after tonight’s release, all at once as part of phase 2.
+
+1. **Songs** ([plan](plan-songs-photos.md), with SP10: songs on the same shared player screen). The first module is saved as a patch (songs-patches/). Needs ks-utility’s audio-only view (KS-Suite plan-playback-ui U21).
+2. **MKV seek fix**: 22 files whose Cues are in a chained second SeekHead can’t be sought on Android and Google TV. Fixed in ks-utility’s playback-engine; the known-issue line comes out of the release notes once fixed.
+3. The open phase 2 list items: TMDB match for same-named series (“Love”: the choice by audio language is in tonight’s build, not yet tried against the real TMDB), TMDB logo, a hint for episodes in a Movies library.
+4. Anything from tonight’s hand test that doesn’t make tonight’s build: nothing so far (the Audio and Subtitles buttons with counts are in).
+
 ## Not in phase 2
 
-Songs (after phase 2); Linux or NAS server packages; a relay, NAT traversal or any StreamFlix cloud; Docker; a Windows service; Jellyfin API compatibility; combined libraries across servers. These are the review's "Don't build" list.
+Linux or NAS server packages; a relay, NAT traversal or any StreamFlix cloud; Docker; a Windows service; Jellyfin API compatibility; combined libraries across servers. These are the review's "Don't build" list.
 
 ## For the owner to approve
 
@@ -132,4 +141,5 @@ The five trains, their order and acceptance criteria, and the way of working wit
 - 2026-11-29, Claude Opus 5.5 · medium: train 2A takes Skip intro and Next episode (owner: "In phase 2").
 - 2026-11-30, Claude Opus 5.5 · medium: names and identities of the Server and the desktop client.
 - 2026-11-30, Claude Opus 5.5 · medium: decisions B1 to B5 during the build; B6 and B7 by the owner.
+- 2026-11-30, Claude Sonnet 5.5 · medium (ks-streamflix session), text from the orchestrator: what the owner moved to after the 2026-11-30 release.
 - 2026-11-30, Claude Opus 5.5 · medium: faster release order, 2B to 2D released together, 2A on the shared player screen (owner).

@@ -1,5 +1,6 @@
 # 2026-11-30
 
+- [Phase 2 plan](plan-phase2.md), [Progress](progress.md): what the owner moved to after the release.
 - [Progress](progress.md): moved to the candidate `7901d6c`.
 - [Progress](progress.md): known issue, MKVs whose seek index is in a second SeekHead.
 - [Songs and Photos](plan-songs-photos.md): Songs moves to the DEV build after the 2026-11-30 release; it uses the films’ player (owner).

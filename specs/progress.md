@@ -295,6 +295,8 @@ Built on `dev`, not committed when written ([Phase 2](plan-phase2.md#decisions-d
 
 - **Candidate ks-utility `7901d6c`** (2026-11-30): TV list rows clear of the focus ring; the phone seek bar ends where it is let go; dimming past the cutout; the 2× badge below a long title. Not in it: pause while a player panel is open.
 
+- **After tonight’s release, all at once in phase 2** (owner): Songs, the MKV seek fix, the TMDB logo and match, the hint for episodes in a Movies library ([Phase 2 plan](plan-phase2.md)).
+
 ## Next action
 
 Build phase 1 on `dev` (one consolidated pull request, [#1](https://github.com/kumasumit/ks-streamflix/pull/1)), then one DEV build, a consolidated report and the owner's approval of the exact commit. `v1.4.0` stays untouched; the next release takes a new version.
