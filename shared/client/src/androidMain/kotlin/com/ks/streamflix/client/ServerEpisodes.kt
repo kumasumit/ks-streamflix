@@ -57,7 +57,7 @@ class ServerEpisodes {
 
     fun subtitles(id: String): Flow<List<OutsideSubtitle>> = current.filterNotNull().map { request ->
         if (request.item?.id?.toString() != id && request.url != id) emptyList()
-        else request.subtitles.map { OutsideSubtitle(it.url, it.language, it.label) }
+        else request.subtitles.map { OutsideSubtitle(it.url, it.language, it.label.takeIf { _ -> it.language == null }) }
     }
 
     fun settings() = EpisodeSettings(

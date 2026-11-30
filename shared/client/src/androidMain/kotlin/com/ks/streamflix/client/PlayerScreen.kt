@@ -62,7 +62,6 @@ import com.ks.utility.playbackui.PlayerFormFactor
 import com.ks.utility.playbackui.PlayerSlots
 import com.ks.utility.playbackui.PlayerStateHolder
 import com.ks.utility.playbackui.PlayerTheme
-import com.ks.utility.playbackui.ResumeChoice
 import com.ks.utility.playbackui.SoundStore
 import com.ks.utility.playbackui.ui.PlayerScreen as SharedPlayerScreen
 import kotlinx.coroutines.delay
@@ -148,8 +147,9 @@ fun PlayerScreen(
         engine.prepare(request.source())
         episodes.show(request)
         val video = MediaRef(request.url, request.title, pins, if (pins.isEmpty()) emptyMap() else request.headers)
-        // Where to start was chosen on the item's page (or is the beginning), so nothing is asked.
-        holder.open(video, request.startMs, choice = if (request.startMs > 0) ResumeChoice.Resume else ResumeChoice.StartOver)
+        // Where to start was chosen on the item's page (or is the beginning): the engine opens
+        // exactly there. The screen's own resume rules (30 s in, not near the end) do not apply.
+        engine.shared.open(video, request.startMs)
         switching = false
         retrying = false
         val subtitle = request.subtitle ?: return@LaunchedEffect

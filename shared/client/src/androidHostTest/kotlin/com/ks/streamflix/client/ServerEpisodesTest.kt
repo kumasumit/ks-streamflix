@@ -7,6 +7,7 @@ import com.ks.streamflix.api.MarkSource
 import com.ks.streamflix.api.PlaybackMark
 import com.ks.streamflix.client.playback.PlayGuide
 import com.ks.streamflix.client.settings.SettingsStore
+import com.ks.utility.playbackengine.player.Track
 import com.ks.utility.playbackui.SoundMode
 import com.ks.utility.playbackui.SoundSettings
 import com.ks.utility.playbackui.testkit.marksProblems
@@ -57,6 +58,17 @@ class ServerEpisodesTest {
         assertEquals(listOf("https://server/subtitles/2.vtt"), episodes.subtitles("2").first().map { it.uri })
         assertTrue(episodes.settings().skipAutomatically)
         assertFalse(episodes.settings().playNextAutomatically)
+    }
+
+    @Test fun thePlayersTracksAreNamedByLanguageAlone() {
+        java.util.Locale.setDefault(java.util.Locale.ENGLISH)
+        val state = com.ks.utility.playbackengine.player.PlaybackState(
+            subtitleTracks = listOf(Track(1, "SiteName", "eng"), Track(2, "SiteName", "hin"), Track(3, "Other", "hin"), Track(4, "Director", null), Track(5)),
+        )
+        val named = plainTrackNames(state).subtitleTracks
+        assertEquals(listOf(1, 2, 3, 4, 5), named.map { it.id })
+        assertEquals(listOf("English", "Hindi 1", "Hindi 2", "Director", null), named.map { it.name })
+        assertTrue(named.all { it.language == null })
     }
 
     @Test fun theSoundChoicesAreKeptAndAnEarlierBuildsChoiceCarriesOver() {
