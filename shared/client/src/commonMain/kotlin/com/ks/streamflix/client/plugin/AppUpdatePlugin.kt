@@ -3,11 +3,17 @@ package com.ks.streamflix.client.plugin
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.ks.streamflix.client.resources.Res
 import com.ks.streamflix.client.resources.common_app_update_allow_install
@@ -34,6 +40,7 @@ import com.ks.streamflix.client.resources.common_app_update_section
 import com.ks.streamflix.client.resources.common_app_update_unreadable
 import com.ks.streamflix.client.resources.common_app_update_up_to_date
 import com.ks.streamflix.client.ui.ChoiceButton
+import com.ks.streamflix.client.ui.PillShape
 import com.ks.streamflix.client.ui.focusRing
 import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.compose.resources.stringResource
@@ -86,8 +93,13 @@ private fun Section(u: AppUpdater) {
         Text(stringResource(Res.string.common_app_update_section), style = MaterialTheme.typography.titleMedium)
         val version = u.shownVersion
         Text(if (version == null) stringResource(Res.string.common_app_update_dev) else stringResource(Res.string.common_app_update_current, version), color = muted)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ChoiceButton(stringResource(Res.string.common_app_update_auto), auto) { u.setAutoCheck(!auto) }
+        // A switch, the whole line pressable (OK on a remote).
+        Row(
+            Modifier.focusRing(PillShape).toggleable(value = auto, role = Role.Switch) { u.setAutoCheck(it) }.padding(horizontal = 12.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(stringResource(Res.string.common_app_update_auto))
+            Switch(checked = auto, onCheckedChange = null)
         }
         Text(stringResource(Res.string.common_app_update_auto_hint), style = MaterialTheme.typography.bodySmall, color = muted)
         val line = when (val s = status) {

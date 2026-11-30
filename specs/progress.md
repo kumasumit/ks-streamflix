@@ -231,6 +231,7 @@ Built on `dev`, not committed when written ([Phase 2](plan-phase2.md#decisions-d
 
 ## Decisions and blockers
 
+- Decided (owner, 2026-11-30): the sound is **Original by default**; “Check for updates automatically” is a switch. Asked, not built: renaming the server from the apps (the dashboard on the server computer already renames it).
 - Decided (owner, 2026-11-30, on the TV): subtitles are listed as the language only, numbered when there are several (“Hindi 1”, “Hindi 2”); the audio list follows mockup A (spaced side panel, language names). The item page does this since this change; the player’s lists are ks-utility’s.
 - **Shared player screen in use** (owner, 2026-11-30: DEV build on it first; phase 1 includes it): the phone and TV player is ks-utility’s `playback-ui` with its Sound panel (pin `a758bdc`; StreamFlix’s own sound options removed); StreamFlix’s own screen and the `TV_CONTROLS` flag are gone. Replaces candidate `8d78b77`. Seen on emulators with `0c725d3`, for ks-utility: subtitles are drawn under the controls; after a pause by the remote’s media key nothing has the focus. The Mac server app has no player. After the owner’s pass: ks-utility tags v0.22.0 at the pinned commit, StreamFlix moves to the tag and `@main`, then releases.
 - Phase 1 candidate (2026-11-30): `8d78b77`, DEV build run 46370110226, installed with the owner’s OK on the TV, Pixel and Mac (replaces `967b379`); the owner’s test is open. The release follows their approval and the ks-utility v0.22.0 tag.

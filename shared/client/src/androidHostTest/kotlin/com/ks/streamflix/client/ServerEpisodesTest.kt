@@ -66,12 +66,13 @@ class ServerEpisodesTest {
             override fun putString(key: String, value: String?) { values[key] = value }
         }
         val sound = KeptSound(settings)
-        assertEquals(SoundSettings(), sound.load())
+        val untouched = SoundSettings(video = SoundMode.Original, music = SoundMode.Original)
+        assertEquals(untouched, sound.load())
         val chosen = SoundSettings(SoundMode.Custom, SoundMode.Music, bass = 3, dialogue = 7, equalizer = listOf(-12, 0, 12))
         sound.save(chosen)
         assertEquals(chosen, sound.load())
         settings.values["playerSound"] = "Loud"
-        assertEquals(SoundSettings(video = SoundMode.LoudClear), sound.load())
+        assertEquals(untouched.copy(video = SoundMode.LoudClear), sound.load())
     }
 
     @Test fun anEpisodeLeftInItsCreditsCountsAsWatched() {

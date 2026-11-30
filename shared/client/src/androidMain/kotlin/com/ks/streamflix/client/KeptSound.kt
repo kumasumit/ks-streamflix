@@ -16,10 +16,11 @@ private val EARLIER = mapOf(
 /** The viewer's choices in the shared player's Sound panel, remembered on this device. */
 class KeptSound(private val settings: SettingsStore) : SoundStore {
     override fun load(): SoundSettings {
-        val kept = settings.getString(SOUND_SETTING) ?: return SoundSettings()
-        EARLIER[kept]?.let { return SoundSettings(video = it) }
+        // Untouched sound until the viewer chooses otherwise (the owner’s default).
+        val kept = settings.getString(SOUND_SETTING) ?: return SoundSettings(video = SoundMode.Original, music = SoundMode.Original)
+        EARLIER[kept]?.let { return SoundSettings(video = it, music = SoundMode.Original) }
         val values = kept.split(';').mapNotNull { part -> part.split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap()
-        fun mode(name: String) = SoundMode.entries.firstOrNull { it.name == values[name] } ?: SoundMode.Auto
+        fun mode(name: String) = SoundMode.entries.firstOrNull { it.name == values[name] } ?: SoundMode.Original
         return SoundSettings(
             video = mode("video"), music = mode("music"),
             bass = values["bass"]?.toIntOrNull()?.coerceIn(0, 10) ?: 0,
