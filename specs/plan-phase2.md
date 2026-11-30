@@ -126,7 +126,7 @@ The owner: everything found tonight that isn’t a phase 1 fix is built after to
 3. The open phase 2 list items: TMDB match for same-named series (“Love”: the choice by audio language is in tonight’s build; on 2026-11-30 it found no sure match, so frames from the video show and no wrong poster), TMDB logo, a hint for episodes in a Movies library.
 4. Anything from tonight’s hand test that doesn’t make tonight’s build: nothing so far (the Audio and Subtitles buttons with counts are in).
 5. **Identify a title** (owner, 2026-11-30: “Love” goes to phase 2): a manual Identify / Fix match action (search TMDB, pick the title, fetch the details again); better matching for regional series (original language from the audio tracks, first-air year, read more TMDB result pages than the first); a TMDB id read from the folder name (“Name [tmdbid-12345]”).
-6. **Brightness swipe on the phone** (owner), as in JaiPlayer: pass a `BrightnessControl` to playback-ui’s `PlayerConfig` (the left-half vertical swipe). It sets the app window’s brightness only while the player is open and restores it on leaving, never the system setting. Phone only, not Google TV or Mac.
+6. **Brightness swipe on the phone** (owner), as in JaiPlayer: pass a `BrightnessControl` to playback-ui’s `PlayerConfig` (the left-half vertical swipe). It sets the app window’s brightness only while the player is open and restores it on leaving, never the system setting. On by default whenever the player is open, with no setting to turn it on, the same as JaiPlayer. Phone only, not Google TV or Mac.
 
 ## Not in phase 2
 
