@@ -1,5 +1,6 @@
 # 2026-11-30
 
+- [Playback engine](playback-engine.md), [Progress](progress.md): playback pauses at once when the app is left.
 - [Episode page](episode-page.md), [Progress](progress.md): approved audio and subtitle buttons recorded; test results of `623fd40` and the fixes for the next build.
 - [Progress](progress.md): the server can be renamed in its window.
 - [Progress](progress.md): TV test findings; resume under 30 s and player track names fixed.

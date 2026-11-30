@@ -185,7 +185,19 @@ fun PlayerScreen(
     // the player only when no key came with it (the phone's gesture).
     var backKeyAt by remember { mutableLongStateOf(0L) }
     BackHandler { if (SystemClock.uptimeMillis() - backKeyAt > ONE_PRESS_MS) exit() }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (!exited) holder.onEvent(PlayerEvent.Background) }
+    // Away from the app nothing plays: paused at once and the place saved, played on at the return.
+    // In Picture-in-Picture the app is not stopped, so the small window keeps playing.
+    val away = remember { AwayPause(play = engine::play, pause = engine::pause) }
+    val host = LocalContext.current.activity() as? ComponentActivity
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        if (exited) return@LifecycleEventEffect
+        val now = engine.state.value
+        away.left(wasPlaying = now.playing || now.buffering, fromSmallWindow = host?.isInPictureInPictureMode == true)
+        holder.onEvent(PlayerEvent.Background)
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { if (!exited) away.returned() }
+    // Collected, not drawn: a video that finishes loading after the app was left waits too.
+    LaunchedEffect(engine) { engine.state.collect { if (!exited) away.playingChanged(it.playing) } }
 
     // A video with nothing after it, or whose credits were being watched to the end, closes the player.
     LaunchedEffect(state.ended, shown.nextEpisode == null) {
@@ -204,7 +216,7 @@ fun PlayerScreen(
 
     val context = LocalContext.current
     // In the small window only the picture shows.
-    val small = if (system && !isTv) pictureInPicture(context.activity() as? ComponentActivity, engine) else false
+    val small = if (system && !isTv) pictureInPicture(host, engine) else false
 
     if (system) {
         val words = MediaWords(
@@ -217,7 +229,8 @@ fun PlayerScreen(
             object : MediaCommands {
                 // Once this video is left, the player takes no more orders.
                 private fun act(block: () -> Unit) { if (!switching && !exited) { holder.onEvent(PlayerEvent.UserInput); block() } }
-                override fun play() = act { engine.play() }
+                // Nothing starts playing while the app is away.
+                override fun play() = act { if (!away.away) engine.play() }
                 override fun pause() = act { engine.pause() }
                 override fun seekTo(positionMs: Long) = act { engine.seekTo(positionMs) }
                 override fun seekBy(byMs: Long) = act { engine.seekTo(engine.positionMs + byMs) }

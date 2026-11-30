@@ -250,7 +250,7 @@ Built on `dev`, not committed when written ([Phase 2](plan-phase2.md#decisions-d
 - **Failed:** TV Sound panel by remote (focus stuck on “Auto”, Reset not reached); “Watch credits” not reachable by remote; on the Pixel, Back with a player list open can leave the player (seen with the Back key; a finger gesture not confirmed).
 - **Not done:** no HDR file for the HDR check; saving a server name on the Mac (a system dialog on the app); “Are you still watching?”.
 - **Fixes for one next build, none built.** StreamFlix: subtitles listed twice and “Hindi (1)” in the player; a clear message while macOS’s folder question is open after an update; Previous and Next dimmed on the episode page after the player moved; the [episode page](episode-page.md). ks-utility (`playback-ui`): audio and subtitle list layout (mockup A), “Watch credits” and Sound panel focus, focus after the play/pause key, Back with a list open, subtitles under the controls, the “2×” badge behind the buttons, the Sound panel’s hint in portrait.
-- Asked of the owner: whether the phone should pause when the app is left (sound keeps playing today).
+- Decided (owner, 2026-11-30, “Pause at once”): leaving the app pauses and saves the place; it plays on at the return; Picture-in-Picture keeps playing; no background audio for video. **Built** (`AwayPause`, with tests); device check below.
 
 ## Next action
 
