@@ -50,7 +50,7 @@
   "client.player.pause": "रोकें",
   "client.player.rewind": "10 सेकंड पीछे",
   "client.player.forward": "10 सेकंड आगे",
-  "client.player.optionsHint": "बटनों के लिए ऊपर दबाएँ: एपिसोड, ऑडियो, सबटाइटल, स्पीड और साउंड।",
+  "client.player.optionsHint": "ऑडियो, सबटाइटल, स्पीड और आवाज़ के लिए ऊपर दबाएं।",
   "client.sound.original": "मूल",
   "client.sound.dialogue": "साफ़ संवाद",
   "client.sound.loud": "तेज़ और साफ़",

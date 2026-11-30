@@ -79,6 +79,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.ks.streamflix.api.Flags
 import com.ks.streamflix.api.Item
 import com.ks.streamflix.api.MarkKind
 import com.ks.streamflix.client.playback.LocalPlayerJumps
@@ -169,6 +170,9 @@ fun PlayerScreen(
     /** A media session, and on the phone its notification and Picture-in-Picture (phase 2, train A). */
     system: Boolean = false,
 ) {
+    // The TV buttons, clock and end time are off: ks-utility's shared player screen replaces them
+    // (KS-Suite specs/plan-playback-ui.md).
+    val ownControls = isTv && Flags.TV_CONTROLS
     var chosenSound by remember { mutableStateOf(sound) }
     val engine = remember {
         newEngine().apply {
@@ -483,13 +487,13 @@ fun PlayerScreen(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text((if (playing) "▶ " else "❚❚ ") + formatTime(shown), color = Color.White)
                     // At the speed chosen; while paused it moves on with the clock.
-                    val end = if (isTv && duration > 0) endsAt(System.currentTimeMillis(), shown, duration, state.speed) else null
+                    val end = if (ownControls && duration > 0) endsAt(System.currentTimeMillis(), shown, duration, state.speed) else null
                     Text(
                         (end?.let { stringResource(Res.string.client_player_ends_at, clockTime(context, it)) + "   ·   " } ?: "") + formatTime(duration),
                         color = Color.White,
                     )
                 }
-                if (isTv) {
+                if (ownControls) {
                     // The remote enters the buttons here, on play and pause.
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         PlayerButton(if (playing) "❚❚" else "▶", stringResource(if (playing) Res.string.client_player_pause else Res.string.client_player_play), Modifier.focusRequester(firstOption)) { togglePlay() }
@@ -506,7 +510,7 @@ fun PlayerScreen(
                     }
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    var first = !isTv
+                    var first = !ownControls
                     @Composable
                     fun option(text: String, open: () -> Unit) {
                         val modifier = if (first) Modifier.focusRequester(firstOption) else Modifier
@@ -529,7 +533,7 @@ fun PlayerScreen(
         }
 
         // The time of day, top right, while the controls show; a list takes that place.
-        if (isTv && visible && menu == null && state.error == null) {
+        if (ownControls && visible && menu == null && state.error == null) {
             Text(
                 clockTime(context, if (tick >= 0) System.currentTimeMillis() else 0),
                 Modifier.align(Alignment.TopEnd).padding(horizontal = 48.dp, vertical = 27.dp)

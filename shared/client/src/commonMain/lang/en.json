@@ -50,7 +50,7 @@
   "client.player.pause": "Pause",
   "client.player.rewind": "Back 10 seconds",
   "client.player.forward": "Forward 10 seconds",
-  "client.player.optionsHint": "Press Up for the buttons: episodes, audio, subtitles, speed and sound.",
+  "client.player.optionsHint": "Press Up for audio, subtitles, speed and sound.",
   "client.sound.original": "Original",
   "client.sound.dialogue": "Clear dialogue",
   "client.sound.loud": "Loud and clear",

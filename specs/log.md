@@ -1,5 +1,6 @@
 # 2026-11-30
 
+- [Progress](progress.md): shared player screen approved; the TV player’s own controls switched off behind `TV_CONTROLS`.
 - [Progress](progress.md): “Open in KS JaiPlayer” removed; one shared playback screen with JaiPlayer asked for.
 - [Progress](progress.md): TV player episode and transport buttons, clock and end time built; Search on the home screen; Search and Home kept out of the player.
 - [Progress](progress.md): TV player buttons (with Search and Home), clock and end time asked for and put on hold until ks-download-manager has a release.

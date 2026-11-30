@@ -19,8 +19,8 @@ abstract class TrainFlags : DefaultTask() {
         val file = out.get().file("com/ks/streamflix/api/Trains.kt").asFile.apply { parentFile.mkdirs() }
         file.writeText("package com.ks.streamflix.api\n\n/** Which phase 2 release trains this build switches on. Generated. */\nobject Trains {\n$lines\n}\n")
         val features = flags.get().split(',').map { it.trim().uppercase() }.filter { it.isNotEmpty() }.toSet()
-        require(features.all { it == "QR" }) { "streamflix.flags takes QR, not $features" }
-        file.resolveSibling("Flags.kt").writeText("package com.ks.streamflix.api\n\n/** Features with a switch of their own, off unless a build asks (streamflix.flags). Generated. */\nobject Flags {\n    const val QR: Boolean = ${"QR" in features}\n}\n")
+        require(features.all { it in listOf("QR", "TV_CONTROLS") }) { "streamflix.flags takes QR and TV_CONTROLS, not $features" }
+        file.resolveSibling("Flags.kt").writeText("package com.ks.streamflix.api\n\n/** Features with a switch of their own, off unless a build asks (streamflix.flags). Generated. */\nobject Flags {\n    const val QR: Boolean = ${"QR" in features}\n    const val TV_CONTROLS: Boolean = ${"TV_CONTROLS" in features}\n}\n")
     }
 }
 
