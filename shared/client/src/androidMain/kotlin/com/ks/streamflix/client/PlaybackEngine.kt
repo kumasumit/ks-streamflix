@@ -36,9 +36,6 @@ interface PlaybackEngine {
     /** Fetches [subtitle] and shows it in place of the one shown. */
     fun showSubtitle(subtitle: ExternalSubtitle)
 
-    /** Changes how the sound is processed. */
-    fun setSound(sound: Sound)
-
     /** The current position, read now (the state is updated about twice a second). */
     val positionMs: Long
 
@@ -48,9 +45,6 @@ interface PlaybackEngine {
 
     fun release()
 }
-
-/** How the sound is processed: [Original] leaves it untouched. */
-enum class Sound { Original, Dialogue, Loud, Night, Cinema, Bass }
 
 /** What to play: a URL with the sign-in headers, and any subtitle files from the server. */
 data class PlaybackSource(

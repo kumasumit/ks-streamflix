@@ -6,9 +6,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.ks.streamflix.api.Trains
 import com.ks.utility.playbackengine.android.ExoPlayerEngine
-import com.ks.utility.playbackengine.audio.AudioPreset
-import com.ks.utility.playbackengine.audio.AudioSettings
-import com.ks.utility.playbackengine.audio.MediaKind
 import com.ks.utility.playbackengine.net.PinnedHttp
 import com.ks.utility.playbackengine.player.MediaRef
 import com.ks.utility.playbackengine.player.PlaybackStatus
@@ -95,18 +92,6 @@ class JaiPlayerEngine(private val context: Context, private val detailed: Boolea
             val file = withContext(Dispatchers.IO) { runCatching { download(subtitle.url, headers, number) }.getOrNull() } ?: return@launch
             engine.addSubtitle(file.toURI().toString())
         }
-    }
-
-    override fun setSound(sound: Sound) {
-        val preset = when (sound) {
-            Sound.Original -> AudioPreset.Original
-            Sound.Dialogue -> AudioPreset.Dialogue
-            Sound.Loud -> AudioPreset.LoudClear
-            Sound.Night -> AudioPreset.Night
-            Sound.Cinema -> AudioPreset.Cinema
-            Sound.Bass -> AudioPreset.BassBoost
-        }
-        engine.setAudioEffects(AudioSettings(videoPreset = preset).chain(MediaKind.Video), null)
     }
 
     /** The subtitle file, fetched with the sign-in header, in the app's cache (replaced on each play). */

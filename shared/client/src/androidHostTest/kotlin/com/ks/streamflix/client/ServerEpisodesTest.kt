@@ -6,6 +6,9 @@ import com.ks.streamflix.api.MarkKind
 import com.ks.streamflix.api.MarkSource
 import com.ks.streamflix.api.PlaybackMark
 import com.ks.streamflix.client.playback.PlayGuide
+import com.ks.streamflix.client.settings.SettingsStore
+import com.ks.utility.playbackui.SoundMode
+import com.ks.utility.playbackui.SoundSettings
 import com.ks.utility.playbackui.testkit.marksProblems
 import com.ks.utility.playbackui.testkit.navigatorProblems
 import kotlin.test.Test
@@ -54,6 +57,21 @@ class ServerEpisodesTest {
         assertEquals(listOf("https://server/subtitles/2.vtt"), episodes.subtitles("2").first().map { it.uri })
         assertTrue(episodes.settings().skipAutomatically)
         assertFalse(episodes.settings().playNextAutomatically)
+    }
+
+    @Test fun theSoundChoicesAreKeptAndAnEarlierBuildsChoiceCarriesOver() {
+        val settings = object : SettingsStore {
+            val values = mutableMapOf<String, String?>()
+            override fun getString(key: String) = values[key]
+            override fun putString(key: String, value: String?) { values[key] = value }
+        }
+        val sound = KeptSound(settings)
+        assertEquals(SoundSettings(), sound.load())
+        val chosen = SoundSettings(SoundMode.Custom, SoundMode.Music, bass = 3, dialogue = 7, equalizer = listOf(-12, 0, 12))
+        sound.save(chosen)
+        assertEquals(chosen, sound.load())
+        settings.values["playerSound"] = "Loud"
+        assertEquals(SoundSettings(video = SoundMode.LoudClear), sound.load())
     }
 
     @Test fun anEpisodeLeftInItsCreditsCountsAsWatched() {

@@ -101,8 +101,6 @@ private object CredentialBox {
     }
 }
 
-private const val SOUND_SETTING = "playerSound"
-
 /** The Android and Google TV app: the built-in player on KS JaiPlayer's playback module. */
 class AndroidHost(
     private val context: Context,
@@ -137,8 +135,7 @@ class AndroidHost(
         PlayerScreen(
             request, isTv, { JaiPlayerEngine(context) }, onProgress, onExit,
             // The chosen sound is remembered for the next video.
-            sound = Sound.entries.firstOrNull { it.name == settings.getString(SOUND_SETTING) } ?: Sound.Original,
-            onSound = { settings.putString(SOUND_SETTING, it.name) },
+            sound = KeptSound(settings),
             onFailure = onFailure,
             system = trainA,
         )

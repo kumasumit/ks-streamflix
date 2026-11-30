@@ -52,26 +52,18 @@ import com.ks.streamflix.client.resources.client_player_next_episode
 import com.ks.streamflix.client.resources.client_player_notification_channel
 import com.ks.streamflix.client.resources.client_player_pause
 import com.ks.streamflix.client.resources.client_player_play
-import com.ks.streamflix.client.resources.client_player_sound
 import com.ks.streamflix.client.resources.client_remote_searching
-import com.ks.streamflix.client.resources.client_sound_bass
-import com.ks.streamflix.client.resources.client_sound_cinema
-import com.ks.streamflix.client.resources.client_sound_dialogue
-import com.ks.streamflix.client.resources.client_sound_loud
-import com.ks.streamflix.client.resources.client_sound_night
-import com.ks.streamflix.client.resources.client_sound_original
 import com.ks.utility.playbackengine.player.MediaRef
 import com.ks.utility.playbackengine.player.ServerPin
 import com.ks.utility.playbackui.PlayerConfig
 import com.ks.utility.playbackui.ui.PlayerControlButton
-import com.ks.utility.playbackui.ui.PlayerControlMenu
 import com.ks.utility.playbackui.PlayerEvent
 import com.ks.utility.playbackui.PlayerFormFactor
-import com.ks.utility.playbackui.ui.PlayerMenuChoice
 import com.ks.utility.playbackui.PlayerSlots
 import com.ks.utility.playbackui.PlayerStateHolder
 import com.ks.utility.playbackui.PlayerTheme
 import com.ks.utility.playbackui.ResumeChoice
+import com.ks.utility.playbackui.SoundStore
 import com.ks.utility.playbackui.ui.PlayerScreen as SharedPlayerScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -85,7 +77,7 @@ private const val ONE_PRESS_MS = 400L
 /**
  * The player of the phone and Google TV: ks-utility's shared screen (`playback-ui`: controls, keys,
  * speed and track lists, Skip intro, Next and Previous episode, "Are you still watching?") fed with
- * the server's data. StreamFlix adds its Sound and fit or fill buttons, the conversion after a
+ * the server's data. StreamFlix adds its fit or fill button, the conversion after a
  * failure, the media session and Picture-in-Picture.
  *
  * One player lives for as long as videos follow one another: a new [request] (the next episode, or
@@ -98,8 +90,8 @@ fun PlayerScreen(
     newEngine: () -> PlaybackEngine,
     onProgress: (Long, Long) -> Unit,
     onExit: (Long, Long) -> Unit,
-    sound: Sound = Sound.Original,
-    onSound: (Sound) -> Unit = {},
+    /** Where the Sound panel's choices are kept; without it there is no Sound button. */
+    sound: SoundStore? = null,
     onFailure: (PlaybackProblem, Long) -> Boolean = { _, _ -> false },
     /** A media session, and on the phone its notification and Picture-in-Picture (phase 2, train A). */
     system: Boolean = false,
@@ -110,7 +102,6 @@ fun PlayerScreen(
     val progress by rememberUpdatedState(onProgress)
     val leave by rememberUpdatedState(onExit)
     val episodes = remember { ServerEpisodes() }
-    var chosenSound by remember { mutableStateOf(sound) }
     var fill by remember { mutableStateOf(false) }
     var exited by remember { mutableStateOf(false) }
     /** Another episode was asked for: this video only waits to be replaced. */
@@ -135,6 +126,7 @@ fun PlayerScreen(
             // Told for the item playing; an episode being left is saved by the app as it is replaced.
             progress = { id, at, length -> if (id == episodes.currentId && !switching) progress(at, length) },
             subtitles = episodes::subtitles,
+            sound = sound,
         )
     }
 
@@ -154,8 +146,6 @@ fun PlayerScreen(
         val sameItem = episodes.request?.item?.id != null && episodes.request?.item?.id == request.item?.id
         val pins = request.serverPins.map(::ServerPin).toSet()
         engine.prepare(request.source())
-        // The sound is chosen before the picture starts.
-        engine.setSound(chosenSound)
         episodes.show(request)
         val video = MediaRef(request.url, request.title, pins, if (pins.isEmpty()) emptyMap() else request.headers)
         // Where to start was chosen on the item's page (or is the beginning), so nothing is asked.
@@ -249,8 +239,6 @@ fun PlayerScreen(
             val message = if (state.problem == PlaybackProblem.NETWORK) Res.string.client_remote_searching else Res.string.client_player_converting
             Text(stringResource(message), Modifier.align(Alignment.Center).padding(48.dp), color = Color.White, textAlign = TextAlign.Center)
         } else {
-            val sounds = soundNames()
-            val soundTitle = stringResource(Res.string.client_player_sound)
             val fillTitle = stringResource(if (fill) Res.string.client_player_fill else Res.string.client_player_fit)
             val episodeLine = stringResource(Res.string.client_item_episode, "{season}", "{episode}")
             episodes.detail = { item -> item.season?.let { s -> item.episode?.let { e -> episodeLine.replace("{season}", s.toString()).replace("{episode}", e.toString()) } } }
@@ -267,18 +255,7 @@ fun PlayerScreen(
                 ),
                 slots = PlayerSlots(
                     video = { modifier, pinched -> engine.VideoSurface(modifier, pinched || fill) },
-                    // Until the shared screen has its own Sound list.
                     extras = {
-                        PlayerControlMenu(SoundIcon, soundTitle + ": " + sounds.getValue(chosenSound)) { close ->
-                            sounds.forEach { (value, name) ->
-                                PlayerMenuChoice(name, chosenSound == value) {
-                                    chosenSound = value
-                                    engine.setSound(value)
-                                    onSound(value)
-                                    close()
-                                }
-                            }
-                        }
                         PlayerControlButton(FitIcon, fillTitle, { fill = !fill })
                     },
                 ),
@@ -293,27 +270,6 @@ private fun PlayRequest.source() = PlaybackSource(
     externalSubtitles = emptyList(),
     serverPins = serverPins,
 )
-
-@Composable
-private fun soundNames(): Map<Sound, String> = linkedMapOf(
-    Sound.Original to stringResource(Res.string.client_sound_original),
-    Sound.Dialogue to stringResource(Res.string.client_sound_dialogue),
-    Sound.Loud to stringResource(Res.string.client_sound_loud),
-    Sound.Night to stringResource(Res.string.client_sound_night),
-    Sound.Cinema to stringResource(Res.string.client_sound_cinema),
-    Sound.Bass to stringResource(Res.string.client_sound_bass),
-)
-
-/** Three bars of an equaliser. */
-private val SoundIcon: ImageVector by lazy {
-    ImageVector.Builder("Sound", 24.dp, 24.dp, 24f, 24f).apply {
-        path(fill = SolidColor(Color.White)) {
-            moveTo(4f, 10f); horizontalLineTo(7f); verticalLineTo(20f); horizontalLineTo(4f); close()
-            moveTo(10.5f, 4f); horizontalLineTo(13.5f); verticalLineTo(20f); horizontalLineTo(10.5f); close()
-            moveTo(17f, 13f); horizontalLineTo(20f); verticalLineTo(20f); horizontalLineTo(17f); close()
-        }
-    }.build()
-}
 
 /** A frame with its corners marked. */
 private val FitIcon: ImageVector by lazy {
