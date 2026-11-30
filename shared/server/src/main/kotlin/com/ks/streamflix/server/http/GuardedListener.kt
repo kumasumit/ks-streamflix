@@ -146,9 +146,9 @@ abstract class GuardedListener<H : Any> internal constructor(
         val was = running ?: return
         running = null
         was.scope.cancel()
-        connections.keys.toList().map { it.close() }.forEach { it.awaitUninterruptibly(1, TimeUnit.SECONDS) }
+        java.util.ArrayList(connections.keys).map { it.close() }.forEach { it.awaitUninterruptibly(1, TimeUnit.SECONDS) }
         was.engine.stop(gracePeriodMillis = 0, timeoutMillis = 2_000)
-        connections.keys.toList().forEach { it.close() }
+        java.util.ArrayList(connections.keys).forEach { it.close() }
         seen.clear()
         ended(null)
     }
@@ -167,7 +167,7 @@ abstract class GuardedListener<H : Any> internal constructor(
 
     private fun admits(peer: InetAddress): Boolean {
         if (closed) return false
-        val open = connections.values.toList()
+        val open = java.util.ArrayList(connections.values)
         if (open.size >= limits.connections || open.count { !it.admitted } >= limits.unadmitted) return false
         // A trusted proxy carries many callers on its connections; they are limited by their requests.
         if (peer in trustedProxies) return true

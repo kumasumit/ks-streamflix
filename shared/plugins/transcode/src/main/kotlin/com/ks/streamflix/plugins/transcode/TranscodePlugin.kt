@@ -108,7 +108,7 @@ class TranscodePlugin(
         }
         context.onStopped {
             scope.cancel()
-            sessions.keys.toList().forEach(::stop)
+            java.util.ArrayList(sessions.keys).forEach(::stop)
         }
         // A revoked device's conversions stop with it (specs/plan-phase1-security.md).
         context.core.auth.onDevicesRevoked { ids -> sessions.values.filter { it.deviceId in ids }.forEach { stop(it.id) } }
