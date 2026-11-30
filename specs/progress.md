@@ -244,6 +244,14 @@ Built on `dev`, not committed when written ([Phase 2](plan-phase2.md#decisions-d
 - Decided (owner, 2026-11-29): the phone and TV player runs on JaiPlayer's playback module; no hand-off to the JaiPlayer app; desktop unchanged.
 - The four `DEV_*` secrets are set (2026-11-28).
 
+## Tests on `623fd40` (2026-11-30)
+
+- Real TV, Pixel 11 and Mac. **Passed:** TV play controls, lists, Next and Previous episode, resume and saved place; Pixel leaving and returning; Hindi.
+- **Failed:** TV Sound panel by remote (focus stuck on “Auto”, Reset not reached); “Watch credits” not reachable by remote; on the Pixel, Back with a player list open can leave the player (seen with the Back key; a finger gesture not confirmed).
+- **Not done:** no HDR file for the HDR check; saving a server name on the Mac (a system dialog on the app); “Are you still watching?”.
+- **Fixes for one next build, none built.** StreamFlix: subtitles listed twice and “Hindi (1)” in the player; a clear message while macOS’s folder question is open after an update; Previous and Next dimmed on the episode page after the player moved; the [episode page](episode-page.md). ks-utility (`playback-ui`): audio and subtitle list layout (mockup A), “Watch credits” and Sound panel focus, focus after the play/pause key, Back with a list open, subtitles under the controls, the “2×” badge behind the buttons, the Sound panel’s hint in portrait.
+- Asked of the owner: whether the phone should pause when the app is left (sound keeps playing today).
+
 ## Next action
 
 Build phase 1 on `dev` (one consolidated pull request, [#1](https://github.com/kumasumit/ks-streamflix/pull/1)), then one DEV build, a consolidated report and the owner's approval of the exact commit. `v1.4.0` stays untouched; the next release takes a new version.

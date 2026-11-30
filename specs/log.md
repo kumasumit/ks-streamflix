@@ -1,5 +1,6 @@
 # 2026-11-30
 
+- [Episode page](episode-page.md), [Progress](progress.md): approved audio and subtitle buttons recorded; test results of `623fd40` and the fixes for the next build.
 - [Progress](progress.md): the server can be renamed in its window.
 - [Progress](progress.md): TV test findings; resume under 30 s and player track names fixed.
 - [Progress](progress.md): Original is the default sound; the update check is a switch; server renaming from the apps asked for.
