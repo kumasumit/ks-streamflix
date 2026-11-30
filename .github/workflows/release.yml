@@ -65,7 +65,10 @@ jobs:
       test-tasks: "check"
       desktop-test-tasks: ":shared:server:test :shared:client:desktopTest"
       # Added to the release notes; Windows is labelled Beta there (specs/constraints.md).
-      known-limits: "windows: Without an NVIDIA or AMD graphics card, video conversion may run in software (slower); Intel Quick Sync is not used."
+      known-limits: |
+        windows: Without an NVIDIA or AMD graphics card, video conversion may run in software (slower); Intel Quick Sync is not used.
+        android: On Android and Google TV, some MKV files whose seek index is in a second SeekHead play but can't be jumped through; fixed in the next update.
+        google-tv: On Android and Google TV, some MKV files whose seek index is in a second SeekHead play but can't be jumped through; fixed in the next update.
       # DEV builds only (back to @main without these before a production release): keep the FFmpeg builds.
       native-cache-env: STREAMFLIX_FFMPEG_CACHE
       native-cache-paths: ks-utility/kotlin/playback-engine/build/ffmpeg-download

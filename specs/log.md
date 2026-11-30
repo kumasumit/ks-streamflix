@@ -1,5 +1,6 @@
 # 2026-11-30
 
+- [Progress](progress.md): known issue, MKVs whose seek index is in a second SeekHead.
 - [Songs and Photos](plan-songs-photos.md): Songs moves to the DEV build after the 2026-11-30 release; it uses the films’ player (owner).
 - [Media server plan](media-server-plan.md), [Progress](progress.md): series of one name chosen by audio language; findings of the owner’s hand test.
 - [Progress](progress.md), [Playback engine](playback-engine.md): the retest of `9e4a10a`, the notification shade decision and ks-utility `d3c1eb1`.

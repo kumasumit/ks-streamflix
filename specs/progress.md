@@ -291,6 +291,8 @@ Built on `dev`, not committed when written ([Phase 2](plan-phase2.md#decisions-d
 - **Asked by the owner for the next build, not started:** a Songs library ([plan](plan-songs-photos.md) had it after phase 2).
 - **DEV run [46425033782](https://github.com/kumasumit/ks-streamflix/actions/runs/46425033782)** on `d3c1eb1`: device files after about 4 minutes, all files after 6; marked failed only because GitHub gave no runner to the macOS verification.
 
+- **Known issue, released as is** (owner, 2026-11-30: “Release, fix next”): an MKV whose Cues are listed only in a second, chained SeekHead cannot be jumped through on Android and Google TV (Media3 1.11.1 reads Cues from the first SeekHead only; “The Vvaan” and 21 more of the owner’s files). In the release notes; the fix belongs in ks-utility’s `playback-engine`, next update.
+
 ## Next action
 
 Build phase 1 on `dev` (one consolidated pull request, [#1](https://github.com/kumasumit/ks-streamflix/pull/1)), then one DEV build, a consolidated report and the owner's approval of the exact commit. `v1.4.0` stays untouched; the next release takes a new version.
