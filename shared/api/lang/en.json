@@ -16,6 +16,7 @@
   "library.error.folderPresent": "This folder is there now, so it needs no new place.",
   "library.error.folderUsed": "This folder is already in a library, or contains one’s folder.",
   "item.error.notFound": "This video doesn’t exist.",
+  "item.error.folderWaiting": "The server computer can’t open this folder yet. Answer the question on that computer (on a Mac: Allow), then try again.",
   "item.error.missing": "The video file is missing. Scan the library again.",
   "mediaInfo.error.unavailable": "Media details aren’t available: FFmpeg isn’t installed on the server, or it couldn’t read this file.",
   "subtitles.error.notFound": "This subtitle track doesn’t exist.",

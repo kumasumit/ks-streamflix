@@ -258,6 +258,17 @@ Built on `dev`, not committed when written ([Phase 2](plan-phase2.md#decisions-d
 - Seen on the Pixel with that DEV build: Android warns that `libandroidx.graphics.path.so` and `libffmpegJNI.so` are not 16 KB aligned (a debuggable build).
 - **Episode page** built on ks-utility `a5c9998` ([spec](episode-page.md)); the player passes the app’s language and English first to the subtitle list. Not tried on a device.
 
+## Tests on `e69104c` (2026-11-30)
+
+- DEV run 46404223932 on the real TV, Pixel 11 and Mac. **Passed:** the new episode page and lists on the TV, the choice remembered, resume and Back, the next-episode card with “Watch credits” by remote, Home pausing and playing on.
+- **Open for the next build (nothing built):** app switcher keeps playing; chosen audio not used by the player; film and episode page cut off at the right and not scrolling (code written, uncommitted); subtitles listed twice in the player; Previous and Next dimmed after the player moved episodes; focus and layout points in ks-utility’s screen (lists, equalizer, play/pause key, Back on the phone, portrait player).
+- **With the owner:** saving a server name in the Mac window; “Are you still watching?”; Dolby, HDR and conversion files; whether the Mac window gets Search.
+- Owner (2026-11-30): no new build until testing on all three platforms is complete.
+
+## Fixes after the `e69104c` round (2026-11-30, owner: “Yes, fix and build”)
+
+- ks-utility `db817e2` (Back answered by the shared screen). StreamFlix: the chosen audio is kept when a subtitle loads; the app switcher pauses; subtitles listed once; the episode page keeps Previous and Next after the player moved; buttons wrap and the page scrolls; a media file the computer holds back (macOS’s folder question) is reported with what to do. Tests added; device retest on the new build.
+
 ## Next action
 
 Build phase 1 on `dev` (one consolidated pull request, [#1](https://github.com/kumasumit/ks-streamflix/pull/1)), then one DEV build, a consolidated report and the owner's approval of the exact commit. `v1.4.0` stays untouched; the next release takes a new version.

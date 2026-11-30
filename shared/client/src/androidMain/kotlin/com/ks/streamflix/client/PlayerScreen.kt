@@ -3,7 +3,6 @@ package com.ks.streamflix.client
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -17,7 +16,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -29,9 +27,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
@@ -74,8 +69,6 @@ import org.jetbrains.compose.resources.stringResource
 private const val END_WAIT_MS = 700L
 /** How long the next video's tracks are waited for, to choose among them as before. */
 private const val TRACKS_WAIT_MS = 15_000L
-/** The key and the system's back of one press arrive within this. */
-private const val ONE_PRESS_MS = 400L
 
 /**
  * The player of the phone and Google TV: ks-utility's shared screen (`playback-ui`: controls, keys,
@@ -159,7 +152,10 @@ fun PlayerScreen(
         switching = false
         retrying = false
         val picked = request.audio
-        if (chosen != null || picked != null) {
+        // A subtitle that is inside the file is chosen there; a conversion has it only as a file.
+        val inFile = request.embeddedSubtitle?.takeIf { !request.hls }
+        var chosenInFile = false
+        if (chosen != null || picked != null || inFile != null) {
             val opened = withTimeoutOrNull(TRACKS_WAIT_MS) {
                 engine.shared.state.first { it.media?.uri == video.uri && it.audioTracks.isNotEmpty() }
             }
@@ -169,10 +165,11 @@ fun PlayerScreen(
                 heard?.takeIf { it != opened.audioTrackId }?.let(engine.shared::selectAudioTrack)
                 // A subtitle chosen for this very video (below) comes first.
                 if (request.subtitle == null) chosen?.subtitleIn(opened)?.let(engine.shared::selectSubtitleTrack)
+                inFile?.trackIn(opened.subtitleTracks)?.let { engine.shared.selectSubtitleTrack(it); chosenInFile = true }
             }
         }
-        val subtitle = request.subtitle ?: return@LaunchedEffect
-        if (sameItem) {
+        val subtitle = request.subtitle?.takeUnless { chosenInFile } ?: return@LaunchedEffect
+        if (sameItem || inFile != null) {
             engine.shared.addSubtitle(subtitle.url)
         } else {
             holder.state.first { state -> state.outsideSubtitles.any { it.uri == subtitle.url } }
@@ -184,24 +181,32 @@ fun PlayerScreen(
     val shown by holder.state.collectAsState()
     DisposableEffect(engine) { onDispose { engine.release() } }
     FullScreen(keepOn = state.playing)
-    // The remote's Back reaches the screen as a key and, a moment later, the system as "back": the
-    // screen answers it (a list closes, the controls go, or it sends Close). The system's back leaves
-    // the player only when no key came with it (the phone's gesture).
-    var backKeyAt by remember { mutableLongStateOf(0L) }
-    BackHandler { if (SystemClock.uptimeMillis() - backKeyAt > ONE_PRESS_MS) exit() }
+    // The shared screen answers Android’s Back (a list closes, the controls go, or it sends Close).
+    // While it is not shown (the wait for a conversion), Back leaves the player here.
+    BackHandler(enabled = retrying) { exit() }
     // Away from the app nothing plays: paused at once and the place saved, played on at the return.
     // “At once” is when the app is paused, which the app switcher does too (it does not stop the
     // app). Where there is a small window (Picture-in-Picture), entering it pauses the app as well,
     // so there it is the stop, which the small window does not bring.
     val away = remember { AwayPause(play = engine::play, pause = engine::pause) }
     val host = LocalContext.current.activity() as? ComponentActivity
-    LifecycleEventEffect(if (system && !isTv) Lifecycle.Event.ON_STOP else Lifecycle.Event.ON_PAUSE) {
-        if (exited) return@LifecycleEventEffect
+    val smallWindow = system && !isTv
+    fun leftApp() {
+        if (exited) return
         val now = engine.state.value
         away.left(wasPlaying = now.playing || now.buffering, fromSmallWindow = host?.isInPictureInPictureMode == true)
         holder.onEvent(PlayerEvent.Background)
     }
+    LifecycleEventEffect(if (smallWindow) Lifecycle.Event.ON_STOP else Lifecycle.Event.ON_PAUSE) { leftApp() }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (!exited) away.returned() }
+    // The app switcher may leave the app running and only take it out of use. Two apps side by
+    // side are both on show, so there the video goes on.
+    LaunchedEffect(host) {
+        if (smallWindow) return@LaunchedEffect
+        (host as? InUse)?.inUse?.collect { used ->
+            if (!used && host?.isInMultiWindowMode == false) leftApp() else if (used && !exited) away.returned()
+        }
+    }
     // Collected, not drawn: a video that finishes loading after the app was left waits too.
     LaunchedEffect(engine) { engine.state.collect { if (!exited) away.playingChanged(it.playing) } }
 
@@ -263,11 +268,7 @@ fun PlayerScreen(
         LaunchedEffect(media) { media?.let { controls -> engine.state.collect(controls::update) } }
     }
 
-    val keys = Modifier.onPreviewKeyEvent {
-        if (it.key == Key.Back && !retrying) backKeyAt = SystemClock.uptimeMillis()
-        false
-    }
-    Box(Modifier.fillMaxSize().background(Color.Black).then(keys)) {
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
         if (retrying) {
             // The server is converting the video, or is being found again away from home (phase 2, train D).
             val message = if (state.problem == PlaybackProblem.NETWORK) Res.string.client_remote_searching else Res.string.client_player_converting

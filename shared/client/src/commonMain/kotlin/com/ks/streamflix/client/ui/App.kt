@@ -1,6 +1,7 @@
 package com.ks.streamflix.client.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.FlowRow
 import com.ks.streamflix.client.playback.LocalPlayerJumps
 import com.ks.streamflix.client.playback.PlayerJumps
 import com.ks.streamflix.client.resources.client_search_title
@@ -620,7 +621,8 @@ private fun DetailScreen(vm: AppViewModel, state: UiState, item: Item) {
     val play = remember { FocusRequester() }
     // Previous or Next was used: the remote stays on that button while the next page loads.
     var stepping by remember { mutableStateOf(false) }
-    Column(Modifier.widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // The page scrolls: on a phone held sideways, or a TV with a long plot, its end is off the screen.
+    Column(Modifier.widthIn(max = 720.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         BackRow(vm, item.series ?: item.title)
         Text(displayTitle(item), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         when {
@@ -630,8 +632,8 @@ private fun DetailScreen(vm: AppViewModel, state: UiState, item: Item) {
         Muted("${item.container.uppercase()} · ${formatSize(item.size)}")
         if (!item.available) Text(stringResource(Res.string.client_item_drive_missing), color = MaterialTheme.colorScheme.error)
         // Play and Resume come first, so a long section below (subtitles, details) never hides them;
-        // the row scrolls sideways rather than squeezing a button's label.
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // buttons that do not fit go to the next line: none is cut off at the side.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val resume = state.resumeMs
             if (resume != null) {
                 PrimaryButton(stringResource(Res.string.client_item_resume, formatTime(resume)), Modifier.focusRequester(play)) { vm.play(item, resume) }

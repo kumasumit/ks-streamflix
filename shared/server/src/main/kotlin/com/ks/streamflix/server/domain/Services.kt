@@ -437,7 +437,7 @@ class LibraryService(
             val stored = item(id) ?: throw DomainException("item.error.notFound", DomainException.Kind.NOT_FOUND)
             stored to (library(stored.item.libraryId) ?: throw DomainException("item.error.notFound", DomainException.Kind.NOT_FOUND))
         }
-        return io { checkedFile(stored.path, library.folders) }
+        return promptly { checkedFile(stored.path, library.folders).also { Files.newByteChannel(it).close() } }
     }
 
     private fun checkedFile(storedPath: String, folders: List<String>): Path {

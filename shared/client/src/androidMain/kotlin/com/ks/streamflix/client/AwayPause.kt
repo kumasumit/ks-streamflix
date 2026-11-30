@@ -15,6 +15,8 @@ internal class AwayPause(private val play: () -> Unit, private val pause: () -> 
      * window ([fromSmallWindow]) the viewer starts it again themselves.
      */
     fun left(wasPlaying: Boolean, fromSmallWindow: Boolean = false) {
+        // Told twice (out of use, then paused): the first telling knows whether it was playing.
+        if (away) return pause()
         away = true
         playOnReturn = wasPlaying && !fromSmallWindow
         pause()

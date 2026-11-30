@@ -69,6 +69,25 @@ class ServerEpisodesTest {
         assertEquals(9, chosenTracks(first).subtitleIn(next))
     }
 
+    @Test fun aSubtitleInsideTheFileIsListedOnce() = runTest {
+        val subtitles = listOf(PlaySubtitle("https://server/in.vtt", "eng", "English", embedded = true), PlaySubtitle("https://server/beside.vtt", "hin", "Hindi"))
+        val episodes = ServerEpisodes()
+        episodes.show(request(2).copy(subtitles = subtitles))
+        assertEquals(listOf("https://server/beside.vtt"), episodes.subtitles("2").first().map { it.uri })
+        // A conversion carries none of the file's own tracks.
+        episodes.show(request(2).copy(subtitles = subtitles, hls = true))
+        assertEquals(2, episodes.subtitles("2").first().size)
+    }
+
+    @Test fun aSubtitleChosenInsideTheFileIsFoundByPlaceAndLanguage() {
+        java.util.Locale.setDefault(java.util.Locale.ENGLISH)
+        val tracks = listOf(Track(4, null, "eng"), Track(5, null, "hin"), Track(6))
+        assertEquals(5, EmbeddedSubtitle(1, "hin").trackIn(tracks))
+        assertEquals(6, EmbeddedSubtitle(2, "tam").trackIn(tracks))
+        assertNull(EmbeddedSubtitle(0, "hin").trackIn(tracks))
+        assertNull(EmbeddedSubtitle(3, "hin").trackIn(tracks))
+    }
+
     @Test fun theChosenAudioAndSubtitleCarryOverByName() {
         val first = com.ks.utility.playbackengine.player.PlaybackState(
             audioTracks = listOf(Track(1, "Hindi"), Track(2, "English")), audioTrackId = 2,

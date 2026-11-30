@@ -14,6 +14,13 @@ class AwayPauseTest {
         assertEquals(listOf("pause", "play"), done)
     }
 
+    @Test fun beingToldTwiceStillPlaysOn() {
+        away.left(wasPlaying = true)
+        away.left(wasPlaying = false)
+        away.returned()
+        assertEquals(listOf("pause", "pause", "play"), done)
+    }
+
     @Test fun aPausedVideoStaysPaused() {
         away.left(wasPlaying = false)
         away.returned()

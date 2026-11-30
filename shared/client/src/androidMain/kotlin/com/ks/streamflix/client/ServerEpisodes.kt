@@ -57,7 +57,8 @@ class ServerEpisodes {
 
     fun subtitles(id: String): Flow<List<OutsideSubtitle>> = current.filterNotNull().map { request ->
         if (request.item?.id?.toString() != id && request.url != id) emptyList()
-        else request.subtitles.map { OutsideSubtitle(it.url, it.language, it.label.takeIf { _ -> it.language == null }) }
+        // Played directly, the player already lists what is inside the file; a conversion has only the server's copies.
+        else request.subtitles.filter { request.hls || !it.embedded }.map { OutsideSubtitle(it.url, it.language, it.label.takeIf { _ -> it.language == null }) }
     }
 
     fun settings() = EpisodeSettings(

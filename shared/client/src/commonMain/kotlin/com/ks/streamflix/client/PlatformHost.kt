@@ -59,7 +59,16 @@ class LinkedServer(val address: String, val paired: PairedServer)
 data class PairedServer(val serverId: String, val serverName: String, val credential: String)
 
 /** A subtitle file for the built-in player (WebVTT, fetched with the same headers as the video). */
-data class PlaySubtitle(val url: String, val language: String?, val label: String)
+data class PlaySubtitle(
+    val url: String,
+    val language: String?,
+    val label: String,
+    /** The server's copy of a track that is inside the file: played directly, the player has that already. */
+    val embedded: Boolean = false,
+)
+
+/** A subtitle inside the file, chosen on an item's page: its place among the file's subtitle tracks. */
+data class EmbeddedSubtitle(val position: Int, val language: String?)
 
 /** An audio track chosen on an item's page: its ffprobe index, and its place among the file's audio tracks. */
 data class ChosenAudio(val streamIndex: Int, val position: Int)
@@ -89,6 +98,8 @@ data class PlayRequest(
     val attempt: Int = 0,
     /** The audio chosen on the item's page; null: the player's own choice. */
     val audio: ChosenAudio? = null,
+    /** [subtitle] when it is inside the file. */
+    val embeddedSubtitle: EmbeddedSubtitle? = null,
     /** The video itself. */
     val item: Item? = null,
     /** For an episode: those that follow one another around it, itself included, in order. */

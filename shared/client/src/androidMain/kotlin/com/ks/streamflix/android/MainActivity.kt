@@ -1,5 +1,8 @@
 package com.ks.streamflix.android
 
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import com.ks.streamflix.client.InUse
 import com.ks.streamflix.client.plugin.SearchPlugin
 import com.ks.streamflix.client.plugin.WatchNextPlugin
 import com.ks.streamflix.client.TvWatchNextRow
@@ -42,7 +45,16 @@ import com.ks.streamflix.client.ui.Screen
 import com.ks.streamflix.client.ui.StreamflixApp
 
 /** The one activity of both apps; the TV app's build (its manifest) chooses the TV layout ([isTvBuild]). */
-class MainActivity : ComponentActivity() {
+class MainActivity : ComponentActivity(), InUse {
+    private val used = MutableStateFlow(true)
+    override val inUse: StateFlow<Boolean> = used
+
+    // Android 10 and later; the app switcher calls this where it does not pause the app.
+    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        used.value = isTopResumedActivity
+    }
+
     private var updater: GitHubUpdater? = null
     private var model: AppViewModel? = null
 

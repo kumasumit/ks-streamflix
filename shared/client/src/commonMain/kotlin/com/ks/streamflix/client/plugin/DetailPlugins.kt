@@ -1,10 +1,8 @@
 package com.ks.streamflix.client.plugin
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.remember
@@ -26,6 +24,7 @@ import com.ks.streamflix.api.ItemDetails
 import com.ks.streamflix.api.MediaInfo
 import com.ks.streamflix.api.SubtitleTrack
 import com.ks.streamflix.client.ChosenAudio
+import com.ks.streamflix.client.EmbeddedSubtitle
 import com.ks.streamflix.client.PlaySubtitle
 import com.ks.streamflix.client.TrackChoice
 import com.ks.streamflix.client.trackNames
@@ -192,7 +191,7 @@ class SubtitlesPlugin : ClientPlugin {
                 val heard = choices(audio.map { it.index.toString() to it.language })
                 val heardNow = (chosenAudio ?: audio.firstOrNull { it.default }?.index ?: audio.firstOrNull()?.index)?.toString()
                 val read = choices(subtitles.orEmpty().map { it.id to it.language })
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (heard.isNotEmpty()) {
                         TrackButton(
                             stringResource(Res.string.client_tracks_audio, heard.firstOrNull { it.id == heardNow }?.name.orEmpty()),
@@ -224,7 +223,7 @@ class SubtitlesPlugin : ClientPlugin {
         context.addPlayDecorator { client, item, request ->
             if (forItem != item.id || forServer != client.serverKey) return@addPlayDecorator request.copy(subtitles = emptyList())
             val available = tracks.orEmpty()
-            fun asPlay(track: SubtitleTrack) = PlaySubtitle(client.url(track.path), track.language, track.label)
+            fun asPlay(track: SubtitleTrack) = PlaySubtitle(client.url(track.path), track.language, track.label, embedded = track.id.startsWith(EMBEDDED))
             // The player can switch between the text tracks while watching.
             val all = request.copy(
                 subtitles = available.filterNot { it.burnIn }.map(::asPlay),
@@ -233,10 +232,17 @@ class SubtitlesPlugin : ClientPlugin {
             val track = available.firstOrNull { it.id == chosen } ?: return@addPlayDecorator all
             // A picture track is burned in by the server's transcode plugin; a text track is drawn by the player.
             if (track.burnIn) all.copy(burnSubtitleIndex = track.streamIndex)
-            else all.copy(subtitle = asPlay(track))
+            else all.copy(
+                subtitle = asPlay(track),
+                embeddedSubtitle = available.filter { it.id.startsWith(EMBEDDED) }.sortedBy { it.streamIndex }
+                    .indexOfFirst { it.id == track.id }.takeIf { it >= 0 }?.let { EmbeddedSubtitle(it, track.language) },
+            )
         }
     }
 }
+
+/** How the server names a subtitle track that is inside the file (`stream-<index>`). */
+private const val EMBEDDED = "stream-"
 
 /** A page's choice for one item: an audio stream, a subtitle, or subtitles off. */
 data class KeptTracks(val audio: Int? = null, val subtitle: String? = null, val subtitlesOff: Boolean = false)

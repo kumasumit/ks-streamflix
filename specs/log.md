@@ -1,5 +1,7 @@
 # 2026-11-30
 
+- [Playback engine](playback-engine.md), [Episode page](episode-page.md), [Progress](progress.md): fixes from the `e69104c` test round, on ks-utility `db817e2`.
+- [Progress](progress.md): test results of `e69104c` on the TV, Pixel and Mac.
 - [Episode page](episode-page.md), [Playback engine](playback-engine.md), [Progress](progress.md): the episode page choices built on ks-utility `a5c9998`; leaving pauses in the app switcher too.
 - [Playback engine](playback-engine.md), [Progress](progress.md): playback pauses at once when the app is left.
 - [Episode page](episode-page.md), [Progress](progress.md): approved audio and subtitle buttons recorded; test results of `623fd40` and the fixes for the next build.

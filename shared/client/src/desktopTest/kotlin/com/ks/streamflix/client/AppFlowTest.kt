@@ -138,6 +138,8 @@ class AppFlowTest {
 
         // Back from the player, then search from the page it was played from.
         vm.playbackStopped(two, 6_000, 100_000)
+        // The page under the player followed it, with its neighbours.
+        waitFor("the second episode's page") { vm.state.value.screen is Screen.Detail && vm.state.value.previousEpisode?.id == one.id }
         vm.openSearch()
         val page = (vm.state.value.screen as Screen.Page).page as SearchPage
         waitFor("the lists") { page.items?.size == 2 }

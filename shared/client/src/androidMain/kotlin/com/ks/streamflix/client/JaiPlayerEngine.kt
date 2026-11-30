@@ -1,5 +1,7 @@
 package com.ks.streamflix.client
 
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.first
 import android.content.Context
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -58,13 +60,19 @@ class JaiPlayerEngine(private val context: Context, private val detailed: Boolea
     /** The engine as ks-utility's player screen drives it: its subtitle files are fetched here. */
     override val shared: PlayerEngine = object : PlayerEngine by engine {
         override fun open(media: MediaRef, startPositionMs: Long) {
+            chosenAudio = null
             engine.open(media, startPositionMs)
             // No subtitles unless one is chosen (the file's own text tracks stay off).
             engine.selectSubtitleTrack(null)
         }
 
         override fun addSubtitle(uri: String) =
-            if (uri.startsWith("http", ignoreCase = true)) showSubtitle(ExternalSubtitle(uri, null, null)) else engine.addSubtitle(uri)
+            if (uri.startsWith("http", ignoreCase = true)) showSubtitle(ExternalSubtitle(uri, null, null)) else addFile(uri)
+
+        override fun selectAudioTrack(id: Int) {
+            chosenAudio = id
+            engine.selectAudioTrack(id)
+        }
 
         override fun release() = this@JaiPlayerEngine.release()
     }
@@ -75,6 +83,7 @@ class JaiPlayerEngine(private val context: Context, private val detailed: Boolea
     }
 
     override fun open(source: PlaybackSource, startMs: Long) {
+        chosenAudio = null
         prepare(source)
         engine.open(MediaRef(source.url, source.title, pins, if (pins.isEmpty()) emptyMap() else headers), startMs)
         // No subtitles unless one was chosen (the file's own text tracks stay off).
@@ -90,7 +99,23 @@ class JaiPlayerEngine(private val context: Context, private val detailed: Boolea
         val number = subtitleFiles++
         scope.launch {
             val file = withContext(Dispatchers.IO) { runCatching { download(subtitle.url, headers, number) }.getOrNull() } ?: return@launch
-            engine.addSubtitle(file.toURI().toString())
+            addFile(file.toURI().toString())
+        }
+    }
+
+    /** The audio chosen for the video that is open; null: the engine's own choice. */
+    private var chosenAudio: Int? = null
+
+    /** The engine opens the video again to add a subtitle file, and forgets the audio chosen: it is chosen again. */
+    private fun addFile(uri: String) {
+        val before = engine.state.value.subtitleTracks.size
+        engine.addSubtitle(uri)
+        val audio = chosenAudio ?: return
+        scope.launch {
+            val reopened = withTimeoutOrNull(REOPEN_WAIT_MS) {
+                engine.state.first { it.subtitleTracks.size > before && it.audioTracks.isNotEmpty() }
+            }
+            if (reopened != null && chosenAudio == audio) engine.selectAudioTrack(audio)
         }
     }
 
@@ -138,3 +163,5 @@ class JaiPlayerEngine(private val context: Context, private val detailed: Boolea
         engine.release()
     }
 }
+
+private const val REOPEN_WAIT_MS = 15_000L

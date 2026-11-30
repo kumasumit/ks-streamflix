@@ -1186,8 +1186,12 @@ class AppViewModel(
     }
 
     /** Whether [item]'s page, on [c]'s server, is the one shown. */
-    private fun shows(c: StreamflixClient, item: Item) =
-        client?.serverKey == c.serverKey && (_state.value.screen as? Screen.Detail)?.item?.id == item.id
+    /** Whether [item]'s page is the one shown, or the one under the player, which follows it from episode to episode. */
+    private fun shows(c: StreamflixClient, item: Item): Boolean {
+        val screen = _state.value.screen
+        val page = screen as? Screen.Detail ?: (backStack.lastOrNull() as? Screen.Detail).takeIf { screen is Screen.Playing }
+        return client?.serverKey == c.serverKey && page?.item?.id == item.id
+    }
 
     private fun forgetDetail() = _state.update { it.copy(resumeMs = null, watched = null, previousEpisode = null, nextEpisode = null) }
 
