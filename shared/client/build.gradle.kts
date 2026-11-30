@@ -135,6 +135,11 @@ val checkLanguageFiles = tasks.register<Exec>("checkLanguageFiles") {
 
 tasks.named("check") { dependsOn(checkLanguageFiles) }
 
+// A failure on a CI runner says what it saw.
+tasks.withType<Test>().configureEach {
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+}
+
 compose.resources {
     publicResClass = true
     packageOfResClass = "com.ks.streamflix.client.resources"
