@@ -60,9 +60,9 @@ Each app takes only its own release file (`desktopReleaseFile`); DEV builds neve
 
 On a Mac the old server is `KS StreamFlix.app`, which is the client's name: update the server first (it becomes `KS StreamFlix Server.app`), then open it once so its start-at-login item points at the new place. The client ignores a `--background` start.
 
-## Releases (blocked)
+## Releases
 
-The shared release workflow cannot publish two desktop apps ([progress](progress.md) lists what it needs), so `release.yml` is unchanged and no release or DEV build contains the client. `ci.yml` still expects the server's old name and must change when flag A is switched on in `gradle.properties`.
+A manual run of the release workflow with `trains=A` is a DEV build with both desktop apps (ks-utility's shared workflow, dev `af1b293`, passes `streamflix.trains=A` as a Gradle property; nothing is switched on in `gradle.properties`). A tag, or a run without it, builds the single desktop app. A release fails if the client's file is larger than the server's (Windows: 0.7 MB smaller on 2026-11-30). `ci.yml` still expects the server's old name and must change when flag A is switched on for a release.
 
 ## Sizes (macOS, 2026-11-30, local build)
 

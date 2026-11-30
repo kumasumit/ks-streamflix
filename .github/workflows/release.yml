@@ -27,6 +27,11 @@ on:
         required: false
         default: "all"
         type: string
+      trains:
+        description: "DEV builds only: A also builds the desktop client, with phase 2 train A on. Empty: the single desktop app."
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -50,8 +55,12 @@ jobs:
       display-name: KS StreamFlix
       android-module: ":mobile:android"
       tv-module: ":tv:google-tv"
-      mac-module: ":desktop:mac"
-      windows-module: ":desktop:windows"
+      # One desktop app, or with trains=A (a manual run; empty on a tag) the server and the client
+      # (specs/desktop-client.md). `a && '' || b` always gives b, hence the order below.
+      mac-module: ${{ inputs.trains != 'A' && ':desktop:mac' || '' }}
+      windows-module: ${{ inputs.trains != 'A' && ':desktop:windows' || '' }}
+      desktop-apps: ${{ inputs.trains == 'A' && '[{"name":"KS StreamFlix Server","file-infix":"server","mac-module":":desktop:mac","windows-module":":desktop:windows","bundle-id":"com.ks.streamflix","former":true,"renamed-from":"KS StreamFlix"},{"name":"KS StreamFlix","mac-module":":desktop:mac:client","windows-module":":desktop:windows:client","bundle-id":"com.ks.streamflix.client"}]' || '' }}
+      gradle-properties: ${{ inputs.trains == 'A' && 'streamflix.trains=A' || '' }}
       # Every test, lint and the language files, before the Android build.
       test-tasks: "check"
       desktop-test-tasks: ":shared:server:test :shared:client:desktopTest"
