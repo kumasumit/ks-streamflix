@@ -4,7 +4,7 @@ name: Release
 # (https://github.com/kumasumit/ks-utility/blob/main/specs/release-workflow.md).
 # This file only names KS StreamFlix's platforms.
 #
-#   Tag push vMAJOR.MINOR.PATCH   Builds and verifies the signed APKs and AABs (phone and Google TV),
+#   Tag push vMAJOR.MINOR.PATCH   Builds and verifies the signed APKs (phone and Google TV; AABs only with build-aab),
 #                                 the macOS .dmg and the Windows .msi, then publishes the GitHub
 #                                 Release (full release, latest).
 #   Tag push <platform>-vX.Y.Z    The same for one platform (android, google-tv, mac, windows); its

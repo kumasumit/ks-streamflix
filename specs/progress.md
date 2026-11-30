@@ -279,6 +279,10 @@ Built on `dev`, not committed when written ([Phase 2](plan-phase2.md#decisions-d
 - **Found, fixed for the next build:** the app switcher kept playing (window focus); “Watched” wrapped on TV and Mac; the settings page did not scroll and named the version twice; a subtitle behind the centre buttons on an upright phone (ks-utility `aad7ac5`). Added: video quality labels (owner).
 - **Owner:** saving a server name in the Mac window; Search on the Mac window or not; “Are you still watching?”; Dolby, HDR and conversion files.
 
+- **Retest of `9e4a10a`** (ks-utility `aad7ac5`, DEV run [46421650466](https://github.com/kumasumit/ks-streamflix/actions/runs/46421650466), 2026-11-30): passed on TV, Pixel and Mac: the app switcher and Home pause and play on at the return, upright subtitles clear the buttons, quality labels (720p; 4K, HDR and Atmos by automated tests only), “Watched” on one line, settings on phone and TV. The notification shade pauses while open and resumes (owner: “Keep pause, auto-resume”). For later: the 2× badge over a long title (ks-utility); the Mac window cuts off the last settings button.
+- **Candidate ks-utility `d3c1eb1`:** workflow-only on top of `aad7ac5` (faster DEV builds; no AAB unless `build-aab`), so the device results above stand.
+- **Next:** the owner’s test of `9e4a10a` and approval.
+
 ## Next action
 
 Build phase 1 on `dev` (one consolidated pull request, [#1](https://github.com/kumasumit/ks-streamflix/pull/1)), then one DEV build, a consolidated report and the owner's approval of the exact commit. `v1.4.0` stays untouched; the next release takes a new version.
