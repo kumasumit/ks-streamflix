@@ -62,6 +62,11 @@ class NameParserTest {
         assertEquals(null, NameParser.seriesYear(listOf("Love", "Season 1", "Love S01E01 (1999).mkv")))
     }
 
+    @Test fun anEpisodeInAFilmLibraryIsNoticed() {
+        assertTrue(NameParser.looksLikeEpisode(movie("Night.Shift.S03E10.720p.mkv").title))
+        assertFalse(NameParser.looksLikeEpisode(movie("Seven Samurai (1954).mkv").title))
+    }
+
     @Test fun videoAndExtras() {
         assertTrue(NameParser.isVideo("a.MKV"))
         assertFalse(NameParser.isVideo("a.srt"))

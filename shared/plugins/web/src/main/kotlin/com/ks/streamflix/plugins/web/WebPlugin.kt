@@ -8,6 +8,7 @@ import com.ks.streamflix.api.LibraryKind
 import com.ks.streamflix.api.Trains
 import com.ks.streamflix.api.User
 import com.ks.streamflix.server.domain.DomainException
+import com.ks.streamflix.server.domain.NameParser
 import com.ks.streamflix.server.domain.FolderMatch
 import com.ks.streamflix.server.http.SessionPrincipal
 import com.ks.streamflix.server.lang.Language
@@ -361,6 +362,14 @@ private class Pages(private val core: Core, private val strings: Strings, privat
         val devices = if (admin) core.auth.devices() else emptyList()
         val users = if (admin) core.auth.users() else emptyList()
         val unreadable = if (user.owner) libraries.associate { it.id to core.libraries.unreadableFolders(it) } else emptyMap()
+        // Episodes in a film library show as separate films: the owner is told which kind groups them.
+        val episodes = if (user.owner) {
+            libraries.filter { it.kind == LibraryKind.MOVIES }.mapNotNull { library ->
+                core.libraries.items(library.id).firstOrNull { NameParser.looksLikeEpisode(it.title) }?.let { library.id to it.title }
+            }.toMap()
+        } else {
+            emptyMap()
+        }
         val lost = if (trainC && admin) libraries.associate { it.id to core.libraries.missingFolders(it) } else emptyMap()
         page(t(lang, "web.libraries.heading")) {
             append("<h1>").esc(t(lang, "web.libraries.heading")).append("</h1>")
@@ -383,6 +392,9 @@ private class Pages(private val core: Core, private val strings: Strings, privat
                     it.take(3).forEach { path -> append("<code>").esc(path).append("</code>") }
                     if (it.size > 3) append("<code>…</code>")
                     append("<span class=muted>").esc(t(lang, "web.library.unreadableHelp")).append("</span></div>")
+                }
+                episodes[library.id]?.let { name ->
+                    append("<span class=muted>").esc(t(lang, "web.library.episodesHint", mapOf("name" to name))).append("</span>")
                 }
                 lost[library.id]?.forEach { folder ->
                     append("<div class=cant role=alert><b class=error>").esc(t(lang, "web.locate.missing")).append("</b><code>").esc(folder).append("</code>")

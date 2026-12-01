@@ -59,6 +59,9 @@ object NameParser {
         "proper", "repack", "extended", "unrated", "remastered", "imax",
     )
 
+    /** A title with `S01E02` in it: in a film library, most likely an episode of a series. */
+    fun looksLikeEpisode(title: String): Boolean = episodeRegex.containsMatchIn(title)
+
     fun isVideo(fileName: String): Boolean =
         !fileName.startsWith(".") && fileName.substringAfterLast('.', "").lowercase() in videoExtensions
 

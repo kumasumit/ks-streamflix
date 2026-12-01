@@ -27,6 +27,7 @@
   "web.library.kind.movies": "Movies",
   "web.library.kind.shows": "Series",
   "web.library.kind.photos": "Photos",
+  "web.library.episodesHint": "Some videos here look like episodes of a series, for example “{name}”. Films are listed one by one; to group episodes, add their folder as a library of the kind Series.",
   "web.library.folder": "Folder on the server",
   "web.library.folderHint": "The full path, for example {example}",
   "web.library.scan": "Scan",
