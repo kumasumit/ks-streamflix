@@ -15,7 +15,6 @@ import com.ks.streamflix.client.resources.client_player_next_song
 import com.ks.streamflix.api.ItemKind
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.draw.alpha
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.produceState
 import androidx.compose.foundation.Image
@@ -394,13 +393,12 @@ fun PlayerScreen(
                     video = { modifier, pinched -> engine.VideoSurface(modifier, pinched || fill) },
                     extras = {
                         if (request.item?.isSong == true) PlayerControlButton(
-                            if (repeat == Repeat.One) RepeatOneIcon else RepeatIcon,
+                            repeat.icon(),
                             stringResource(repeat.label),
                             {
                                 repeat = Repeat.entries[(repeat.ordinal + 1) % Repeat.entries.size]
                                 episodes.repeatOne = repeat == Repeat.One
                             },
-                            Modifier.alpha(if (repeat == Repeat.Off) 0.5f else 1f),
                         )
                         // An audio song has no picture to fit.
                         if (request.item?.kind != ItemKind.SONG) PlayerControlButton(FitIcon, fillTitle, { fill = !fill })
@@ -416,11 +414,11 @@ fun PlayerScreen(
     }
 }
 
-/** What repeats when songs play. */
-private enum class Repeat(val label: StringResource) {
-    Off(Res.string.client_player_repeat_off),
-    All(Res.string.client_player_repeat_all),
-    One(Res.string.client_player_repeat_one),
+/** What repeats when songs play; its button's arrows are faint while nothing does. */
+private enum class Repeat(val label: StringResource, val icon: () -> ImageVector) {
+    Off(Res.string.client_player_repeat_off, { RepeatOffIcon }),
+    All(Res.string.client_player_repeat_all, { RepeatIcon }),
+    One(Res.string.client_player_repeat_one, { RepeatOneIcon }),
 }
 
 private fun mediaNow(request: PlayRequest): MediaNow {
@@ -441,8 +439,8 @@ private fun SongArtwork(item: Item?, modifier: Modifier) {
 private const val COVER_PIXELS = 640
 
 /** Two arrows going round. */
-private fun repeatIcon(name: String, one: Boolean) = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
-    path(fill = SolidColor(Color.White)) {
+private fun repeatIcon(name: String, one: Boolean, strength: Float = 1f) = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
+    path(fill = SolidColor(Color.White), fillAlpha = strength) {
         moveTo(7f, 7f); lineTo(17f, 7f); lineTo(17f, 10f); lineTo(21f, 6f); lineTo(17f, 2f); lineTo(17f, 5f)
         lineTo(5f, 5f); lineTo(5f, 11f); lineTo(7f, 11f); close()
         moveTo(17f, 17f); lineTo(7f, 17f); lineTo(7f, 14f); lineTo(3f, 18f); lineTo(7f, 22f); lineTo(7f, 19f)
@@ -454,6 +452,7 @@ private fun repeatIcon(name: String, one: Boolean) = ImageVector.Builder(name, 2
     }
 }.build()
 
+private val RepeatOffIcon: ImageVector by lazy { repeatIcon("RepeatOff", one = false, strength = 0.4f) }
 private val RepeatIcon: ImageVector by lazy { repeatIcon("Repeat", one = false) }
 private val RepeatOneIcon: ImageVector by lazy { repeatIcon("RepeatOne", one = true) }
 

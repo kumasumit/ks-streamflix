@@ -21,6 +21,7 @@
     "one": "{count} photo",
     "other": "{count} photos"
   },
+  "web.libraries.songs": {"one": "{count} song", "other": "{count} songs"},
   "web.library.add": "Add a library",
   "web.library.name": "Library name",
   "web.library.kind": "Kind",

@@ -21,6 +21,7 @@
     "one": "{count} फ़ोटो",
     "other": "{count} फ़ोटो"
   },
+  "web.libraries.songs": {"one": "{count} गाना", "other": "{count} गाने"},
   "web.library.add": "लाइब्रेरी जोड़ें",
   "web.library.name": "लाइब्रेरी का नाम",
   "web.library.kind": "प्रकार",

@@ -388,7 +388,7 @@ private class Pages(private val core: Core, private val strings: Strings, privat
             append("<ul class=cards>")
             libraries.forEach { library ->
                 append("<li class=card><a class=title href=\"/library/${library.id}\">").esc(library.name).append("</a>")
-                append("<span class=muted>").esc(t(lang, if (library.kind == LibraryKind.PHOTOS) "web.libraries.photos" else "web.libraries.items", mapOf("count" to library.itemCount))).append("</span>")
+                append("<span class=muted>").esc(t(lang, countKey(library.kind), mapOf("count" to library.itemCount))).append("</span>")
                 append("<span class=muted>").esc(library.folders.joinToString(", ")).append("</span>")
                 unreadable[library.id]?.takeIf { it.isNotEmpty() }?.let {
                     append("<div class=cant role=alert><b class=error>").esc(t(lang, "web.library.unreadableTitle")).append("</b>")
@@ -607,6 +607,13 @@ private class Pages(private val core: Core, private val strings: Strings, privat
         append("<li><a class=item href=\"/watch/${item.id}\"><img class=thumb alt=\"\" loading=lazy src=\"/api/v1/items/${item.id}/image/poster?width=160\" onerror=\"this.remove()\">")
             .esc(displayTitle(lang, item)).append("</a>")
         append("<span class=muted>").esc(if (item.available) item.container.uppercase() else t(lang, "web.item.unavailable")).append("</span></li>")
+    }
+
+    /** How a library's card counts what it holds. */
+    private fun countKey(kind: LibraryKind) = when (kind) {
+        LibraryKind.MOVIES, LibraryKind.SHOWS -> "web.libraries.items"
+        LibraryKind.PHOTOS -> "web.libraries.photos"
+        LibraryKind.SONGS -> "web.libraries.songs"
     }
 
     private fun displayTitle(lang: Language, item: Item): String = when (item.kind) {

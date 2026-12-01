@@ -149,6 +149,10 @@ class TranscodePlugin(
                         val item = call.visibleItem(context.core, id)
                         // A photo's file is never converted or linked: it can say where it was taken.
                         if (item.kind == com.ks.streamflix.api.ItemKind.PHOTO) throw DomainException("item.error.notFound", DomainException.Kind.NOT_FOUND)
+                        // A song plays from its own file: every player of ours and the browsers read these formats.
+                        if (item.kind == com.ks.streamflix.api.ItemKind.SONG) {
+                            return@post call.respond(PlaybackDecision(PlayMethod.DIRECT, ApiV1.stream(id)))
+                        }
                         val file = libraries.fileOf(id)
                         val request = call.receive<PlaybackRequest>()
                         val info = ffmpeg.probe(id, file)
