@@ -7,11 +7,12 @@ name: CI phase 2
 #   macos    the server and client apps built (not packaged), and the client's playback test
 #            through the bundled libVLC.
 #   windows  the same on Windows.
-# Skipped when only documents change; a newer push cancels the older run; Gradle, FFmpeg and VLC
+# Pushes to dev only (not main or tags). Skipped when only documents change; a newer push cancels the older run; Gradle, FFmpeg and VLC
 # are kept between runs.
 
 on:
   push:
+    branches: [dev]
     paths-ignore:
       - "**.md"
       - "specs/**"

@@ -1,6 +1,7 @@
 name: CI
 
-# Checks every push and pull request, and a manual run (Actions > CI > Run workflow):
+# Checks every push to dev (not main or tags: those commits were checked on dev), every pull
+# request, and a manual run (Actions > CI > Run workflow):
 #   linux    every test, lint, the language files (./gradlew check, which reports sizes and speeds), with
 #            FFmpeg installed so the transcoding tests run for real; the debug APK as an artifact.
 #   windows  the server and app tests on Windows, the .msi built, installed silently, started
@@ -13,6 +14,7 @@ name: CI
 
 on:
   push:
+    branches: [dev]
   pull_request:
   workflow_dispatch:
 
