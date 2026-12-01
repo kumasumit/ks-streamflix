@@ -1,5 +1,10 @@
 package com.ks.streamflix.client
 
+import android.os.Build
+import android.content.IntentFilter
+import android.content.Intent
+import android.content.BroadcastReceiver
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -185,7 +190,8 @@ fun PlayerScreen(
     // The shared screen answers Android’s Back (a list closes, the controls go, or it sends Close).
     // While it is not shown (the wait for a conversion), Back leaves the player here.
     BackHandler(enabled = retrying) { exit() }
-    // Away from the app nothing plays: paused at once and the place saved, played on at the return.
+    // Away from the app nothing plays: paused at once and the place saved. Only after the app was
+    // merely covered (the notification shade) it plays on by itself ([AwayPause]).
     // “At once” is when the app is paused, which the app switcher does too (it does not stop the
     // app). Where there is a small window (Picture-in-Picture), entering it pauses the app as well,
     // so there it is the stop, which the small window does not bring.
@@ -202,7 +208,13 @@ fun PlayerScreen(
         holder.onEvent(PlayerEvent.Background)
     }
     LifecycleEventEffect(if (smallWindow) Lifecycle.Event.ON_STOP else Lifecycle.Event.ON_PAUSE) { leftApp() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { away.stopped() }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (!exited) away.returned() }
+    val appContext = LocalContext.current.applicationContext
+    DisposableEffect(appContext, away) {
+        val receiver = onHomeOrRecents(appContext, away::switchedAway)
+        onDispose { appContext.unregisterReceiver(receiver) }
+    }
     // The app switcher may leave the app running and only take it out of use. Two apps side by
     // side are both on show, so there the video goes on.
     LaunchedEffect(host) {
@@ -323,6 +335,26 @@ private val FitIcon: ImageVector by lazy {
             moveTo(19f, 14f); horizontalLineTo(21f); verticalLineTo(19f); horizontalLineTo(15f); verticalLineTo(17f); horizontalLineTo(19f); close()
         }
     }.build()
+}
+
+/**
+ * Calls [asked] when Android announces Home or the app switcher ("close the system dialogs", with
+ * the reason); the notification shade and the volume panel send neither. The returned receiver is
+ * the caller's to unregister.
+ */
+@Suppress("DEPRECATION") // Deprecated for senders; apps still receive it.
+@SuppressLint("UnspecifiedRegisterReceiverFlag") // Before Android 13 there is no flag to give.
+private fun onHomeOrRecents(context: Context, asked: () -> Unit): BroadcastReceiver {
+    val receiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val reason = intent.getStringExtra("reason")
+            if (reason == "recentapps" || reason == "homekey") asked()
+        }
+    }
+    val filter = IntentFilter(Intent.ACTION_CLOSE_SYSTEM_DIALOGS)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+    else context.registerReceiver(receiver, filter)
+    return receiver
 }
 
 /** While the player shows: no system bars (a swipe brings them back for a moment), and the screen stays on while playing. */

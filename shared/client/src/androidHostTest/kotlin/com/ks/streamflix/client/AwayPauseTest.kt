@@ -7,11 +7,42 @@ class AwayPauseTest {
     private val done = mutableListOf<String>()
     private val away = AwayPause(play = { done += "play" }, pause = { done += "pause" })
 
-    @Test fun leavingPausesAtOnceAndReturningPlaysOn() {
+    @Test fun afterTheShadeItPlaysOnByItself() {
         away.left(wasPlaying = true)
         assertEquals(listOf("pause"), done)
         away.returned()
         assertEquals(listOf("pause", "play"), done)
+    }
+
+    @Test fun afterTheAppSwitcherItStaysPaused() {
+        // The notice may come before the pause or after it.
+        away.switchedAway()
+        away.left(wasPlaying = true)
+        away.returned()
+        assertEquals(listOf("pause"), done)
+        away.left(wasPlaying = true)
+        away.switchedAway()
+        away.returned()
+        assertEquals(listOf("pause", "pause"), done)
+    }
+
+    @Test fun offTheScreenItStaysPaused() {
+        away.left(wasPlaying = true)
+        away.stopped()
+        away.returned()
+        assertEquals(listOf("pause"), done)
+        // The next time it is only covered again.
+        away.left(wasPlaying = true)
+        away.returned()
+        assertEquals(listOf("pause", "pause", "play"), done)
+    }
+
+    @Test fun aVideoThatLoadsAfterHomeStaysPaused() {
+        away.left(wasPlaying = false)
+        away.stopped()
+        away.playingChanged(true)
+        away.returned()
+        assertEquals(listOf("pause", "pause"), done)
     }
 
     @Test fun beingToldTwiceStillPlaysOn() {
