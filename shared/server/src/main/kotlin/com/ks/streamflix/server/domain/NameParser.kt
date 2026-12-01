@@ -35,6 +35,22 @@ object NameParser {
     private val crossRegex = Regex("""(?i)(?<![a-z0-9])([0-9]{1,2})x([0-9]{1,3})(?![0-9])""")
     private val seasonFolderRegex = Regex("""(?i)^(?:season|series|s)[ ._-]*([0-9]{1,2})$""")
 
+    /** A TMDB id the owner wrote into a file or folder name: `Name [tmdbid-12345]`, `Name {tmdb-12345}`. */
+    private val tmdbRegex = Regex("""(?i)[\[{(]\s*tmdb(?:id)?\s*[-=]\s*([0-9]{1,9})\s*[\]})]""")
+    private val folderYearRegex = Regex("""[(\[]((?:19|20)[0-9]{2})[)\]]""")
+
+    /** The TMDB id in a path; the part nearest the file wins. */
+    fun tmdbId(segments: List<String>): Long? =
+        segments.asReversed().firstNotNullOfOrNull { tmdbRegex.find(it)?.groupValues?.get(1)?.toLong() }
+
+    /** The year a series folder names, as in `Love (2020)/Season 01/…`: the folders nearest the file first. */
+    fun seriesYear(segments: List<String>): Int? {
+        val stem = segments.last().substringBeforeLast('.')
+        val before = (episodeRegex.find(stem) ?: crossRegex.find(stem))?.let { stem.substring(0, it.range.first) }
+        val folders = segments.dropLast(1).takeLast(2).asReversed().filterNot { seasonFolderRegex.matches(it.trim()) }
+        return (folders + listOfNotNull(before)).firstNotNullOfOrNull { folderYearRegex.find(it)?.groupValues?.get(1)?.toInt() }
+    }
+
     /** Words that start the release details of a name (quality, source, codec); the title ends before them. */
     private val tags = setOf(
         "2160p", "1080p", "1080i", "720p", "576p", "480p", "4k", "uhd", "hdr", "hdr10", "dv",
@@ -119,7 +135,9 @@ object NameParser {
     }
 
     /** Dots and underscores become spaces when the name has no spaces of its own. */
-    private fun clean(name: String): String {
+    private fun clean(raw: String): String {
+        // The id is for the details plugin; it is no part of the title.
+        val name = tmdbRegex.replace(raw, "").trim()
         val spaced = if (' ' !in name) name.replace('.', ' ').replace('_', ' ') else name.replace('_', ' ')
         return spaced.replace(Regex("""\s+"""), " ").trim(' ', '-', '.')
     }

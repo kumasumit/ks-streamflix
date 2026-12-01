@@ -5,5 +5,18 @@
   "tmdb.page.enabled": "TMDB इस्तेमाल करें",
   "tmdb.page.key": "API की या रीड एक्सेस टोकन",
   "tmdb.page.keySaved": "सेव है; इसे रखने के लिए खाली छोड़ें",
-  "tmdb.page.language": "जानकारी की भाषा, जैसे en-US या hi-IN"
+  "tmdb.page.language": "जानकारी की भाषा, जैसे en-US या hi-IN",
+  "tmdb.match.title": "मिलान ठीक करें",
+  "tmdb.match.intro": "अगर किसी फ़िल्म या सीरीज़ का पोस्टर या विवरण गलत है, तो यहाँ सही शीर्षक चुनें। आप फ़ोल्डर के नाम में उसका TMDB नंबर भी जोड़ सकते हैं, जैसे Name [tmdbid-12345]।",
+  "tmdb.match.fix": "बदलें",
+  "tmdb.match.chosen": "आपका चुना हुआ",
+  "tmdb.match.fromFolder": "फ़ोल्डर के नाम से",
+  "tmdb.match.name": "नाम",
+  "tmdb.match.year": "साल",
+  "tmdb.match.search": "खोजें",
+  "tmdb.match.use": "इसे चुनें",
+  "tmdb.match.automatic": "अपने-आप चुनें",
+  "tmdb.match.none": "TMDB को कुछ नहीं मिला। दूसरा नाम आज़माएँ, या साल खाली छोड़ें।",
+  "tmdb.match.off": "पहले TMDB चालू करें और की सेव करें।",
+  "tmdb.match.empty": "अभी कोई फ़िल्म या सीरीज़ नहीं है।"
 }

@@ -46,6 +46,22 @@ class NameParserTest {
         show("Garden Tales (2015)", "2x05 - Rain.mp4"),
     )
 
+    @Test fun aTmdbIdInANameIsNoPartOfTheTitle() {
+        assertEquals(ParsedName(ItemKind.MOVIE, "Quiet Hills", 2008), movie("Quiet Hills (2008) [tmdbid-12345]", "film.mkv"))
+        assertEquals("Night Shift", show("Night Shift {tmdb-77}", "Season 01", "Night Shift S01E02.mkv").series)
+        assertEquals(12345L, NameParser.tmdbId(listOf("Quiet Hills [tmdbid=12345]", "film.mkv")))
+        // The part nearest the file wins.
+        assertEquals(2L, NameParser.tmdbId(listOf("Box [tmdbid-1]", "Film (tmdb-2).mkv")))
+        assertEquals(null, NameParser.tmdbId(listOf("Film 12345.mkv")))
+    }
+
+    @Test fun aSeriesYearComesFromItsFolderOrTheNameBeforeTheEpisode() {
+        assertEquals(2015, NameParser.seriesYear(listOf("Garden Tales (2015)", "Season 02", "2x05.mp4")))
+        assertEquals(2020, NameParser.seriesYear(listOf("Love [2020]", "Love S01E01.mkv")))
+        assertEquals(2020, NameParser.seriesYear(listOf("Love (2020) S01E01.mkv")))
+        assertEquals(null, NameParser.seriesYear(listOf("Love", "Season 1", "Love S01E01 (1999).mkv")))
+    }
+
     @Test fun videoAndExtras() {
         assertTrue(NameParser.isVideo("a.MKV"))
         assertFalse(NameParser.isVideo("a.srt"))

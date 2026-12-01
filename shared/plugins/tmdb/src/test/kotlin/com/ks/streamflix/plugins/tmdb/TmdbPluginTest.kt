@@ -20,6 +20,9 @@ import kotlinx.serialization.json.jsonObject
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.net.InetSocketAddress
+import java.net.URI
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
 import java.nio.file.Files
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.imageio.ImageIO
@@ -72,6 +75,82 @@ class TmdbPluginTest {
         assertEquals("tr", picked(turkish, tamil, spoken = emptyList()))
         // An exact name before a longer one.
         assertEquals("en", picked(show(6, "tr", "Love Is in the Air"), english, spoken = emptyList()))
+    }
+
+    @Test fun theFoldersYearChoosesBetweenSeriesOfOneName() {
+        fun dated(id: Int, language: String, date: String) =
+            ApiV1.json.parseToJsonElement("""{"id":$id,"name":"Love","original_language":"$language","first_air_date":"$date"}""").jsonObject
+        val old = dated(1, "tr", "2011-01-01"); val new = dated(2, "ko", "2020-05-01")
+        fun id(show: JsonObject?) = show?.get("id").toString()
+        // The year decides, even for a dubbed file.
+        assertEquals("2", id(pickShow(listOf(old, new), "Love", listOf("hi"), 2020)))
+        assertEquals("1", id(pickShow(listOf(old, new), "Love", emptyList(), 2011)))
+        // A year no answer has changes nothing.
+        assertEquals("null", id(pickShow(listOf(old, new), "Love", listOf("hi"), 1999)))
+        assertTrue(sureShow(new, "Love", listOf("hi", "ko"), 2020))
+        assertFalse(sureShow(old, "Love", listOf("ta"), null))
+    }
+
+    @Test fun laterPagesFolderIdsAndTheOwnersChoiceFindTheSeries() {
+        fun show(id: Int, language: String, plot: String) = """{"id":$id,"name":"Love","original_language":"$language","overview":"$plot"}"""
+        val fake = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+            createContext("/") { ex ->
+                val path = ex.requestURI.path
+                val body = when {
+                    path == "/3/search/tv" && "page=2" in ex.requestURI.query -> """{"total_pages":2,"results":[${show(2, "ta", "The Tamil one.")}]}"""
+                    path == "/3/search/tv" -> """{"total_pages":2,"results":[${show(1, "tr", "The Turkish one.")}]}"""
+                    path == "/3/tv/7" -> show(7, "ko", "The folder's one.")
+                    path == "/3/tv/9" -> show(9, "en", "The chosen one.")
+                    else -> null
+                }?.toByteArray()
+                ex.sendResponseHeaders(if (body == null) 404 else 200, body?.size?.toLong() ?: -1)
+                ex.responseBody.use { if (body != null) it.write(body) }
+            }
+            start()
+        }
+        val base = "http://127.0.0.1:${fake.address.port}"
+        try {
+            TestServer(plugins = listOf(TmdbPlugin("$base/3", "$base/t/p") { listOf("ta") })).use { s ->
+                s.setupOwner()
+                val media = mediaFolder("Love/Love S01E01.mp4" to 100, "Other [tmdbid-7]/Other S01E01.mp4" to 100)
+                val lib = runBlocking { s.server.ensureLibrary("Shows", LibraryKind.SHOWS, media.toString()).also { s.server.libraries.scan(it.id) } }
+                s.send(TmdbApi.SETTINGS, "PUT", ApiV1.json.encodeToString(TmdbSettingsUpdate(true, "test-key-123")))
+                val items = s.send("${ApiV1.ITEMS}?library=${lib.id}").body().decode<ItemList>().items
+                fun plot(series: String) = s.send(DetailsApi.details(items.single { it.series == series }.id)).body().decode<ItemDetails>().plot
+
+                // The file speaks Tamil: the series on the second page of answers.
+                assertEquals("The Tamil one.", plot("Love"))
+                // The id in the folder name, which is no part of the title.
+                assertEquals("The folder's one.", plot("Other"))
+
+                // The owner chooses another title on the "Fix match" page.
+                val list = s.send("/plugins/tmdb/matches")
+                assertEquals(200, list.statusCode())
+                assertTrue("title=Love" in list.body() && "title=Other" in list.body())
+                val page = s.send("/plugins/tmdb/match?kind=tv&title=Love&year=")
+                assertTrue("The Turkish one." in page.body())
+                val csrf = Regex("name=csrf value=\"([^\"]+)\"").find(page.body())!!.groupValues[1]
+                val cookie = page.headers().allValues("set-cookie").first { it.startsWith("sf_csrf") }.substringBefore(';')
+                fun choose(form: String, token: String = "csrf=$csrf&") = s.http.send(
+                    HttpRequest.newBuilder(URI("${s.base}/plugins/tmdb/match"))
+                        .header("Authorization", "Bearer ${s.token}").header("Cookie", cookie)
+                        .header("Content-Type", "application/x-www-form-urlencoded")
+                        .POST(HttpRequest.BodyPublishers.ofString("${token}$form")).build(),
+                    HttpResponse.BodyHandlers.ofString(),
+                ).statusCode()
+                assertEquals(403, choose("kind=tv&title=Love&year=&id=9", token = ""), "no CSRF token")
+                assertEquals(302, choose("kind=tv&title=Love&year=&id=9"))
+                assertEquals("The chosen one.", plot("Love"))
+                // And back to automatic.
+                assertEquals(302, choose("kind=tv&title=Love&year="))
+                assertEquals("The Tamil one.", plot("Love"))
+
+                s.token = null
+                assertEquals(302, s.send("/plugins/tmdb/matches").statusCode())
+            }
+        } finally {
+            fake.stop(0)
+        }
     }
 
     @Test fun fileLanguageCodesBecomeTmdbCodes() {

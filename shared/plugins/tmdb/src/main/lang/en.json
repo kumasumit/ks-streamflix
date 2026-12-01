@@ -5,5 +5,18 @@
   "tmdb.page.enabled": "Use TMDB",
   "tmdb.page.key": "API key or read access token",
   "tmdb.page.keySaved": "Saved; leave empty to keep it",
-  "tmdb.page.language": "Language of the details, for example en-US or hi-IN"
+  "tmdb.page.language": "Language of the details, for example en-US or hi-IN",
+  "tmdb.match.title": "Fix match",
+  "tmdb.match.intro": "If a film or series shows the wrong poster or description, choose the right title here. You can also add its TMDB number to a folder name, for example Name [tmdbid-12345].",
+  "tmdb.match.fix": "Change",
+  "tmdb.match.chosen": "Chosen by you",
+  "tmdb.match.fromFolder": "From the folder name",
+  "tmdb.match.name": "Name",
+  "tmdb.match.year": "Year",
+  "tmdb.match.search": "Search",
+  "tmdb.match.use": "Use this",
+  "tmdb.match.automatic": "Choose automatically",
+  "tmdb.match.none": "TMDB found nothing. Try another name, or leave the year empty.",
+  "tmdb.match.off": "Turn on TMDB and save a key first.",
+  "tmdb.match.empty": "No films or series yet."
 }
