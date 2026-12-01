@@ -11,7 +11,7 @@ Updated 2026-12-01. How it is kept: KS-Suite [working method](https://github.com
 
 ## Checkpoint, 2026-12-01: the phase 2 candidate for 1.6.0
 
-On `dev`, on ks-utility `fae0a69` (untagged; its release workflow called at `@dev`), **nothing released, nothing tagged**. The DEV build and the open release pull request carry the exact commit. Before a release: the owner’s hand test and approval, ks-utility tagged, the pin and the caller moved to the tag and `@main`.
+On `dev`, on ks-utility `68c0a27` (untagged; its release workflow called at `@dev`), **nothing released, nothing tagged**. The DEV build and the open release pull request carry the exact commit. Before a release: the owner’s hand test and approval, ks-utility tagged, the pin and the caller moved to the tag and `@main`.
 
 **In it:**
 - **Songs** ([plan](plan-songs-photos.md)): a library kind “Songs” (audio and music videos; apps and servers from before see none), albums, artists, songs, folders, covers, each user’s playlists, browser playback. On phone and TV they play on the shared player: cover, artist and album, the queue, Previous and Next, repeat (off, all, one), Shuffle on the lists. **Phone:** songs go on with the screen off or the app hidden, with notification, lock-screen and headset controls.
