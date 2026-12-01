@@ -1,5 +1,6 @@
 # 2026-12-01
 
+- [Progress](progress.md): the candidate moves to ks-utility `0d6f2df` (edge swipes are the system’s).
 - [Progress](progress.md): the candidate moves to ks-utility `34f59e9` (one audio track names no language).
 - [Progress](progress.md): the Pixel round on `66d87e0` and what is left for the owner’s hands.
 - [Progress](progress.md): the emulator re-check on `68c0a27` and the hand-test list.
