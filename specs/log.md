@@ -1,5 +1,6 @@
 # 2026-12-01
 
+- [Progress](progress.md), [Phase 2 plan](plan-phase2.md): ks-utility `fae0a69` and the Mac self-update.
 - [Progress](progress.md), [Songs and Photos](plan-songs-photos.md), [Phase 2 plan](plan-phase2.md): the 1.6.0 candidate, its emulator results and the owner’s hand-test list.
 - [Progress](progress.md), [Phase 2 plan](plan-phase2.md), [Songs and Photos](plan-songs-photos.md): phase 2 on `dev`: Songs, TMDB “Fix match”, leaving the player on Android.
 
