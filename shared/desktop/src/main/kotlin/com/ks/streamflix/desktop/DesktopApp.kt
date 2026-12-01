@@ -86,6 +86,7 @@ import com.ks.streamflix.api.Trains
 import com.ks.streamflix.client.resources.client_desktop_server
 import com.ks.streamflix.client.settings.SettingKeys
 import com.ks.streamflix.client.ui.AppViewModel
+import com.ks.streamflix.client.ui.Screen
 import com.ks.streamflix.client.ui.CardShape
 import com.ks.streamflix.client.ui.StreamflixApp
 import com.ks.streamflix.client.ui.focusRing
@@ -238,7 +239,9 @@ fun runDesktopApp(args: Array<String>, dataDir: Path, serverPlugins: List<Server
                 state = rememberWindowState(size = DpSize(1100.dp, 760.dp)),
                 onPreviewKeyEvent = { e -> e.type == KeyEventType.KeyDown && e.key == Key.Escape && vm.back() },
             ) {
-                StreamflixApp(vm, header = {
+                StreamflixApp(vm, header = header@{
+                    // The settings screens get the whole window: below the card their last button was cut off.
+                    if (state.screen == Screen.Settings || state.screen == Screen.Servers) return@header
                     system.firewall?.let { FirewallCard(it) }
                     var name by remember { mutableStateOf(server.name) }
                     ServerCard(
