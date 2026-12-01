@@ -36,6 +36,8 @@ import com.ks.streamflix.client.resources.common_app_update_open_failed
 import com.ks.streamflix.client.resources.common_app_update_opened_android
 import com.ks.streamflix.client.resources.common_app_update_opened_mac_closes
 import com.ks.streamflix.client.resources.common_app_update_opened_windows
+import com.ks.streamflix.client.resources.common_app_update_installing
+import com.ks.streamflix.client.resources.common_app_update_refused
 import com.ks.streamflix.client.resources.common_app_update_section
 import com.ks.streamflix.client.resources.common_app_update_unreadable
 import com.ks.streamflix.client.resources.common_app_update_up_to_date
@@ -46,9 +48,10 @@ import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.compose.resources.stringResource
 
 /** Where a verified update was handed over, for the sentence shown. */
-enum class OpenedOn { Mac, Windows, Android }
+/** Where an update went; [MacInstalling]: the app replaces itself and opens again. */
+enum class OpenedOn { Mac, Windows, Android, MacInstalling }
 
-enum class UpdateFailure { Check, Unreadable, Download, Damaged, Open, Install }
+enum class UpdateFailure { Check, Unreadable, Download, Damaged, Open, Install, Refused }
 
 sealed interface UpdateStatus {
     data object Idle : UpdateStatus
@@ -115,6 +118,7 @@ private fun Section(u: AppUpdater) {
                 OpenedOn.Mac -> stringResource(Res.string.common_app_update_opened_mac_closes, "KS StreamFlix")
                 OpenedOn.Windows -> stringResource(Res.string.common_app_update_opened_windows)
                 OpenedOn.Android -> stringResource(Res.string.common_app_update_opened_android)
+                OpenedOn.MacInstalling -> stringResource(Res.string.common_app_update_installing, "KS StreamFlix")
             }
             is UpdateStatus.Failed -> when (s.failure) {
                 UpdateFailure.Check -> stringResource(Res.string.common_app_update_check_failed, s.detail)
@@ -123,6 +127,7 @@ private fun Section(u: AppUpdater) {
                 UpdateFailure.Damaged -> stringResource(Res.string.common_app_update_damaged)
                 UpdateFailure.Open -> stringResource(Res.string.common_app_update_open_failed, s.detail)
                 UpdateFailure.Install -> stringResource(Res.string.common_app_update_install_failed, s.detail)
+                UpdateFailure.Refused -> stringResource(Res.string.common_app_update_refused)
             }
         }
         line?.let { Text(it, color = muted) }

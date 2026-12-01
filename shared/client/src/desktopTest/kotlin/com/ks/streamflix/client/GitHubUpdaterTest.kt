@@ -90,6 +90,49 @@ class GitHubUpdaterTest {
         }
     }
 
+    /** The installer is given the release's checksums and signature, and a refusal is said as one. */
+    @Test fun theSignedSumsReachTheInstallerAndARefusalIsSaid() {
+        val files = mapOf("app.dmg" to "disk image", "SHA256SUMS" to "sums", "SHA256SUMS.sig" to "signature")
+        val base = "https://github.com/kumasumit/ks-streamflix/releases/download/v2.0.0"
+        val names = mapOf("app.dmg" to "ks-streamflix-v2.0.0-macos-arm64.dmg", "SHA256SUMS" to "SHA256SUMS", "SHA256SUMS.sig" to "SHA256SUMS.sig")
+        val assets = files.entries.joinToString(",") { (key, content) ->
+            val file = Files.createTempFile("asset", "").toFile().apply { writeText(content) }
+            val name = names.getValue(key)
+            """{"name":"$name","size":${content.length},"browser_download_url":"$base/$name","digest":"sha256:${com.ks.utility.appupdate.Sha256.hex(file)}"}"""
+        }
+        val body = """[{"tag_name":"v2.0.0","draft":false,"prerelease":false,"assets":[$assets]}]"""
+        var given: SignedSums? = null
+        var refuse = false
+        val signing = object : UpdateInstaller {
+            override fun downloadDir(): File = Files.createTempDirectory("upd").toFile()
+            override fun open(file: File) = OpenedOn.Mac
+            override val checksSignature = true
+            override fun install(file: File, signed: SignedSums): OpenedOn {
+                if (refuse) throw UpdateRefused("SIGNATURE")
+                given = signed
+                return OpenedOn.MacInstalling
+            }
+        }
+        val u = GitHubUpdater(
+            GitHubUpdater.REPO, "1.0.0", UpdatePlatform.MACOS_ARM64, MemorySettings(), signing, fetch = { body },
+            fetchFile = { url, to, _ -> to.writeText(files.getValue(names.entries.single { url.endsWith("/" + it.value) }.key)) },
+        )
+        fun installed(): UpdateStatus {
+            u.check(silent = false)
+            u.install()
+            val end = System.currentTimeMillis() + 10_000
+            while (u.status.value.let { it is UpdateStatus.Available || it is UpdateStatus.Downloading }) {
+                check(System.currentTimeMillis() < end) { "no end: ${u.status.value}" }
+                Thread.sleep(20)
+            }
+            return u.status.value
+        }
+        assertEquals(UpdateStatus.Opened(OpenedOn.MacInstalling), installed())
+        assertEquals("sums" to "signature", given!!.sums.decodeToString() to given!!.signature)
+        refuse = true
+        assertEquals(UpdateStatus.Failed(com.ks.streamflix.client.plugin.UpdateFailure.Refused), installed())
+    }
+
     @Test fun downloadsOnlyOverHttps() {
         assertFailsWith<IOException> { GitHubUpdater.download("http://example.invalid/x.apk", File.createTempFile("update", ".apk"), 10) }
     }

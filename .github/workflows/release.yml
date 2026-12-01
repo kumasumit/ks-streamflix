@@ -70,6 +70,9 @@ jobs:
     secrets:
       # A tag signs with the suite's key; a manual run (the DEV build) with the DEV key only.
       KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      # Signs SHA256SUMS after the approval, so the Mac app can install its own updates
+      # (the environment production's secret).
+      KS_UPDATE_KEY: ${{ secrets.KS_UPDATE_KEY }}
       KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
       KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
       KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
