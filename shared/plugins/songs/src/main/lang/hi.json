@@ -1,0 +1,5 @@
+{
+  "songs.error.albumNotFound": "वह एल्बम या फ़ोल्डर अब नहीं है।",
+  "songs.error.playlistNotFound": "वह प्लेलिस्ट अब नहीं है।",
+  "songs.error.playlistName": "प्लेलिस्ट को 100 अक्षरों तक का नाम दें।"
+}

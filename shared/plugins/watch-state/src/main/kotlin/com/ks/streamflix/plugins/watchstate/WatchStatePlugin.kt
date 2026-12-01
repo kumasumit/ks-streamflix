@@ -34,6 +34,9 @@ import java.nio.file.Files
 import java.util.Properties
 import java.util.concurrent.Executors
 
+/** The kinds "Continue watching" lists. */
+private val RESUMED = setOf(ItemKind.MOVIE, ItemKind.EPISODE)
+
 /** Plugin `watch-state`: progress, watched and continue watching, per user, in its own database file. */
 class WatchStatePlugin(private val clock: () -> Long = System::currentTimeMillis) : ServerPlugin {
     override val id = "watch-state"
@@ -101,8 +104,8 @@ class WatchStatePlugin(private val clock: () -> Long = System::currentTimeMillis
                             val item = runCatching { libraries.item(row.item_id) }
                                 .onFailure { db { q.deleteItem(row.item_id) } }.getOrNull()
                             // Items this user may no longer see are left out (and kept, in case that changes).
-                            // Videos among photos are not films to go on with (and older apps do not know their kind).
-                            item?.takeIf { it.kind != ItemKind.VIDEO && context.core.access.allows(call.principal<SessionPrincipal>()!!.user, it) }?.let { ContinueItem(it, row.toApi()) }
+                            // Videos among photos and songs are not films to go on with (and older apps do not know their kinds).
+                            item?.takeIf { it.kind in RESUMED && context.core.access.allows(call.principal<SessionPrincipal>()!!.user, it) }?.let { ContinueItem(it, row.toApi()) }
                         }.take(20)
                         call.respond(ContinueList(items))
                     }

@@ -9,9 +9,6 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import java.nio.file.Path
 
-/** The files a Songs library holds. */
-val SONG_EXTENSIONS = setOf("mp3", "m4a", "aac", "flac", "ogg", "opus", "wav")
-
 /** What a music file says about itself: its own tags only, never an online lookup (SP7). */
 data class SongFacts(
     val title: String,

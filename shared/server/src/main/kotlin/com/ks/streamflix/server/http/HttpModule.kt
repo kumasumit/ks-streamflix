@@ -274,8 +274,16 @@ private fun Route.apiRoutes(core: Core) {
 
         route(ApiV1.LIBRARIES) {
             get {
-                val photos = call.request.queryParameters["include"] == "photos"
-                call.respond(LibraryList(core.access.visibleLibraries(call.user()).filter { photos || it.kind != LibraryKind.PHOTOS }))
+                // Kinds an older app cannot read are listed only when it asks (`include=photos&include=songs`).
+                val include = call.request.queryParameters.getAll("include").orEmpty()
+                val libraries = core.access.visibleLibraries(call.user()).filter {
+                    when (it.kind) {
+                        LibraryKind.MOVIES, LibraryKind.SHOWS -> true
+                        LibraryKind.PHOTOS -> "photos" in include
+                        LibraryKind.SONGS -> "songs" in include
+                    }
+                }
+                call.respond(LibraryList(libraries))
             }
             post {
                 call.requireOwner()
@@ -380,7 +388,7 @@ private fun noOriginalPhoto(item: Item) {
     if (item.kind == ItemKind.PHOTO) throw DomainException("item.error.notFound", DomainException.Kind.NOT_FOUND)
 }
 
-/** The MIME type of a video or photo file, by its extension. */
+/** The MIME type of a video, photo or song file, by its extension. */
 fun contentTypeOf(fileName: String): ContentType = when (fileName.substringAfterLast('.', "").lowercase()) {
     "mp4", "m4v" -> ContentType("video", "mp4")
     "mkv" -> ContentType("video", "x-matroska")
@@ -397,5 +405,11 @@ fun contentTypeOf(fileName: String): ContentType = when (fileName.substringAfter
     "png" -> ContentType.Image.PNG
     "gif" -> ContentType.Image.GIF
     "bmp" -> ContentType("image", "bmp")
+    "mp3" -> ContentType("audio", "mpeg")
+    "m4a" -> ContentType("audio", "mp4")
+    "aac" -> ContentType("audio", "aac")
+    "flac" -> ContentType("audio", "flac")
+    "ogg", "opus" -> ContentType("audio", "ogg")
+    "wav" -> ContentType("audio", "wav")
     else -> ContentType.Application.OctetStream
 }

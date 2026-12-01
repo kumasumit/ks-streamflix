@@ -154,7 +154,9 @@ internal class SitePages(private val core: Core, private val strings: Strings, p
                     body.append("<img class=photo src=\"${ApiV1.ITEMS}/${item.id}/image/poster?width=1920\" alt=\"${esc(item.title)}\">")
                 } else {
                     val source = ApiV1.stream(item.id)
-                    body.append("<video controls autoplay playsinline preload=metadata data-src=\"$source\"></video>")
+                    // A song has no picture of its own to play: its cover stands in.
+                    val cover = if (item.kind == ItemKind.SONG) " poster=\"${ApiV1.ITEMS}/${item.id}/image/poster?width=640\"" else ""
+                    body.append("<video controls autoplay playsinline preload=metadata data-src=\"$source\"$cover></video>")
                     body.append("<p id=unsupported class=e hidden>${text(lang, "web.watch.unsupported")}</p><p id=plot></p>")
                     script = "document.querySelector('video').addEventListener('error',()=>{document.getElementById('unsupported').hidden=false});" +
                         playerScript(item.id, playerMessages { strings.get(lang, it) }, BrowserPaths.CSRF_HEADER to visitor.csrf)
@@ -171,7 +173,7 @@ internal class SitePages(private val core: Core, private val strings: Strings, p
     private fun title(lang: Language, item: Item): String = when (item.kind) {
         ItemKind.MOVIE -> item.year?.let { "${item.title} ($it)" } ?: item.title
         ItemKind.EPISODE -> strings.get(lang, "web.episode", mapOf("season" to (item.season ?: 0).toString(), "episode" to (item.episode ?: 0).toString())) + " · ${item.title}"
-        ItemKind.PHOTO, ItemKind.VIDEO -> item.title
+        ItemKind.PHOTO, ItemKind.VIDEO, ItemKind.SONG, ItemKind.MUSIC_VIDEO -> item.title
     }
 
     /** On the browser listener, or "not found": these pages exist nowhere else. */

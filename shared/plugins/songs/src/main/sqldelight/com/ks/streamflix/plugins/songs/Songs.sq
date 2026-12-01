@@ -1,0 +1,93 @@
+-- What each song's file says about itself. The core's item is the song; a rename or move keeps its id.
+CREATE TABLE song (
+    item_id INTEGER NOT NULL PRIMARY KEY,
+    library_id INTEGER NOT NULL,
+    size INTEGER NOT NULL,
+    modified INTEGER NOT NULL,
+    -- The library folder, and the file's path and folder inside it, with "/".
+    root TEXT NOT NULL,
+    path TEXT NOT NULL,
+    folder TEXT NOT NULL,
+    title TEXT NOT NULL,
+    artist TEXT,
+    album_artist TEXT,
+    album TEXT,
+    disc INTEGER,
+    track INTEGER,
+    year INTEGER,
+    duration_ms INTEGER,
+    has_cover INTEGER NOT NULL
+);
+CREATE INDEX song_library ON song(library_id);
+
+-- A user's playlists, kept on the server.
+CREATE TABLE playlist (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
+
+CREATE TABLE playlist_song (
+    playlist_id INTEGER NOT NULL REFERENCES playlist(id) ON DELETE CASCADE,
+    item_id INTEGER NOT NULL,
+    position INTEGER NOT NULL,
+    PRIMARY KEY (playlist_id, item_id)
+);
+
+upsert:
+INSERT OR REPLACE INTO song VALUES ?;
+
+forItem:
+SELECT * FROM song WHERE item_id = ?;
+
+inLibrary:
+SELECT * FROM song WHERE library_id = ?;
+
+libraryIds:
+SELECT DISTINCT library_id FROM song;
+
+setPath:
+UPDATE song SET root = ?, path = ?, folder = ? WHERE item_id = ?;
+
+deleteSong:
+DELETE FROM song WHERE item_id = ?;
+
+playlists:
+SELECT * FROM playlist WHERE user_id = ? ORDER BY name COLLATE NOCASE, id;
+
+playlist:
+SELECT * FROM playlist WHERE id = ? AND user_id = ?;
+
+insertPlaylist:
+INSERT INTO playlist(user_id, name, created_at) VALUES (?, ?, ?);
+
+lastId:
+SELECT last_insert_rowid();
+
+renamePlaylist:
+UPDATE playlist SET name = ? WHERE id = ?;
+
+deletePlaylist:
+DELETE FROM playlist WHERE id = ?;
+
+deleteUserPlaylists:
+DELETE FROM playlist WHERE user_id = ?;
+
+playlistSongIds:
+SELECT item_id FROM playlist_song WHERE playlist_id = ? ORDER BY position;
+
+lastPosition:
+SELECT CAST(coalesce(max(position), 0) AS INTEGER) FROM playlist_song WHERE playlist_id = ?;
+
+addToPlaylist:
+INSERT OR IGNORE INTO playlist_song(playlist_id, item_id, position) VALUES (?, ?, ?);
+
+removeFromPlaylist:
+DELETE FROM playlist_song WHERE playlist_id = ? AND item_id = ?;
+
+clearPlaylist:
+DELETE FROM playlist_song WHERE playlist_id = ?;
+
+forgetInPlaylists:
+DELETE FROM playlist_song WHERE item_id = ?;

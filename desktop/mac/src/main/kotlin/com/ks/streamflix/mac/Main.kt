@@ -20,6 +20,7 @@ import com.ks.streamflix.plugins.users.UsersPlugin
 import com.ks.streamflix.plugins.folderwatch.FolderWatchPlugin
 import com.ks.streamflix.plugins.frameposters.FramePostersPlugin
 import com.ks.streamflix.plugins.photos.PhotosPlugin
+import com.ks.streamflix.plugins.songs.SongsPlugin
 import com.ks.streamflix.plugins.playbackmarks.PlaybackMarksPlugin
 import com.ks.streamflix.plugins.watchstate.WatchStatePlugin
 import com.ks.streamflix.plugins.web.WebPlugin
@@ -31,7 +32,7 @@ fun main(args: Array<String>) = runDesktopApp(
     dataDir = Paths.get(System.getProperty("user.home"), "Library", "Application Support", DesktopVariant.current.appName),
     serverPlugins = listOf(
         WebPlugin(), WatchStatePlugin(), DiscoveryPlugin(DesktopVariant.current.port),
-        LocalMetadataPlugin(), TmdbPlugin(), FramePostersPlugin(), PhotosPlugin(), MediaInfoPlugin(), SubtitlesPlugin(), TranscodePlugin(),
+        LocalMetadataPlugin(), TmdbPlugin(), FramePostersPlugin(), PhotosPlugin(), SongsPlugin(), MediaInfoPlugin(), SubtitlesPlugin(), TranscodePlugin(),
         UsersPlugin(), QrPairingPlugin(), NetworkAdminPlugin(), FolderWatchPlugin(),
         // Backup and restore: does nothing unless phase 2 train C is on.
         BackupPlugin(),

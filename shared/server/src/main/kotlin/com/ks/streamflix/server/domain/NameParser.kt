@@ -68,12 +68,22 @@ object NameParser {
     /** The phone videos a photo library lists among its pictures. */
     val photoVideoExtensions = setOf("mov", "mp4")
 
-    /** Whether a file belongs in a library of [kind]: pictures and phone videos in a photo library, videos in the others. */
+    /** The audio files a songs library lists, beside its music videos. */
+    val songExtensions = setOf("mp3", "m4a", "aac", "flac", "ogg", "opus", "wav")
+
+    /**
+     * Whether a file belongs in a library of [kind]: pictures and phone videos in a photo library,
+     * songs and music videos in a songs library, videos in the others.
+     */
     fun belongs(segments: List<String>, kind: LibraryKind): Boolean {
         val name = segments.last()
-        if (kind != LibraryKind.PHOTOS) return isVideo(name) && !isExtra(segments)
         val extension = name.substringAfterLast('.', "").lowercase()
-        return !name.startsWith(".") && (extension in imageExtensions || extension in photoVideoExtensions)
+        return when (kind) {
+            LibraryKind.MOVIES, LibraryKind.SHOWS -> isVideo(name) && !isExtra(segments)
+            LibraryKind.PHOTOS -> !name.startsWith(".") && (extension in imageExtensions || extension in photoVideoExtensions)
+            // A music video may be named "… trailer" or sit in "Extras": nothing is skipped.
+            LibraryKind.SONGS -> !name.startsWith(".") && (extension in songExtensions || extension in videoExtensions)
+        }
     }
 
     /** A sample or trailer next to the real file, skipped by the scanner. */
@@ -96,6 +106,11 @@ object NameParser {
             LibraryKind.PHOTOS -> {
                 val video = segments.last().substringAfterLast('.', "").lowercase() in photoVideoExtensions
                 ParsedName(if (video) ItemKind.VIDEO else ItemKind.PHOTO, segments.last().substringBeforeLast('.'), null)
+            }
+            // The file name; the `songs` plugin shows what the file's tags say.
+            LibraryKind.SONGS -> {
+                val audio = segments.last().substringAfterLast('.', "").lowercase() in songExtensions
+                ParsedName(if (audio) ItemKind.SONG else ItemKind.MUSIC_VIDEO, segments.last().substringBeforeLast('.'), null)
             }
         }
     }

@@ -138,6 +138,7 @@ private class Pages(private val core: Core, private val strings: Strings, privat
                 val kind = when (form["kind"]) {
                     "shows" -> LibraryKind.SHOWS
                     "photos" -> LibraryKind.PHOTOS
+                    "songs" -> LibraryKind.SONGS
                     else -> LibraryKind.MOVIES
                 }
                 val library = core.libraries.addLibrary(form["name"].orEmpty(), kind, listOf(form["folder"].orEmpty()))
@@ -331,6 +332,8 @@ private class Pages(private val core: Core, private val strings: Strings, privat
                     append("<h1>").esc(displayTitle(lang, item)).append("</h1>")
                     // The source is chosen by the script below: the file, or the server's HLS conversion.
                     append("<video controls autoplay preload=metadata data-src=\"$src\" ")
+                    // A song has no picture of its own to play: its cover stands in.
+                    if (item.kind == ItemKind.SONG) append("poster=\"/api/v1/items/${item.id}/image/poster?width=640\" ")
                     append("onerror=\"document.getElementById('unsupported').hidden=false\"></video>")
                     append("<p id=unsupported class=error hidden>").esc(t(lang, "web.watch.unsupported")).append("</p>")
                     append("<p class=muted><a href=\"$src\">").esc(t(lang, "web.watch.direct")).append("</a></p>")
@@ -434,6 +437,7 @@ private class Pages(private val core: Core, private val strings: Strings, privat
                     t(lang, "web.library.kind"),
                     "<select name=kind><option value=movies>${escaped(t(lang, "web.library.kind.movies"))}</option>" +
                         "<option value=shows>${escaped(t(lang, "web.library.kind.shows"))}</option>" +
+                        "<option value=songs>${escaped(t(lang, "web.library.kind.songs"))}</option>" +
                         "<option value=photos>${escaped(t(lang, "web.library.kind.photos"))}</option></select>",
                 )
                 field(t(lang, "web.library.folder"), "<input name=folder id=folder required list=folder-list autocomplete=off spellcheck=false placeholder=\"${escaped(example)}\">")
@@ -611,7 +615,7 @@ private class Pages(private val core: Core, private val strings: Strings, privat
             val code = t(lang, "web.episode", mapOf("season" to (item.season ?: 0).toString(), "episode" to (item.episode ?: 0).toString()))
             "$code · ${item.title}"
         }
-        ItemKind.PHOTO, ItemKind.VIDEO -> item.title
+        ItemKind.PHOTO, ItemKind.VIDEO, ItemKind.SONG, ItemKind.MUSIC_VIDEO -> item.title
     }
 
     private fun scannedText(lang: Language, r: com.ks.streamflix.api.ScanResult): String {

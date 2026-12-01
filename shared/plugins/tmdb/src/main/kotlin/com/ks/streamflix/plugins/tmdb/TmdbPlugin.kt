@@ -249,8 +249,8 @@ class TmdbPlugin(
     /** What TMDB says about [item], from the cache or from TMDB (one lookup at a time). */
     private suspend fun lookup(item: Item, file: Path, settings: Settings, dir: Path): Found? {
         val key = settings.apiKey
-        // Photos and phone videos are never looked up: their names are the owner's own.
-        if (!settings.enabled || key == null || item.kind == ItemKind.PHOTO || item.kind == ItemKind.VIDEO) return null
+        // Only films and series are looked up: photos' names are the owner's own, and songs have no online lookups (SP7).
+        if (!settings.enabled || key == null) return null
         val segments = file.map { it.toString() }
         val title = Title.of(item, segments) ?: return null
         // The owner's choice on the "Fix match" page, else the id in a folder or file name.
@@ -259,7 +259,7 @@ class TmdbPlugin(
             ItemKind.MOVIE -> "movie|${item.title}|${item.year}"
             // "3": answers from before the folder's year and further result pages are looked up again.
             ItemKind.EPISODE -> "episode3|${item.series}|${title.year}|${item.season}|${item.episode}"
-            ItemKind.PHOTO, ItemKind.VIDEO -> return null
+            ItemKind.PHOTO, ItemKind.VIDEO, ItemKind.SONG, ItemKind.MUSIC_VIDEO -> return null
         } + "|${settings.language}" + (id?.let { "|id=$it" } ?: "")
         val cache = dir.resolve("cache/${sha(query)}.json")
         if (fresh(cache)) return runCatching { ApiV1.json.decodeFromString<Found>(cache.readText()) }.getOrNull()
@@ -281,7 +281,7 @@ class TmdbPlugin(
                     hit.str("poster_path"), hit.str("backdrop_path"),
                 )
             }
-            ItemKind.PHOTO, ItemKind.VIDEO -> Found()
+            ItemKind.PHOTO, ItemKind.VIDEO, ItemKind.SONG, ItemKind.MUSIC_VIDEO -> Found()
             ItemKind.EPISODE -> {
                 val show = (if (id != null) get("/tv/$id?language=$language", key) else findShow(title, file, key, language))
                     ?: return@withContext Found()
@@ -329,7 +329,7 @@ class TmdbPlugin(
     /** The films and series in the libraries, each once, with the id its folders name. */
     private suspend fun titles(core: Core): List<Pair<Title, Long?>> {
         val found = LinkedHashMap<String, Pair<Title, Long?>>()
-        core.libraries.libraries().filter { it.kind != LibraryKind.PHOTOS }.forEach { library ->
+        core.libraries.libraries().filter { it.kind == LibraryKind.MOVIES || it.kind == LibraryKind.SHOWS }.forEach { library ->
             core.libraries.items(library.id).forEach items@{ item ->
                 val segments = core.libraries.fileOf(item.id)?.map { it.toString() } ?: return@items
                 val title = Title.of(item, segments) ?: return@items
@@ -482,7 +482,7 @@ private data class Title(val kind: String, val name: String, val year: Int?) {
             ItemKind.MOVIE -> Title(MOVIE, item.title, item.year)
             // Two series of one name are told apart by the year their folders name.
             ItemKind.EPISODE -> Title(SERIES, item.series ?: item.title, NameParser.seriesYear(segments))
-            ItemKind.PHOTO, ItemKind.VIDEO -> null
+            ItemKind.PHOTO, ItemKind.VIDEO, ItemKind.SONG, ItemKind.MUSIC_VIDEO -> null
         }
 
         /** The title a page's address or form names. */

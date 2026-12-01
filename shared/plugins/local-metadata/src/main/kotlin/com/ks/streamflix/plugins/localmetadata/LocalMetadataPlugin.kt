@@ -94,14 +94,15 @@ class LocalMetadataPlugin : ServerPlugin {
             override val priority = 0
 
             override suspend fun details(item: Item, file: Path): PartialDetails? {
-                if (item.kind == ItemKind.VIDEO) return null
+                if (item.kind == ItemKind.VIDEO || item.kind == ItemKind.SONG) return null
                 val roots = roots(item)
                 return withContext(Dispatchers.IO) { LocalFiles.nfo(file, roots, item.kind)?.let(LocalFiles::parseNfo) }
             }
 
             override suspend fun image(item: Item, file: Path, kind: ImageKind): Path? {
                 // The files beside a photo or a phone video are other photos, not its picture.
-                if (item.kind == ItemKind.PHOTO || item.kind == ItemKind.VIDEO) return null
+                // A song's cover is the `songs` plugin's.
+                if (item.kind == ItemKind.PHOTO || item.kind == ItemKind.VIDEO || item.kind == ItemKind.SONG) return null
                 val roots = roots(item)
                 return withContext(Dispatchers.IO) { LocalFiles.image(file, roots, kind) }
             }

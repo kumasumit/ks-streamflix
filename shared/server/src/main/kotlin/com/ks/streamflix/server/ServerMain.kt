@@ -39,7 +39,8 @@ object ServerMain {
                         "movies" -> LibraryKind.MOVIES
                         "shows" -> LibraryKind.SHOWS
                         "photos" -> LibraryKind.PHOTOS
-                        else -> usage("--library needs Name=movies:FOLDER or Name=shows:FOLDER")
+                        "songs" -> LibraryKind.SONGS
+                        else -> usage("--library needs Name=KIND:FOLDER, KIND being movies, shows, photos or songs")
                     }
                     val folder = spec.substringAfter('=').substringAfter(':', "")
                     if (name.isEmpty() || folder.isEmpty()) usage("--library needs Name=movies:FOLDER")

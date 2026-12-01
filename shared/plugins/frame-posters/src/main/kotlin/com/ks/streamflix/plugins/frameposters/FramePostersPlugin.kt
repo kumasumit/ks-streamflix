@@ -38,9 +38,12 @@ class FramePostersPlugin(private val ffmpeg: Ffmpeg = Ffmpeg.locate()) : ServerP
             override val priority = 20
             override suspend fun details(item: Item, file: Path): PartialDetails? = null
             override suspend fun image(item: Item, file: Path, kind: ImageKind): Path? =
-                if (kind == ImageKind.POSTER && item.kind != ItemKind.PHOTO && item.kind != ItemKind.VIDEO) poster(file, dir) else null
+                if (kind == ImageKind.POSTER && item.kind in FRAMED) poster(file, dir) else null
         })
     }
+
+    /** The kinds of video a frame stands for. */
+    private val FRAMED = setOf(ItemKind.MOVIE, ItemKind.EPISODE, ItemKind.MUSIC_VIDEO)
 
     internal suspend fun poster(file: Path, dir: Path): Path? {
         if (ffmpeg.ffmpeg == null || !file.isRegularFile()) return null

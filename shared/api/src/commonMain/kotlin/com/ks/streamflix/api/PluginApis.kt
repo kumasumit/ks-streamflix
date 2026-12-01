@@ -417,6 +417,102 @@ data class AlbumName(val name: String)
 @Serializable
 data class AlbumPhotos(val itemIds: List<Long>)
 
+// ---- Plugin `songs` (specs/plan-songs-photos.md) --------------------------------------------------
+
+/**
+ * Artists, albums, songs, folders and playlists of the songs libraries, from the files' own tags.
+ * `library` limits an answer to one library; without it, every songs library the user may see.
+ */
+object SongsApi {
+    const val BASE = "${ApiV1.BASE}/plugins/songs"
+    const val DEFAULT_LIMIT = 200
+    const val MAX_LIMIT = 1000
+    /** The most songs a playlist holds. */
+    const val MAX_PLAYLIST = 2000
+
+    /** GET [SongAlbumList], by artist and title; `artist` limits it to one artist's albums. */
+    const val ALBUMS = "$BASE/albums"
+    /** GET [AlbumSongs]: the album's songs in playing order. */
+    fun album(id: String) = "$ALBUMS/$id"
+    /** GET [SongArtistList]. */
+    const val ARTISTS = "$BASE/artists"
+    /** GET [SongPage] by title; `artist`, or `library` with `folder`, narrow it; `offset` and `limit` page it. */
+    const val SONGS = "$BASE/songs"
+    /** GET [SongFolderList]. */
+    const val FOLDERS = "$BASE/folders"
+    /** GET [PlaylistList], the user's own; POST [PlaylistName] makes one. */
+    const val PLAYLISTS = "$BASE/playlists"
+    /** PUT [PlaylistName] renames; DELETE removes the playlist (never a file). */
+    fun playlist(id: Long) = "$PLAYLISTS/$id"
+    /** GET [PlaylistSongs]; POST [PlaylistItems] adds at the end; PUT [PlaylistItems] sets the songs and their order. */
+    fun playlistSongs(id: Long) = "${playlist(id)}/songs"
+    /** DELETE takes the song out of the playlist. */
+    fun playlistSong(id: Long, itemId: Long) = "${playlistSongs(id)}/$itemId"
+}
+
+/** One song: its [item] (what is played) and what its tags say. */
+@Serializable
+data class SongEntry(
+    val item: Item,
+    val title: String,
+    val artist: String? = null,
+    val album: String? = null,
+    val disc: Int? = null,
+    val track: Int? = null,
+    val durationMs: Long? = null,
+)
+
+/** [coverItemId] is the song whose poster is the album's cover. */
+@Serializable
+data class SongAlbum(
+    val id: String,
+    val libraryId: Long,
+    val title: String,
+    val artist: String? = null,
+    val year: Int? = null,
+    val count: Int,
+    val coverItemId: Long,
+)
+
+@Serializable
+data class SongAlbumList(val albums: List<SongAlbum>)
+
+@Serializable
+data class AlbumSongs(val album: SongAlbum, val songs: List<SongEntry>)
+
+@Serializable
+data class SongArtist(val name: String, val albums: Int, val songs: Int, val coverItemId: Long)
+
+@Serializable
+data class SongArtistList(val artists: List<SongArtist>)
+
+/** [nextOffset] is null on the last page. */
+@Serializable
+data class SongPage(val songs: List<SongEntry>, val nextOffset: Int? = null)
+
+/** A folder of one library folder, named in requests by [folder] as [PhotoFolder.folder] is. */
+@Serializable
+data class SongFolder(val libraryId: Long, val folder: String, val name: String, val count: Int, val coverItemId: Long)
+
+@Serializable
+data class SongFolderList(val folders: List<SongFolder>)
+
+/** A playlist of the signed-in user; [count] and [coverItemId] are of what the user sees. */
+@Serializable
+data class Playlist(val id: Long, val name: String, val count: Int, val coverItemId: Long? = null)
+
+@Serializable
+data class PlaylistList(val playlists: List<Playlist>)
+
+@Serializable
+data class PlaylistName(val name: String)
+
+@Serializable
+data class PlaylistItems(val itemIds: List<Long>)
+
+@Serializable
+data class PlaylistSongs(val playlist: Playlist, val songs: List<SongEntry>)
+
 // ---- Plugin `playback-marks` (specs/plan-skip-intro-next.md) -------------------------------------
 
 /** What a marked part of an episode is. */

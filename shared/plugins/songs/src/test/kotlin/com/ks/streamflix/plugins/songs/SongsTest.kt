@@ -1,5 +1,6 @@
 package com.ks.streamflix.plugins.songs
 
+import com.ks.streamflix.server.domain.NameParser
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -29,11 +30,11 @@ class SongsTest {
         assertEquals("River Song", facts.title)
         assertEquals(4, facts.track)
         assertEquals(null, facts.album)
-        assertTrue("flac" in SONG_EXTENSIONS)
+        assertTrue("flac" in NameParser.songExtensions)
     }
 
     private fun song(path: String, album: String? = null, artist: String? = null, disc: Int? = null, track: Int? = null) =
-        Song(Path.of(path), SongFacts(path.substringAfterLast('/'), artist, artist, album, disc, track, null, null, false))
+        SongFile(Path.of(path), SongFacts(path.substringAfterLast('/'), artist, artist, album, disc, track, null, null, false))
 
     @Test fun albumsPlayInDiscAndTrackOrder() {
         val albums = albumsOf(

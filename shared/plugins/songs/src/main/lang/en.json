@@ -1,0 +1,5 @@
+{
+  "songs.error.albumNotFound": "That album or folder is no longer there.",
+  "songs.error.playlistNotFound": "That playlist is no longer there.",
+  "songs.error.playlistName": "Give the playlist a name of up to 100 characters."
+}

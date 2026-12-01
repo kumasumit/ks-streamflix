@@ -26,6 +26,7 @@
   "web.library.kind": "प्रकार",
   "web.library.kind.movies": "फ़िल्में",
   "web.library.kind.shows": "सीरीज़",
+  "web.library.kind.songs": "गाने",
   "web.library.kind.photos": "फ़ोटो",
   "web.library.episodesHint": "यहाँ के कुछ वीडियो किसी सीरीज़ के एपिसोड लगते हैं, जैसे “{name}”। फ़िल्में एक-एक करके दिखती हैं; एपिसोड एक साथ दिखाने के लिए उनका फ़ोल्डर “सीरीज़” प्रकार की लाइब्रेरी में जोड़ें।",
   "web.library.folder": "सर्वर पर फ़ोल्डर",
