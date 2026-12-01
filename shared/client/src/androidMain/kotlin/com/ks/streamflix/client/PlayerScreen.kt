@@ -71,7 +71,7 @@ import com.ks.streamflix.client.resources.client_player_next_episode
 import com.ks.streamflix.client.resources.client_player_notification_channel
 import com.ks.streamflix.client.resources.client_player_pause
 import com.ks.streamflix.client.resources.client_player_play
-import com.ks.streamflix.client.resources.client_remote_searching
+import com.ks.streamflix.client.resources.client_server_looking_yours
 import com.ks.utility.playbackengine.player.MediaRef
 import com.ks.utility.playbackengine.player.ServerPin
 import com.ks.utility.playbackui.PlayerConfig
@@ -369,7 +369,7 @@ fun PlayerScreen(
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         if (retrying) {
             // The server is converting the video, or is being found again away from home (phase 2, train D).
-            val message = if (state.problem == PlaybackProblem.NETWORK) Res.string.client_remote_searching else Res.string.client_player_converting
+            val message = if (state.problem == PlaybackProblem.NETWORK) Res.string.client_server_looking_yours else Res.string.client_player_converting
             Text(stringResource(message), Modifier.align(Alignment.Center).padding(48.dp), color = Color.White, textAlign = TextAlign.Center)
         } else {
             val fillTitle = stringResource(if (fill) Res.string.client_player_fill else Res.string.client_player_fit)

@@ -32,10 +32,10 @@ For a saved, paired server:
 1. Home first: the addresses the app has met (the last that answered first), then the list's. Each gets **500 ms to connect** (2 s for the answer).
 2. Then the list's remote addresses (5 s to connect, 10 s to answer).
 3. Every try is a connection that accepts only the pinned key, **checked in the TLS handshake, before the credential or anything else is sent**.
-4. Nothing answers: again after 2, 4, 8, 16, 32, 60, 60 … seconds; **after 5 minutes it stops**, says so and offers **Try again**. The screen says it is looking; while starting, "Change server" stops the search.
+4. Nothing answers: the home network's discovery is asked too, and the search goes on as in [reconnecting](reconnect.md): five tries, 2, 4, 8 and 16 seconds apart, then “Pair again with PIN” (owner, 2026-12-01).
 5. The server's own 401 (revoked) or 403 (not allowed from outside) ends it at once, with that reason.
 
-It starts: at the start of the app, on returning to it (so home is preferred again), when a request finds no server (not again for 30 s), on "Try again", and when playback fails for the network. **Playback** then continues from the same place at the address found, with the same pinned key; a retry that fails where it started is not repeated. A remote address is never saved as a home one.
+It starts: at the start of the app, on returning to it (so home is preferred again), when a request finds no server (not again for 30 s), and when playback fails for the network. **Playback** then continues from the same place at the address found, with the same pinned key; a retry that fails where it started is not repeated. A remote address is never saved as a home one.
 
 If the system refuses the home network permission (Android), only the remote addresses are tried.
 

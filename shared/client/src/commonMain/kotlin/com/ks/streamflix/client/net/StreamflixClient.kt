@@ -103,12 +103,16 @@ internal fun percentEncode(text: String): String = buildString {
 
 /** The StreamFlix API, for the apps. */
 class StreamflixClient(
-    val transport: HttpTransport,
+    transport: HttpTransport,
     server: String,
     var token: String? = null,
     /** The saved server this speaks to, with several servers (phase 2, train B); else null. */
     val serverKey: String? = null,
 ) {
+    /** What carries the requests: for a paired server that moved, the one pinned to its key. */
+    var transport: HttpTransport = transport
+        internal set
+
     /** Where the server is asked. It moves between the home and away addresses of the one server (train D). */
     var server: String = server
         internal set

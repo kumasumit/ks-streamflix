@@ -15,6 +15,7 @@ import com.ks.streamflix.api.Library
 import com.ks.streamflix.api.Profile
 import com.ks.streamflix.api.ProfilesApi
 import com.ks.streamflix.client.AppClock
+import com.ks.streamflix.client.Candidate
 import com.ks.streamflix.client.FoundServer
 import com.ks.streamflix.client.Search
 import com.ks.streamflix.client.ServerEndpoints
@@ -77,10 +78,11 @@ sealed interface Screen {
 /** A saved server as the list shows it. */
 data class ServerRow(val key: String, val name: String, val address: String, val signedIn: Boolean, val current: Boolean)
 
-/** Whether the server is being looked for, at home and away (phase 2, train D), or was given up. */
+/** Whether the server is being looked for (specs/reconnect.md), or was not found in five tries. */
 enum class ServerLink { OK, SEARCHING, LOST }
 
-private const val GAVE_UP = "client.remote.gaveUp"
+private const val GAVE_UP = "client.server.unable"
+
 private const val UNREACHABLE = "client.error.unreachable"
 
 /** In place of a server's key: "Add a server" had the focus. */
@@ -213,6 +215,7 @@ class AppViewModel(
             server = null
         }
         val saved = servers?.let { list -> settings.getString(SettingKeys.SERVER_ID)?.let(list::byServerId) }
+        if (servers == null) _state.update { it.copy(serverName = settings.getString(SettingKeys.SERVER_NAME)) }
         if (servers != null) pairing?.trustOnly(settings.getString(SettingKeys.SERVER_ID))
         else settings.getString(SettingKeys.SERVER_ID)?.let { pairing?.trust(it) }
         if (saved != null) {
@@ -240,21 +243,22 @@ class AppViewModel(
     private suspend fun open(first: StreamflixClient) {
         val pairing = host.pairing
         val serverId = settings.getString(SettingKeys.SERVER_ID)
-        val roams = roams(first)
-        // Away from home the home network's permission is not needed.
-        if (!roams) requireLocalNetwork()
+        val follows = follows(first)
+        // A search asks for the home network's permission itself: away from home it is not needed.
+        if (!follows) requireLocalNetwork()
         // Chosen but not paired yet: accept its key for the PIN step (pairing checks it).
         if (pairing != null && serverId == null) pairing.begin(first.server)
-        val (c, info) = if (roams) first to search(first) else reach(first)
+        val (c, info) = if (follows) first to search(first) else reach(first)
         if (serverId != null && copies != null) {
             if (!copies.accept(serverId, info.instance)) return refuseCopy("client.error.oldCopy")
             watchForCopies(c, serverId)
         }
         _state.update { it.copy(serverName = info.name) }
         c.serverKey?.let { servers?.rename(it, info.name) }
+        if (servers == null) settings.putString(SettingKeys.SERVER_NAME, info.name)
         // The server may have been updated since this device paired with it.
         if (trainA) requireSameApi(info.apiVersion)
-        if (roams) refreshEndpoints(c)
+        if (follows) refreshEndpoints(c)
         // A failure is shown on the pairing screen; a refused token says this device was revoked.
         if (c.token == null) show(signInScreen(), root = true)
         else if (!askWho(c)) { c.libraries(); openHome() }
@@ -284,68 +288,101 @@ class AppViewModel(
 
     // ---- At home and away (phase 2, train D) --------------------------------------------------------
 
-    /** Whether [c]'s server is looked for at its home and away addresses: a saved one this device is paired with. */
-    private fun roams(c: StreamflixClient) = endpoints != null && c.serverKey != null && c.token != null
+    /** The pinned ID of the server [c] speaks to, when this device is paired with it; else null. */
+    private fun pairedId(c: StreamflixClient): String? {
+        if (host.pairing == null || c.token == null) return null
+        return if (servers == null) settings.getString(SettingKeys.SERVER_ID) else c.serverKey?.let { servers.get(it) }?.serverId
+    }
+
+    /** Whether [c]'s server is followed to another address: one this device is paired with (specs/reconnect.md). */
+    private fun follows(c: StreamflixClient) = pairedId(c) != null
 
     /**
-     * Finds [c]'s server: the home addresses first, then those from outside, each over a connection
-     * that sends nothing, the credential included, unless the other end proves the pinned key. [c]
-     * then speaks to the address that answered. Tries again after 2, 4, 8 … 60 seconds, and gives up
-     * after five minutes.
+     * Finds [c]'s server (specs/reconnect.md): the addresses kept for it, then what answers on the
+     * home network with its ID, then (train D) those from outside, each over a connection that
+     * sends nothing, the credential included, unless the other end proves the pinned key. [c] then
+     * speaks to the address that answered, which is kept. Tries five times, 2, 4, 8 and 16 seconds
+     * apart; then it gives up, and the app offers to pair again ([pairAgain]).
      */
     private suspend fun search(c: StreamflixClient): ServerInfo {
-        val list = servers!!
+        val serverId = pairedId(c) ?: throw ApiException(0, UNREACHABLE)
         val pairing = host.pairing!!
-        val key = c.serverKey!!
+        val key = c.serverKey
+        // From here on the app's requests reach this key and no other, whatever the address.
+        c.transport = pairing.transport(serverId)
         val search = ++searches
-        val started = clock.elapsed()
+        var attempts = 0
         var pause = Search.FIRST_PAUSE_MILLIS
         try {
             // Asked once: a refusal leaves the addresses from outside.
             val atHome = host.allowLocalNetwork()
             while (true) {
-                val server = list.get(key) ?: throw ApiException(0, UNREACHABLE)
-                val candidates = endpoints!!.candidates(server).filter { atHome || !it.home }
-                if (candidates.isEmpty()) throw ApiException(0, LOCAL_NETWORK_REFUSED)
-                for (candidate in candidates) {
-                    val transport = if (candidate.home) {
-                        pairing.probe(server.serverId, Search.HOME_CONNECT_MILLIS, Search.HOME_READ_MILLIS)
-                    } else {
-                        pairing.probe(server.serverId, Search.REMOTE_CONNECT_MILLIS, Search.REMOTE_READ_MILLIS)
+                val saved = key?.let { servers?.get(it) }
+                val kept = if (endpoints != null && saved != null) endpoints.candidates(saved)
+                else (listOf(c.server) + saved?.addresses.orEmpty()).distinct().map { Candidate(it, home = true) }
+                val known = kept.filter { atHome || !it.home }
+                if (known.isEmpty() && !atHome) throw ApiException(0, LOCAL_NETWORK_REFUSED)
+                // Signed lists (train D) say where home is, so a try there is brief.
+                val homeConnect = if (endpoints != null) Search.HOME_CONNECT_MILLIS else Search.SAVED_CONNECT_MILLIS
+                val homeRead = if (endpoints != null) Search.HOME_READ_MILLIS else Search.REMOTE_READ_MILLIS
+                var found: Pair<Candidate, ServerInfo>? = null
+                for (candidate in known.filter { it.home }) {
+                    found = attempt(c, serverId, candidate, homeConnect, homeRead)
+                    if (found != null) break
+                }
+                // The address may have changed: the server is asked for by its ID on the home network.
+                if (found == null && atHome) {
+                    val answered = runCatching { host.discover() }.getOrDefault(emptyList()).filter { it.serverId == serverId }
+                    for (server in answered) {
+                        found = attempt(c, serverId, Candidate(server.address, home = true), Search.REMOTE_CONNECT_MILLIS, Search.REMOTE_READ_MILLIS)
+                        if (found != null) break
                     }
-                    val info = try {
-                        StreamflixClient(transport, candidate.address, c.token, key).info()
-                    } catch (e: ApiException) {
-                        // The server itself answered: this device is revoked, or not allowed from outside.
-                        if (e.status == 401 || e.status == 403) throw e
-                        continue
-                    } catch (_: IllegalArgumentException) {
-                        // Something else answered in the server's place.
-                        continue
+                }
+                if (found == null) {
+                    for (candidate in known.filter { !it.home }) {
+                        found = attempt(c, serverId, candidate, Search.REMOTE_CONNECT_MILLIS, Search.REMOTE_READ_MILLIS)
+                        if (found != null) break
                     }
-                    if (info.serverId != server.serverId) continue
+                }
+                if (found != null) {
+                    val (candidate, info) = found
                     c.server = candidate.address
                     // Only a home address is remembered as one.
                     if (candidate.home) {
-                        list.reached(key, candidate.address)
+                        if (servers == null) settings.putString(SettingKeys.SERVER, candidate.address) else key?.let { servers.reached(it, candidate.address) }
                         if (client === c) _state.update { it.copy(server = candidate.address) }
                     }
                     if (search == searches) _state.update { it.copy(link = ServerLink.OK) }
                     return info
                 }
-                val left = Search.GIVE_UP_MILLIS - (clock.elapsed() - started)
-                if (left <= 0) {
+                if (++attempts >= Search.ATTEMPTS) {
                     if (search == searches) _state.update { it.copy(link = ServerLink.LOST) }
                     throw ApiException(0, GAVE_UP)
                 }
                 if (search == searches) _state.update { it.copy(link = ServerLink.SEARCHING) }
-                clock.pause(minOf(pause, left))
-                pause = minOf(pause * 2, Search.LONGEST_PAUSE_MILLIS)
+                clock.pause(pause)
+                pause *= 2
             }
         } finally {
             // Cancelled, or refused by the server: no search goes on.
             if (search == searches) _state.update { if (it.link == ServerLink.SEARCHING) it.copy(link = ServerLink.OK) else it }
         }
+    }
+
+    /** One try of [candidate]: the server's answer, or null when it is not there. */
+    private suspend fun attempt(c: StreamflixClient, serverId: String, candidate: Candidate, connectMillis: Int, readMillis: Int): Pair<Candidate, ServerInfo>? {
+        val transport = host.pairing!!.probe(serverId, connectMillis, readMillis)
+        val info = try {
+            StreamflixClient(transport, candidate.address, c.token, c.serverKey).info()
+        } catch (e: ApiException) {
+            // The server itself answered: this device is revoked, or not allowed from outside.
+            if (e.status == 401 || e.status == 403) throw e
+            return null
+        } catch (_: IllegalArgumentException) {
+            // Something else answered in the server's place.
+            return null
+        }
+        return if (info.serverId == serverId) candidate to info else null
     }
 
     /** [search] again, for a server already shown; false when what answered is an older copy of it. */
@@ -358,7 +395,9 @@ class AppViewModel(
             throw e
         }
         searched = clock.elapsed()
-        val serverId = c.serverKey?.let { servers?.get(it) }?.serverId ?: return false
+        val serverId = pairedId(c) ?: return false
+        _state.update { it.copy(serverName = info.name) }
+        if (servers == null) settings.putString(SettingKeys.SERVER_NAME, info.name) else c.serverKey?.let { servers.rename(it, info.name) }
         if (copies != null) {
             if (!copies.accept(serverId, info.instance)) {
                 refuseCopy("client.error.oldCopy")
@@ -389,15 +428,34 @@ class AppViewModel(
     /** A request found no server: perhaps this device has left home, or come back. */
     private fun lostServer() {
         val c = client ?: return
-        if (!roams(c) || _state.value.link != ServerLink.OK || _state.value.screen is Screen.Playing) return
+        if (!follows(c) || _state.value.link != ServerLink.OK || _state.value.screen is Screen.Playing) return
         if (searched?.let { clock.elapsed() - it < Search.REST_MILLIS } == true) return
         reconnect()
+    }
+
+    /**
+     * "Pair again with PIN", offered when the server was not found: the PIN screen, at the address
+     * where its ID answers now, else the saved one. The new client carries no credential, and the
+     * earlier pairing stays saved until the new one succeeds.
+     */
+    fun pairAgain() {
+        val old = client ?: return
+        val serverId = pairedId(old) ?: return
+        work {
+            val answers = if (host.allowLocalNetwork()) runCatching { host.discover() }.getOrDefault(emptyList()) else emptyList()
+            val address = answers.firstOrNull { it.serverId == serverId }?.address ?: old.server
+            leaveShown()
+            kept = null
+            client = StreamflixClient(host.transport, address)
+            _state.update { it.copy(server = address, rows = emptyList(), libraryItems = emptyList(), link = ServerLink.OK) }
+            show(Screen.Pair, root = true)
+        }
     }
 
     /** "Try again". */
     fun retry() {
         val c = client ?: return
-        if (!roams(c)) return refreshHome()
+        if (!follows(c)) return refreshHome()
         _state.update { it.copy(link = ServerLink.OK) }
         reconnect()
     }
@@ -656,6 +714,7 @@ class AppViewModel(
                 settings.putString(SettingKeys.SERVER, c.server)
                 settings.putString(SettingKeys.SERVER_ID, paired.serverId)
                 settings.putString(SettingKeys.TOKEN, paired.credential)
+                settings.putString(SettingKeys.SERVER_NAME, paired.serverName)
                 _state.update { it.copy(serverName = paired.serverName) }
                 c
             }
@@ -869,9 +928,10 @@ class AppViewModel(
 
     /** Chooses another server: among the saved ones when there are any (several servers), else a new one. */
     fun changeServer() {
-        // From the search for a server (train D): it stops, and does not pull the screen back.
+        // From the search for a server: it stops, and does not pull the screen back.
         if (_state.value.screen == Screen.Loading && _state.value.link == ServerLink.SEARCHING) {
-            showServers(root = true)
+            val several = !servers?.all().isNullOrEmpty()
+            if (several) showServers(root = true) else addServer()
             job?.cancel()
             return
         }
@@ -1133,8 +1193,8 @@ class AppViewModel(
     fun onForeground() {
         val c = client ?: return
         if (_state.value.busy) return
-        // Home first again: the device may have moved while the app was away.
-        if (roams(c)) {
+        // Looked for again: the device or the server may have moved while the app was away.
+        if (follows(c)) {
             if (_state.value.screen !is Screen.Playing) reconnect()
             return
         }
@@ -1293,7 +1353,7 @@ class AppViewModel(
     fun playbackFailed(item: Item, positionMs: Long, problem: PlaybackProblem): Boolean {
         val c = client ?: return false
         val playing = _state.value.screen as? Screen.Playing ?: return false
-        if (problem == PlaybackProblem.NETWORK && roams(c)) return playElsewhere(c, item, playing, positionMs)
+        if (problem == PlaybackProblem.NETWORK && follows(c)) return playElsewhere(c, item, playing, positionMs)
         if (!host.pinnedPlayback || problem != PlaybackProblem.FORMAT || playing.request.convert) return false
         // Without the transcode plugin's answer the same file would come back, and fail again.
         if (host.deviceProfile == null) return false
@@ -1435,6 +1495,8 @@ class AppViewModel(
         if (client?.token == null) return
         job?.cancel()
         client?.token = null
+        // Pairing again is not tied to the earlier key.
+        client?.transport = host.transport
         forgetOutside()
         forgetProfile()
         dropCredential()
@@ -1477,7 +1539,10 @@ class AppViewModel(
                     dropCredential()
                     forgetOutside()
                     forgetProfile()
-                    if (servers != null) client?.token = null
+                    if (host.pairing != null) {
+                        client?.token = null
+                        client?.transport = host.transport
+                    }
                     show(signInScreen(), root = true)
                     if (host.pairing != null) code = "client.error.unpaired"
                 }

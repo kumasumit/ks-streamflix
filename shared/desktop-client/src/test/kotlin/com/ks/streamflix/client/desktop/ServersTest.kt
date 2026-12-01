@@ -1,5 +1,6 @@
 package com.ks.streamflix.client.desktop
 
+import androidx.lifecycle.viewModelScope
 import com.ks.streamflix.api.ApiV1
 import com.ks.streamflix.api.OpenPairing
 import com.ks.streamflix.api.PairingApi
@@ -11,12 +12,15 @@ import com.ks.streamflix.client.settings.SavedServers
 import com.ks.streamflix.client.settings.SettingKeys
 import com.ks.streamflix.client.ui.AppViewModel
 import com.ks.streamflix.client.ui.Screen
+import com.ks.streamflix.client.ui.ServerLink
 import com.ks.streamflix.server.TestServer
 import com.ks.utility.playbackengine.vlc.VlcLocation
 import com.ks.utility.playbackengine.vlc.VlcPlayerEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -38,7 +42,9 @@ import kotlin.test.assertTrue
 class ServersTest {
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
-    @AfterTest fun tearDown() { Dispatchers.resetMain(); main.close() }
+    private val apps = mutableListOf<AppViewModel>()
+    // An app may still be looking for a server: it is stopped before the main dispatcher is given back.
+    @AfterTest fun tearDown() { runBlocking { apps.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() } }; Dispatchers.resetMain(); main.close() }
 
     private fun waitFor(what: String, condition: () -> Boolean) {
         val end = System.currentTimeMillis() + 15_000
@@ -72,8 +78,8 @@ class ServersTest {
                 val engine = VlcPlayerEngine.create(listOf(VlcLocation(File(vlc, "lib"), File(vlc, "plugins")), VlcLocation(vlc)), listOf("--aout=dummy"))
                 try {
                     val host = DesktopClientHost("test", settings, engine, "Test computer")
-                    // Train B on its own: with train D a refused address starts a search instead (HomeAwayTest).
-                    val vm = AppViewModel(host, clientPlugins(), trainB = true, trainD = false)
+                    // Train B on its own; train D’s signed addresses are HomeAwayTest’s.
+                    val vm = AppViewModel(host, clientPlugins(), trainB = true, trainD = false).also { apps += it }
                     vm.pairWith(first, at.base)
                     vm.changeServer()
                     vm.addServer()
@@ -98,11 +104,12 @@ class ServersTest {
                     vm.switchServer(a.key)
                     vm.home()
                     assertEquals(at.base, vm.state.value.server)
-                    // The second server takes the first one's address: refused, and nothing is forgotten.
+                    // The second server takes the first one's address: not taken for it, and nothing is forgotten.
                     at.target = second.ports.network
                     at.cut()
                     vm.refreshHome()
-                    waitFor("refused") { vm.state.value.error == "client.error.unreachable" }
+                    waitFor("looking") { vm.state.value.link == ServerLink.SEARCHING }
+                    assertEquals(null, vm.state.value.error)
                     assertTrue(saved.credential(a.key) != null)
                     vm.switchServer(b.key)
                     vm.home()

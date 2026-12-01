@@ -20,6 +20,7 @@ import com.ks.streamflix.client.settings.SettingsStore
 import com.ks.streamflix.client.ui.ADD_SERVER
 import com.ks.streamflix.client.ui.AppViewModel
 import com.ks.streamflix.client.ui.Screen
+import com.ks.streamflix.client.ui.ServerLink
 import com.ks.streamflix.pairing.QrClient
 import com.ks.streamflix.pairing.QrPairingException
 import com.ks.streamflix.plugins.qrpairing.QrPairingPlugin
@@ -158,7 +159,8 @@ class SavedServersTest {
 class SeveralServersTest {
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
-    @AfterTest fun tearDown() { Dispatchers.resetMain(); main.close() }
+    private val apps = TestApps()
+    @AfterTest fun tearDown() { apps.stop(); Dispatchers.resetMain(); main.close() }
 
     /** The key of the server on each port. */
     private val keys = ConcurrentHashMap<Int, String>()
@@ -249,7 +251,7 @@ class SeveralServersTest {
 
     private fun app(settings: SettingsStore, row: Row = Row(), trainB: Boolean = true, tv: Boolean = false) =
         // Train B on its own: finding a server at home or away (train D) is HomeAwayTest's.
-        AppViewModel(Host(settings, Pairing(), tv), listOf(WatchNextPlugin(row, enabled = true)), trainB = trainB, trainD = false, qr = true)
+        apps.keep(AppViewModel(Host(settings, Pairing(), tv), listOf(WatchNextPlugin(row, enabled = true)), trainB = trainB, trainD = false, qr = true))
 
     private fun AppViewModel.home(film: String) = waitFor("home with $film", { "${state.value.screen}, ${state.value.error}" }) {
         state.value.screen == Screen.Home && !state.value.busy && state.value.rows.singleOrNull()?.items?.singleOrNull()?.title == film
@@ -457,9 +459,13 @@ class SeveralServersTest {
         saved.reached(first, b.address)
         settings.putString("server.$first.addresses", b.address)
         val vm = app(settings)
-        waitFor("unreachable (${vm.state.value.screen})") { vm.state.value.error == "client.error.unreachable" }
-        assertEquals(Screen.Home, vm.state.value.screen)
+        // Not found is not an error: the app goes on looking, by the first server's name.
+        waitFor("looking (${vm.state.value.screen})") { vm.state.value.link == ServerLink.SEARCHING }
+        assertNull(vm.state.value.error)
         assertNotNull(saved.credential(first), "unreachable is not revoked")
+        assertEquals(b.address, saved.get(first)!!.address)
+        vm.changeServer()
+        waitFor("the search to stop") { vm.state.value.link == ServerLink.OK }
         // Its other address still leads to it.
         settings.putString("server.$first.addresses", "${b.address} ${a.address}")
         saved.reached(first, b.address)

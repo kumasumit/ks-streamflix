@@ -164,8 +164,11 @@ import com.ks.streamflix.client.resources.common_language
 import com.ks.streamflix.client.resources.common_language_english
 import com.ks.streamflix.client.resources.common_language_hindi
 import com.ks.streamflix.client.resources.common_language_system
-import com.ks.streamflix.client.resources.client_remote_gave_up
-import com.ks.streamflix.client.resources.client_remote_searching
+import com.ks.streamflix.client.resources.client_server_looking
+import com.ks.streamflix.client.resources.client_server_looking_yours
+import com.ks.streamflix.client.resources.client_server_pair_again
+import com.ks.streamflix.client.resources.client_server_unable
+import com.ks.streamflix.client.resources.client_server_unable_yours
 import com.ks.streamflix.client.resources.common_retry
 import com.ks.streamflix.client.resources.common_settings
 import com.ks.streamflix.client.settings.LanguageChoice
@@ -899,28 +902,26 @@ private fun PrimaryButton(text: String, modifier: Modifier = Modifier, busy: Boo
 }
 
 /**
- * The search for the server at home and away (phase 2, train D): that it goes on, and once it was
- * given up, why, with "Try again".
+ * The search for the server (specs/reconnect.md): which one is being looked for, and once it was
+ * not found, that with "Pair again with PIN".
  */
 @Composable
 private fun ServerSearch(vm: AppViewModel, state: UiState) {
     if (state.link == ServerLink.OK) return
     Column(Modifier.widthIn(max = 520.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val name = state.serverName
         if (state.link == ServerLink.SEARCHING) {
-            Muted(stringResource(Res.string.client_remote_searching))
+            Muted(if (name.isNullOrBlank()) stringResource(Res.string.client_server_looking_yours) else stringResource(Res.string.client_server_looking, name))
         } else {
-            Text(stringResource(Res.string.client_remote_gave_up), color = MaterialTheme.colorScheme.error)
+            val text = if (name.isNullOrBlank()) stringResource(Res.string.client_server_unable_yours) else stringResource(Res.string.client_server_unable, name)
+            Text(text, color = MaterialTheme.colorScheme.error)
+            val again = remember { FocusRequester() }
+            OutlinedButton(onClick = vm::pairAgain, modifier = Modifier.focusRequester(again).focusRing(PillShape)) { Text(stringResource(Res.string.client_server_pair_again)) }
+            if (vm.host.isTv) LaunchedEffect(Unit) { runCatching { again.requestFocus() } }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (state.link == ServerLink.LOST) {
-                val again = remember { FocusRequester() }
-                OutlinedButton(onClick = vm::retry, modifier = Modifier.focusRequester(again).focusRing(PillShape)) { Text(stringResource(Res.string.common_retry)) }
-                if (vm.host.isTv) LaunchedEffect(Unit) { runCatching { again.requestFocus() } }
-            }
-            // The loading screen has no other way on.
-            if (state.screen == Screen.Loading) {
-                TextButton(onClick = vm::changeServer, modifier = Modifier.focusRing(PillShape)) { Text(stringResource(Res.string.client_settings_change_server)) }
-            }
+        // The loading screen has no other way on.
+        if (state.screen == Screen.Loading) {
+            TextButton(onClick = vm::changeServer, modifier = Modifier.focusRing(PillShape)) { Text(stringResource(Res.string.client_settings_change_server)) }
         }
     }
 }
@@ -928,8 +929,8 @@ private fun ServerSearch(vm: AppViewModel, state: UiState) {
 /** An error from a language-file key (a server error code or `client.*`). */
 @Composable
 fun ErrorText(code: String?) {
-    // A server given up is told at the top, with its "Try again".
-    if (code == null || code == "client.remote.gaveUp") return
+    // A server not found is told at the top, with "Pair again with PIN".
+    if (code == null || code == "client.server.unable") return
     val resource = Res.allStringResources[resourceName(code)] ?: Res.allStringResources["common_error_generic"]
     Text(resource?.let { stringResource(it) } ?: code, color = MaterialTheme.colorScheme.error)
 }

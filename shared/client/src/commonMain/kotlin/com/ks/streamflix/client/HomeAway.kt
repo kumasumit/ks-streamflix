@@ -10,7 +10,7 @@ import kotlinx.coroutines.delay
 import kotlinx.serialization.encodeToString
 import kotlin.time.TimeSource
 
-// Finding the server at home or away (phase 2, train D; specs/endpoints.md).
+// Finding the server: after its address changed (specs/reconnect.md), and at home or away (phase 2, train D; specs/endpoints.md).
 
 /** The time, as the search for the server needs it. */
 interface AppClock {
@@ -43,9 +43,11 @@ internal object Search {
     const val HOME_READ_MILLIS = 2_000
     const val REMOTE_CONNECT_MILLIS = 5_000
     const val REMOTE_READ_MILLIS = 10_000
+    /** A saved address without a signed list: it may be a slow way (a VPN), so it gets longer. */
+    const val SAVED_CONNECT_MILLIS = 3_000
     const val FIRST_PAUSE_MILLIS = 2_000L
-    const val LONGEST_PAUSE_MILLIS = 60_000L
-    const val GIVE_UP_MILLIS = 5L * 60 * 1000
+    /** How often a lost server is looked for before the app gives up (owner, 2026-12-01). */
+    const val ATTEMPTS = 5
     /** After a search, a failing request does not start the next one by itself for this long. */
     const val REST_MILLIS = 30_000L
 }

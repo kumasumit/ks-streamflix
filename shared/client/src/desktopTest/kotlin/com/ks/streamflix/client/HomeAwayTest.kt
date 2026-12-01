@@ -63,7 +63,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** A clock a test moves: a pause takes no real time. */
-private class TestClock : AppClock {
+internal class TestClock : AppClock {
     @Volatile var wall = System.currentTimeMillis()
     @Volatile private var passed = 0L
     val pauses = CopyOnWriteArrayList<Long>()
@@ -161,7 +161,8 @@ class SignedEndpointsTest {
 class HomeAwayTest {
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
-    @AfterTest fun tearDown() { Dispatchers.resetMain(); main.close() }
+    private val apps = TestApps()
+    @AfterTest fun tearDown() { apps.stop(); Dispatchers.resetMain(); main.close() }
 
     private data class Probe(val port: Int, val connectMillis: Int, val readMillis: Int)
 
@@ -234,7 +235,7 @@ class HomeAwayTest {
         val homePort = server.ports.network
         val home = "https://127.0.0.1:$homePort"
         val away = "https://127.0.0.1:$remotePort"
-        fun app(trainD: Boolean = true) = AppViewModel(Host(settings, pairing), emptyList(), trainB = true, trainD = trainD, clock = clock)
+        fun app(trainD: Boolean = true) = apps.keep(AppViewModel(Host(settings, pairing), emptyList(), trainB = true, trainD = trainD, clock = clock))
         val saved get() = SavedServers(settings)
         val key get() = saved.current!!
         val credential get() = saved.credential(key)
@@ -365,14 +366,13 @@ class HomeAwayTest {
         assertFalse(vm.playbackFailed(item, 30_000, PlaybackProblem.NETWORK))
     }
 
-    @Test fun theSearchBacksOffGivesUpAfterFiveMinutesAndTriesAgainWhenAsked() = world {
+    @Test fun theSearchGivesUpAfterFiveTriesAndLooksAgainOnReturn() = world {
         val vm = startedAtHome()
         pairing.unreachable += listOf(homePort, remotePort)
         vm.onForeground()
         waitFor("given up", { vm.seen() }) { vm.state.value.link == ServerLink.LOST && !vm.state.value.busy }
-        assertEquals(listOf(2L, 4, 8, 16, 32, 60, 60, 60, 58).map { it * 1_000 }, clock.pauses.toList())
-        assertEquals(5L * 60 * 1000, clock.elapsed())
-        assertEquals("client.remote.gaveUp", vm.state.value.error)
+        assertEquals(listOf(2L, 4, 8, 16).map { it * 1_000 }, clock.pauses.toList())
+        assertEquals("client.server.unable", vm.state.value.error)
         // Nothing goes on by itself, and the pairing stays.
         val tried = pairing.probes.size
         Thread.sleep(300)
@@ -380,7 +380,7 @@ class HomeAwayTest {
         assertNotNull(credential)
 
         pairing.unreachable -= remotePort
-        vm.retry()
+        vm.onForeground()
         vm.at(away)
     }
 
@@ -447,22 +447,25 @@ class HomeAwayTest {
         pairing.unreachable += listOf(homePort, remotePort)
         // A clock that waits for good: the search is still going.
         val still = object : AppClock by clock { override suspend fun pause(millis: Long) = kotlinx.coroutines.awaitCancellation() }
-        val vm = AppViewModel(Host(settings, pairing), emptyList(), trainB = true, trainD = true, clock = still)
+        val vm = apps.keep(AppViewModel(Host(settings, pairing), emptyList(), trainB = true, trainD = true, clock = still))
         waitFor("searching", { vm.seen() }) { vm.state.value.link == ServerLink.SEARCHING && vm.state.value.screen == Screen.Loading }
         vm.changeServer()
         waitFor("the servers", { vm.seen() }) { vm.state.value.screen == Screen.Servers && !vm.state.value.busy && vm.state.value.link == ServerLink.OK }
         assertFalse(vm.back())
     }
 
-    @Test fun withoutTrainDNothingIsAskedOrKept() = world {
+    @Test fun withoutTrainDNoSignedListIsAskedOrKept() = world {
         val vm = app(trainD = false)
         vm.shows("home")
         pairing.unreachable += homePort
         vm.onForeground()
-        waitFor("the failure", { vm.seen() }) { vm.state.value.error == "client.error.unreachable" && !vm.state.value.busy }
+        // Only the addresses the app met are tried: the one from outside is not known to it.
+        waitFor("given up", { vm.seen() }) { vm.state.value.link == ServerLink.LOST && !vm.state.value.busy }
         assertNull(saved.endpoints(key))
-        assertTrue(pairing.probes.isEmpty())
-        assertTrue(clock.pauses.isEmpty())
-        assertEquals(ServerLink.OK, vm.state.value.link)
+        assertTrue(pairing.probes.all { it.port == homePort }, pairing.probes.toString())
+        pairing.unreachable.clear()
+        vm.onForeground()
+        vm.at(home)
     }
+
 }
