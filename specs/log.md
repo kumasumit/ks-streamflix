@@ -1,5 +1,6 @@
 # 2026-12-01
 
+- [Progress](progress.md): the Pixel round on `66d87e0` and what is left for the owner’s hands.
 - [Progress](progress.md): the emulator re-check on `68c0a27` and the hand-test list.
 - [Progress](progress.md): moved to ks-utility `68c0a27` (TV subtitles clear a control bar of two rows).
 - [Progress](progress.md), [Phase 2 plan](plan-phase2.md): ks-utility `fae0a69` and the Mac self-update.

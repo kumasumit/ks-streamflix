@@ -27,13 +27,18 @@ On `dev`, on ks-utility `68c0a27` (untagged; its release workflow called at `@de
 
 **Not proven by this:** see the hand-test list below. **Not built:** TMDB’s logo (its official file is a download the owner must allow); the lists don’t show a song’s resume position; home-screen song cards show file names; a format a browser can’t play (ALAC) is not converted.
 
+### Pixel round, 2026-12-01 evening (`66d87e0`, DEV build [46577147314](https://github.com/kumasumit/ks-streamflix/actions/runs/46577147314))
+
+On the Pixel 11 beside production 1.3.1, with the installed Mac DEV 1.6.0 as the server (real DEV data; two Songs libraries added, one a test album made from the owner’s songs). **Passed:** TMDB posters; “The Vvaan” sought to 50%, back to 20%, on to 80%, and resumed; the app switcher and Home (sent as system keys) left a video paused; the notification shade paused it and it resumed; an album with the screen off, changing songs by itself, media keys, and the lock screen’s Next, Previous, Pause and Play; the song screen upright and sideways with a cover; an incoming call paused a song. **4K:** the four VP9 3840-wide music videos played and sought (no dropped frames in three, one frame and a 1 s gap after a seek in one), all **converted by the server to 1080p H.264** because the screen limits the height ([playback engine](playback-engine.md)); the Pixel’s 4K decoder was not exercised.
+
+**Seen, not changed:** the lock screen controls show no cover; a home card names an episode from its file although TMDB has the title (as in 1.5.1); the app does not follow a server to a new network address by itself; one song stopped 3 s after the app’s start, not repeated in four more starts (cause unknown). Test videos played during a phone call of the owner’s, because the call state was not checked first.
+
 ### Hand-test list for the owner (2026-12-01 evening)
 
-**Pixel**
-1. Play a video; swipe to the app switcher and come back: it stays paused. Same after Home. The notification shade pauses it and it resumes by itself. (The emulator showed this; the Pixel’s signal is unproven.)
-2. Play an album; turn the screen off for two songs, then use the lock screen’s Previous, Pause and Next. Unplug or disconnect headphones: it pauses.
-3. Leave a song playing for 15 minutes with the screen off (battery saving is not testable on an emulator); swipe the app away: the music stops.
-4. Open one of the MKV files that could not be sought: jump forward and back.
+**Pixel** (what only a hand can test)
+1. Play a video; swipe up and hold with a finger, then come back: it stays paused. Same after a swipe Home.
+2. Play a song and unplug or disconnect headphones: it pauses.
+3. Leave a song playing for 15 minutes with the screen off; swipe the app away: the music stops.
 
 **Google TV (Lumio)**
 1. Songs library with the remote: album, Play all, Previous and Next, repeat, Back to the same song; the remote’s play/pause key.
