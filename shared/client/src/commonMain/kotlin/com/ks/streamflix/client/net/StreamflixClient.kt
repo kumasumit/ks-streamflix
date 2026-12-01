@@ -12,6 +12,21 @@ import com.ks.streamflix.api.PhotoMonth
 import com.ks.streamflix.api.PhotoMonths
 import com.ks.streamflix.api.PhotoPage
 import com.ks.streamflix.api.PhotosApi
+import com.ks.streamflix.api.AlbumSongs
+import com.ks.streamflix.api.Playlist
+import com.ks.streamflix.api.PlaylistItems
+import com.ks.streamflix.api.PlaylistList
+import com.ks.streamflix.api.PlaylistName
+import com.ks.streamflix.api.PlaylistSongs
+import com.ks.streamflix.api.SongAlbum
+import com.ks.streamflix.api.SongAlbumList
+import com.ks.streamflix.api.SongArtist
+import com.ks.streamflix.api.SongArtistList
+import com.ks.streamflix.api.SongEntry
+import com.ks.streamflix.api.SongFolder
+import com.ks.streamflix.api.SongFolderList
+import com.ks.streamflix.api.SongPage
+import com.ks.streamflix.api.SongsApi
 import com.ks.streamflix.api.PlaybackDecision
 import com.ks.streamflix.api.PlaybackMarks
 import com.ks.streamflix.api.PlaybackMarksApi
@@ -141,7 +156,7 @@ class StreamflixClient(
         token = null
         profileSession = null
     }
-    suspend fun libraries(): List<Library> = get<LibraryList>("${ApiV1.LIBRARIES}?${ApiV1.WITH_PHOTOS}").libraries
+    suspend fun libraries(): List<Library> = get<LibraryList>("${ApiV1.LIBRARIES}?${ApiV1.WITH_PHOTOS}&${ApiV1.WITH_SONGS}").libraries
 
     // Pairing (specs/plan-phase1-security.md): the two J-PAKE steps; the crypto is the platform's.
     suspend fun pairStart(body: com.ks.streamflix.api.PairStart): com.ks.streamflix.api.PairStarted =
@@ -200,6 +215,21 @@ class StreamflixClient(
     suspend fun photoAlbums(): List<PhotoAlbum> = get<PhotoAlbumList>(PhotosApi.ALBUMS).albums
     suspend fun albumPhotos(albumId: Long, cursor: String? = null, limit: Int = PhotosApi.DEFAULT_LIMIT): PhotoPage =
         get(PhotosApi.albumPhotos(albumId) + query("cursor" to cursor, "limit" to limit.toString()))
+
+    // Plugin `songs` on the server.
+    suspend fun songAlbums(libraryId: Long): List<SongAlbum> = get<SongAlbumList>(SongsApi.ALBUMS + query("library" to libraryId.toString())).albums
+    suspend fun albumSongs(id: String): List<SongEntry> = get<AlbumSongs>(SongsApi.album(percentEncode(id))).songs
+    suspend fun songArtists(libraryId: Long): List<SongArtist> = get<SongArtistList>(SongsApi.ARTISTS + query("library" to libraryId.toString())).artists
+    suspend fun songs(libraryId: Long, artist: String? = null, folder: String? = null, offset: Int = 0): SongPage =
+        get(SongsApi.SONGS + query("library" to libraryId.toString(), "artist" to artist, "folder" to folder, "offset" to offset.toString()))
+    suspend fun songFolders(libraryId: Long): List<SongFolder> = get<SongFolderList>(SongsApi.FOLDERS + query("library" to libraryId.toString())).folders
+    suspend fun playlists(): List<Playlist> = get<PlaylistList>(SongsApi.PLAYLISTS).playlists
+    suspend fun createPlaylist(name: String): Playlist = send("POST", SongsApi.PLAYLISTS, ApiV1.json.encodeToString(PlaylistName(name)))
+    suspend fun deletePlaylist(id: Long) { raw("DELETE", SongsApi.playlist(id), null) }
+    suspend fun playlistSongs(id: Long): PlaylistSongs = get(SongsApi.playlistSongs(id))
+    suspend fun addToPlaylist(id: Long, itemId: Long): PlaylistSongs =
+        send("POST", SongsApi.playlistSongs(id), ApiV1.json.encodeToString(PlaylistItems(listOf(itemId))))
+    suspend fun removeFromPlaylist(id: Long, itemId: Long) { raw("DELETE", SongsApi.playlistSong(id, itemId), null) }
 
     private suspend inline fun <reified T> get(path: String): T = send("GET", path, null)
 

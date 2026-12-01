@@ -37,6 +37,7 @@ import com.ks.streamflix.client.plugin.AppUpdatePlugin
 import com.ks.streamflix.client.plugin.MediaInfoPlugin
 import com.ks.streamflix.client.plugin.MetadataPlugin
 import com.ks.streamflix.client.plugin.PhotosPlugin
+import com.ks.streamflix.client.plugin.SongsPlugin
 import com.ks.streamflix.client.plugin.PlaybackMarksPlugin
 import com.ks.streamflix.client.plugin.SubtitlesPlugin
 import com.ks.streamflix.client.plugin.TranscodePlugin
@@ -77,7 +78,7 @@ fun clientPlugins() = listOf(
     WatchStatePlugin(), MetadataPlugin(), MediaInfoPlugin(),
     // Subtitles first: the transcode plugin needs the subtitle choice (burn-in).
     SubtitlesPlugin(), TranscodePlugin(),
-    PhotosPlugin(), SearchPlugin(),
+    PhotosPlugin(), SongsPlugin(), SearchPlugin(),
     PlaybackMarksPlugin(),
 )
 

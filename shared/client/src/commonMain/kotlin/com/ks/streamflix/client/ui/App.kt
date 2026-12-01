@@ -856,7 +856,7 @@ private fun PosterCard(picture: Item, initial: String, title: String, detail: St
 }
 
 @Composable
-private fun ListRow(title: String, detail: String?, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun ListRow(title: String, detail: String?, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Column(
         modifier.fillMaxWidth().focusRing().border(1.dp, MaterialTheme.colorScheme.outline, CardShape).clickable(onClick = onClick).padding(12.dp),
     ) {

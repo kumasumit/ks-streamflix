@@ -37,6 +37,7 @@ import com.ks.streamflix.client.plugin.MediaInfoPlugin
 import com.ks.streamflix.client.plugin.MetadataPlugin
 import com.ks.streamflix.client.plugin.PhotosPlugin
 import com.ks.streamflix.client.plugin.PlaybackMarksPlugin
+import com.ks.streamflix.client.plugin.SongsPlugin
 import com.ks.streamflix.client.plugin.SubtitlesPlugin
 import com.ks.streamflix.client.plugin.TranscodePlugin
 import com.ks.streamflix.client.plugin.WatchStatePlugin
@@ -124,7 +125,7 @@ class MainActivity : ComponentActivity(), InUse {
                         WatchStatePlugin(), MetadataPlugin(), MediaInfoPlugin(),
                         // Subtitles first: the transcode plugin needs the subtitle choice (burn-in).
                         SubtitlesPlugin(), TranscodePlugin(),
-                        PhotosPlugin(), SearchPlugin(),
+                        PhotosPlugin(), SongsPlugin(), SearchPlugin(),
                         PlaybackMarksPlugin(),
                         AppUpdatePlugin(updates),
                         if (tv) WatchNextPlugin(TvWatchNextRow(app)) else null,
