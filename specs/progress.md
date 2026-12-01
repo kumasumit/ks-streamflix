@@ -21,7 +21,7 @@ Owner, 2026-12-01: the next DEV build is made on 2026-12-02, with all fixes in o
 
 **Open, not planned for that build:**
 - For ks-utility: in Fill the subtitle grows and crowds the seek bar.
-- A thin green line at the bottom right of the two 3840×2026 videos in TV screenshots (source frames clean; most likely the TV’s decoder; not confirmed by eye).
+- A thin green line at the bottom right of the two 3840×2026 videos in TV screenshots (source frames clean; most likely the TV’s decoder; not confirmed by eye). **To do 2026-12-02:** JaiPlayer, as the orchestrator reports, played KALYANI on the same TV with a 3840×2026 crop, no dropped frames and no line in three screenshots, so it may be StreamFlix’s own or intermittent. Compare StreamFlix’s SurfaceView for that file with JaiPlayer’s (`dumpsys SurfaceFlinger`: `sourceCrop`, `geomBufferSize`, `geomContentCrop`) and record the result; ks-utility’s `49b7c19` is reported to cover the bottom rows either way.
 - The phone’s lock screen shows no cover; a home card names an episode from its file; one unexplained pause on the Pixel (not repeated).
 - **Mac:** its window was not opened by hand (Songs library with real folders and Hindi names, “Fix match” with the real TMDB, the Settings screen’s last button, the film-library hint); the installed DEV app is still `66d87e0`; self-update can only be tried with the release after 1.6.0; the “Test album (covers)” library added to the DEV data for testing can be removed.
 - Hand checks left on the Pixel: finger swipes to the app switcher and Home, headphone unplug, 15 minutes with the screen off then swipe away.
