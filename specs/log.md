@@ -1,3 +1,7 @@
+# 2026-12-01
+
+- [Progress](progress.md), [Phase 2 plan](plan-phase2.md), [Songs and Photos](plan-songs-photos.md): phase 2 on `dev`: Songs, TMDB “Fix match”, leaving the player on Android.
+
 # 2026-11-30
 
 - [Progress](progress.md): 1.5.1 (Android, Google TV, macOS) and 1.5.2 (Windows, Beta) released.

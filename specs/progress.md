@@ -7,11 +7,26 @@ tags: [plan, progress, tracker]
 
 # Progress
 
-Updated 2026-11-30. How it is kept: KS-Suite [working method](https://github.com/kumasumit/ks-suite/blob/dev/specs/working-method.md#checkpoints).
+Updated 2026-12-01. How it is kept: KS-Suite [working method](https://github.com/kumasumit/ks-suite/blob/dev/specs/working-method.md#checkpoints).
+
+## Checkpoint, 2026-12-01: phase 2, the parts that don’t need ks-utility
+
+Built on `dev`, **in no DEV build yet, nothing released**:
+
+- **CI** runs for pushes to `dev` only.
+- **TMDB** ([Phase 2 plan](plan-phase2.md), items 3 and 5): “Fix match” page beside the TMDB settings (search, choose a title, or back to automatic); a TMDB id in a folder or file name (`Name [tmdbid-12345]`); a series is also chosen by the year its folder names, reading up to three pages of answers. The owner’s choices are in `matches.json` and in backups.
+- **Web dashboard:** a film library holding files named like episodes says to use a Series library.
+- **Desktop window:** Settings and Servers use the whole window (the last button was cut off). `PhotosFlowTest` waits up to 30 s.
+- **Songs** ([plan](plan-songs-photos.md)): library kind “Songs” (audio and music videos; apps and servers from before see no such library), server plugin `songs` (tags, albums, artists, songs, folders, covers, per-user playlists), screens on phone and TV, browser playback. Songs play on the current player: Previous, Next and the next song at a song’s end.
+- **Leaving the player on Android** (KS-Suite playback-ui U2g): after Home, the app switcher or anything that takes the app off the screen, the video stays paused; only the notification shade resumes it. The app switcher is told apart by Android’s `ACTION_CLOSE_SYSTEM_DIALOGS` (reasons `recentapps`, `homekey`), the same signal as JaiPlayer.
+
+**Checked:** `./gradlew check` with the flags off and with A to E on, `ks-suite-check --rehearsal`; phone emulator (API 36, gesture navigation): pairing, songs lists, an album playing on to the next song, shade pauses and resumes, volume key keeps playing, Recents and Home stay paused; Google TV emulator: songs with the remote, focus back on the song after Back. **Not checked:** the Pixel and the TV; 3-button navigation; the desktop window by eye; browser song playback in a real browser; “Fix match” against the real TMDB (tests use a stand-in).
+
+**Open:** songs on the shared player (U21: audio view, background play and notification, repeat) and the MKV seek fix and Sound panel wait for ks-utility’s phase 2 commit; TMDB’s logo (needs the official file, a download the owner allows); the Mac app installing its own updates (ks-utility); home-screen song cards show file names; lists don’t say a song’s resume position. **Next action:** pin ks-utility’s commit from the orchestrator, build the player items, then the DEV build and the owner’s test.
 
 ## Phase
 
-**Active, phase 1** (owner's authorization 2026-11-29: "yes, start Streamflix in two parts"; KS-Suite autonomous standard): server and security, no JaiPlayer change ([Phase 1 plan](plan-phase1-security.md), from the approved [architecture review](https://claude.ai/artifact/PK2iv4m18GzNCWxrhX4R1j)). Phase 2 (client playback on JaiPlayer's tagged module, desktop client players) waits for that tag. DEV 1.5.0 (player on JaiPlayer's module) stays on `dev`.
+**Phase 2** since 2026-12-01 (owner). Before it: **phase 1** (owner's authorization 2026-11-29: "yes, start Streamflix in two parts"; KS-Suite autonomous standard): server and security, no JaiPlayer change ([Phase 1 plan](plan-phase1-security.md), from the approved [architecture review](https://claude.ai/artifact/PK2iv4m18GzNCWxrhX4R1j)). Phase 2 (client playback on JaiPlayer's tagged module, desktop client players) waits for that tag. DEV 1.5.0 (player on JaiPlayer's module) stays on `dev`.
 
 ## Releases
 
@@ -151,7 +166,7 @@ Owner, once the Photos DEV build [46295761840](https://github.com/kumasumit/ks-s
 | Remote access (native and browser) | train 2D |
 | Browser playback from another device on the home network | in no train: the pages answer only on the server computer. **Question for the orchestrator** |
 | Photos: location and “Download original” in the apps; photo date and size when opened from the home screen | not yet built |
-| TMDB logo, same-named series match, hint for episodes in a Movies library | not yet built |
+| TMDB logo | not yet built; same-named series match and the Movies-library hint are on `dev` (2026-12-01) |
 | TV: Back returns to the row and button left, “See all” and far rows included | fixed 2026-11-30, checked on the TV emulator |
 
 **Train 2A so far (flag A):** the phone and TV player gets the paired server’s key and checks it on every request (sign-in header in place of a stream link, subtitles included); the device profile comes from the engine’s `capabilities()`; a format the device cannot play is asked for once more, converted (`PlaybackRequest.convert`); untrusted, refused and unreachable servers have their own messages. Checked with the flag off and on (module tests, desktop client tests) and on the TV emulator with the flag on: an AC-3 film direct with both audio tracks, an HEVC HDR file converted after the emulator’s decoder failed. Open in 2A: the message for older apps, and the open items of the entries below.
