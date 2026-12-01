@@ -62,7 +62,8 @@ class PhotosFlowTest {
     }
 
     private fun waitFor(what: String, condition: () -> Boolean) {
-        val end = System.currentTimeMillis() + 5_000
+        // Long for a slow CI runner (a Windows release run once timed out at 5 s); a pass is no slower.
+        val end = System.currentTimeMillis() + 30_000
         while (!condition()) {
             check(System.currentTimeMillis() < end) { "Timed out waiting for $what" }
             Thread.sleep(20)
