@@ -1,5 +1,7 @@
 # 2026-12-01
 
+- [Progress](progress.md): the TV round on `2a9312a` and what goes into the 2026-12-02 build.
+- [Reconnecting to a paired server](reconnect.md) (new), [Home and away](endpoints.md): a paired app finds its server at a new address; after five tries it offers to pair again.
 - [Progress](progress.md): the candidate moves to ks-utility `0d6f2df` (edge swipes are the system’s).
 - [Progress](progress.md): the candidate moves to ks-utility `34f59e9` (one audio track names no language).
 - [Progress](progress.md): the Pixel round on `66d87e0` and what is left for the owner’s hands.

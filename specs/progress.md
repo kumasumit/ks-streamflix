@@ -9,6 +9,23 @@ tags: [plan, progress, tracker]
 
 Updated 2026-12-01. How it is kept: KS-Suite [working method](https://github.com/kumasumit/ks-suite/blob/dev/specs/working-method.md#checkpoints).
 
+## Checkpoint, 2026-12-01 evening: next build 2026-12-02
+
+Owner, 2026-12-01: the next DEV build is made on 2026-12-02, with all fixes in one build. On `dev` after the candidate `2a9312a` there is code **in no DEV build and on no device**.
+
+**Going into that build:**
+1. **Reconnect** ([spec](reconnect.md), done on `dev`, automated tests only): a paired app finds its server at a new address over the pinned key; after five tries it shows “Unable to connect to *server name*. Pair again with PIN.”; a revoked device goes straight to pairing.
+2. **ks-utility’s one batch commit** (not sent yet): pin it once and remove StreamFlix’s own Fit button, so the shared Fit/Fill button is the only one.
+
+**TV round on `2a9312a` (Lumio, Google TV DEV build [46688517282](https://github.com/kumasumit/ks-streamflix/actions/runs/46688517282), server: the Mac’s installed DEV `66d87e0`), passed:** pairing by PIN; Home leaves a film paused; the remote’s play/pause; “The Vvaan” sought, 50 minutes ahead included; the subtitle above the seek bar; the Sound panel; “Audio · 1 track”; a 5.1 AAC film on the TV’s speakers (no external surround system tried); songs with Play/Pause, Next, Previous, repeat and Back to the same row; the four 4K music videos played at 3840 wide by `c2.mtk.vp9.decoder`, no dropped frames, not converted. Fit/Fill is there for films and music videos.
+
+**Open, not planned for that build:**
+- For ks-utility: in Fill the subtitle grows and crowds the seek bar.
+- A thin green line at the bottom right of the two 3840×2026 videos in TV screenshots (source frames clean; most likely the TV’s decoder; not confirmed by eye).
+- The phone’s lock screen shows no cover; a home card names an episode from its file; one unexplained pause on the Pixel (not repeated).
+- **Mac:** its window was not opened by hand (Songs library with real folders and Hindi names, “Fix match” with the real TMDB, the Settings screen’s last button, the film-library hint); the installed DEV app is still `66d87e0`; self-update can only be tried with the release after 1.6.0; the “Test album (covers)” library added to the DEV data for testing can be removed.
+- Hand checks left on the Pixel: finger swipes to the app switcher and Home, headphone unplug, 15 minutes with the screen off then swipe away.
+
 ## Checkpoint, 2026-12-01: the phase 2 candidate for 1.6.0
 
 On `dev`, on ks-utility `68c0a27` (untagged; its release workflow called at `@dev`), **nothing released, nothing tagged**. The DEV build and the open release pull request carry the exact commit. Before a release: the owner’s hand test and approval, ks-utility tagged, the pin and the caller moved to the tag and `@main`.
