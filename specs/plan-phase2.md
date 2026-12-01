@@ -129,7 +129,7 @@ The owner: everything found tonight that isn’t a phase 1 fix is built after to
 6. **The Mac app installs its own updates** (owner, 2026-11-30): after the download is checked, the app replaces itself and opens again, with no dragging into Applications. Belongs in ks-utility’s desktop installer. Decided (owner, 2026-11-30): the app stays unsigned; macOS’s check applies to the first install only, and an update installed from within the app removes it (“the check should only be there for first time, next time, remove the check when it updates from within the app”).
 7. **Make `PhotosFlowTest`’s waits robust on slow runners** (a timeout stopped the first Windows 1.5.2 release attempt on 2026-11-30).
 
-State on `dev`, 2026-12-01 ([Progress](progress.md)): item 1 built except what needs the shared player (U21); item 2 waits for ks-utility; item 3 built except the TMDB logo; items 5 and 7 built; item 6 not started.
+State on `dev`, 2026-12-01 ([Progress](progress.md)): items 1, 2, 5 and 7 built; item 3 built except the TMDB logo; item 6 waits for ks-utility.
 
 ## Not in phase 2
 

@@ -9,20 +9,42 @@ tags: [plan, progress, tracker]
 
 Updated 2026-12-01. How it is kept: KS-Suite [working method](https://github.com/kumasumit/ks-suite/blob/dev/specs/working-method.md#checkpoints).
 
-## Checkpoint, 2026-12-01: phase 2, the parts that don’t need ks-utility
+## Checkpoint, 2026-12-01: the phase 2 candidate for 1.6.0
 
-Built on `dev`, **in no DEV build yet, nothing released**:
+On `dev`, on ks-utility `2005638` (untagged; its release workflow called at `@dev`), **nothing released, nothing tagged**. The DEV build and the open release pull request carry the exact commit. Before a release: the owner’s hand test and approval, ks-utility tagged, the pin and the caller moved to the tag and `@main`.
 
-- **CI** runs for pushes to `dev` only.
-- **TMDB** ([Phase 2 plan](plan-phase2.md), items 3 and 5): “Fix match” page beside the TMDB settings (search, choose a title, or back to automatic); a TMDB id in a folder or file name (`Name [tmdbid-12345]`); a series is also chosen by the year its folder names, reading up to three pages of answers. The owner’s choices are in `matches.json` and in backups.
-- **Web dashboard:** a film library holding files named like episodes says to use a Series library.
-- **Desktop window:** Settings and Servers use the whole window (the last button was cut off). `PhotosFlowTest` waits up to 30 s.
-- **Songs** ([plan](plan-songs-photos.md)): library kind “Songs” (audio and music videos; apps and servers from before see no such library), server plugin `songs` (tags, albums, artists, songs, folders, covers, per-user playlists), screens on phone and TV, browser playback. Songs play on the current player: Previous, Next and the next song at a song’s end.
-- **Leaving the player on Android** (KS-Suite playback-ui U2g): after Home, the app switcher or anything that takes the app off the screen, the video stays paused; only the notification shade resumes it. The app switcher is told apart by Android’s `ACTION_CLOSE_SYSTEM_DIALOGS` (reasons `recentapps`, `homekey`), the same signal as JaiPlayer.
+**In it:**
+- **Songs** ([plan](plan-songs-photos.md)): a library kind “Songs” (audio and music videos; apps and servers from before see none), albums, artists, songs, folders, covers, each user’s playlists, browser playback. On phone and TV they play on the shared player: cover, artist and album, the queue, Previous and Next, repeat (off, all, one), Shuffle on the lists. **Phone:** songs go on with the screen off or the app hidden, with notification, lock-screen and headset controls.
+- **TMDB:** a “Fix match” page; a TMDB id in a folder or file name; a series also chosen by its folder’s year, from up to three pages of answers. A film library with files named like episodes says to use a Series library.
+- **Leaving a video on Android** (U2g): after Home, the app switcher or anything that takes the app off the screen it stays paused; only the notification shade resumes. The switcher is told by Android’s `ACTION_CLOSE_SYSTEM_DIALOGS` (`recentapps`, `homekey`), as in JaiPlayer.
+- **From ks-utility:** MKV files with a chained SeekHead can be sought; a video that can’t be sought says so; the TV Sound panel’s overlap.
+- Desktop window: Settings uses the whole window. CI runs for pushes to `dev` only.
 
-**Checked:** `./gradlew check` with the flags off and with A to E on, `ks-suite-check --rehearsal`; phone emulator (API 36, gesture navigation): pairing, songs lists, an album playing on to the next song, shade pauses and resumes, volume key keeps playing, Recents and Home stay paused; Google TV emulator: songs with the remote, focus back on the song after Back. **Not checked:** the Pixel and the TV; 3-button navigation; the desktop window by eye; browser song playback in a real browser; “Fix match” against the real TMDB (tests use a stand-in).
+**Checked (automated and emulators, 2026-12-01):** `./gradlew check` (flags off; A to E on before the player work), `ks-suite-check --rehearsal`. **Phone emulator** (API 36, gesture navigation): songs through an album with the app hidden and the screen off, media keys, the media notification, the end of the queue ending the service; shade, volume key, Recents and Home on a video. **Google TV, 55 inch:** pairing, films, a chained-SeekHead MKV sought, an MKV without an index saying it can’t be skipped, a series moving to its next episode, focus on return, photos, songs with the remote (queue, Previous, repeat one). **Google TV, 32, 43, 50, 65, 75, 85 and 100 inch:** home, songs list, album, song player, episode page and player, Home pausing the video, Settings (not captured at 43 inch); no crash. The 85 inch emulator had been left with a density override; it was reset and that size run again. **Mac:** the packaged 1.6.0 DEV app started headless: songs, covers, direct song playback, bundled FFmpeg, “Fix match” page; browser pages on the development server, a song playing in the browser.
 
-**Open:** songs on the shared player (U21: audio view, background play and notification, repeat) and the MKV seek fix and Sound panel wait for ks-utility’s phase 2 commit; TMDB’s logo (needs the official file, a download the owner allows); the Mac app installing its own updates (ks-utility); home-screen song cards show file names; lists don’t say a song’s resume position. **Next action:** pin ks-utility’s commit from the orchestrator, build the player items, then the DEV build and the owner’s test.
+**Not proven by this:** see the hand-test list below. **Not built:** TMDB’s logo (its official file is a download the owner must allow); the Mac app installing its own updates (waits for ks-utility); the lists don’t show a song’s resume position; home-screen song cards show file names; a format a browser can’t play (ALAC) is not converted.
+
+### Hand-test list for the owner (2026-12-01 evening)
+
+**Pixel**
+1. Play a video; swipe to the app switcher and come back: it stays paused. Same after Home. The notification shade pauses it and it resumes by itself. (The emulator showed this; the Pixel’s signal is unproven.)
+2. Play an album; turn the screen off for two songs, then use the lock screen’s Previous, Pause and Next. Unplug or disconnect headphones: it pauses.
+3. Leave a song playing for 15 minutes with the screen off (battery saving is not testable on an emulator); swipe the app away: the music stops.
+4. Open one of the MKV files that could not be sought: jump forward and back.
+
+**Google TV (Lumio)**
+1. Songs library with the remote: album, Play all, Previous and Next, repeat, Back to the same song; the remote’s play/pause key.
+2. One of the MKV files that could not be sought: seek.
+3. During a video press Home and return: paused. The Sound panel’s Auto line and hint don’t overlap.
+4. A film with real surround sound still plays as before.
+
+**Mac**
+1. Add your real music folder as a Songs library: albums, artists, covers, Hindi names; play a song in the browser.
+2. TMDB settings → Fix match → choose the right “Love”; its posters change in the apps. (Tests used a stand-in for TMDB.)
+3. The app’s Settings screen shows its last button; the film-library hint appears for a folder of episodes.
+4. The window itself was not opened in tonight’s tests.
+
+**Windows** is Beta: CI only.
 
 ## Phase
 

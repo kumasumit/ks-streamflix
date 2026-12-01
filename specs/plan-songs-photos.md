@@ -9,7 +9,7 @@ tags: [plan, photos, songs, music, libraries]
 
 **Status:** approved by the owner, 2026-11-29 ("Approve as recommended"). **Photos is part of phase 1** (owner, 2026-11-29: "Add to phase 1"), on the phone, Google TV and the browser on the server computer; the desktop client's Photos screens come with phase 2's desktop clients. **Songs** is in the DEV build after the 2026-11-30 release, not after phase 2 (owner, 2026-11-30: “Fixes only tonight”). Made by Claude Opus 5.5 · medium effort in the KS-Suite orchestrator session. The page view is the "Songs & Photos" tab of the [Streamflix Progress Review](https://claude.ai/artifact/RKGJjsGiZkgV9PywCQCygR).
 
-**Songs, built on `dev` 2026-12-01:** the server plugin, the browser pages’ playback, and the apps’ albums, artists, songs, folders and playlists, playing on the current player. Not built: SP10’s audio view, queue controls beyond Previous, Next and Shuffle (repeat), background play, notification and media keys (they follow the shared player, U21), and conversion to AAC for formats a client can’t play.
+**Songs, built on `dev` 2026-12-01** ([Progress](progress.md)): the server plugin, browser playback, the apps’ lists and playlists, and playback on the shared player with queue, repeat, Shuffle from the lists and, on the phone, background play with media controls. Not built: conversion for formats a client can’t play, the TV keeping music on its home screen, desktop media keys.
 
 ## Library kinds
 
