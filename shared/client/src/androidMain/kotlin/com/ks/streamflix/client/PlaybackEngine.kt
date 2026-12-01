@@ -39,6 +39,9 @@ interface PlaybackEngine {
     /** The current position, read now (the state is updated about twice a second). */
     val positionMs: Long
 
+    /** Keeps the processor and Wi-Fi awake while playing with the screen off ([on]: a song on the phone). */
+    fun stayAwake(on: Boolean) {}
+
     /** The video in [modifier]'s space: whole (bars where its shape differs), or filling it with the edges cut off ([fill]). */
     @Composable
     fun VideoSurface(modifier: Modifier, fill: Boolean)

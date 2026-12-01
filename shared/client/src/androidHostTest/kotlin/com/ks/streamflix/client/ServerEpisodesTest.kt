@@ -44,6 +44,17 @@ class ServerEpisodesTest {
         assertEquals(emptyList(), navigatorProblems(navigator))
     }
 
+    @Test fun aSongHasItsQueueEvenAloneAndRepeatOneHoldsIt() {
+        val song = Item(7, 1, ItemKind.SONG, "Dawn", size = 1, container = "mp3")
+        val request = PlayRequest("https://server/7", emptyMap(), "Dawn", 0, item = song, episodes = listOf(song), songs = mapOf(7L to SongInfo("Asha", "Morning")))
+        val shown = episodesOf(request, { null })!!.current!!
+        assertEquals("Asha" to "Morning", shown.song?.artist to shown.song?.album)
+        val episodes = ServerEpisodes().apply { show(request) }
+        assertEquals(true, episodes.settings().playNextAutomatically)
+        episodes.repeatOne = true
+        assertEquals(false, episodes.settings().playNextAutomatically)
+    }
+
     @Test fun theFirstAndLastEpisodesHaveOneNeighbourAndAFilmNone() {
         assertNull(episodesOf(request(1), { null })!!.previous)
         assertNull(episodesOf(request(3), { null })!!.next)

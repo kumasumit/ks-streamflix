@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import com.ks.streamflix.api.DeviceProfile
 import com.ks.streamflix.api.DiscoveryApi
 import com.ks.streamflix.api.Item
+import com.ks.streamflix.api.ItemKind
 import com.ks.streamflix.client.net.HttpTransport
 import com.ks.streamflix.client.playback.PlayGuide
 import com.ks.streamflix.client.playback.Viewer
@@ -102,12 +103,23 @@ data class PlayRequest(
     val embeddedSubtitle: EmbeddedSubtitle? = null,
     /** The video itself. */
     val item: Item? = null,
-    /** For an episode: those that follow one another around it, itself included, in order. */
+    /**
+     * For an episode: those that follow one another around it, itself included, in order. For a
+     * song: the queue it was started from (itself alone without one).
+     */
     val episodes: List<Item> = emptyList(),
+    /** What the queued songs' tags say, by item. */
+    val songs: Map<Long, SongInfo> = emptyMap(),
 ) {
     val previous: Item? get() = episodes.getOrNull(episodes.indexOfFirst { it.id == item?.id } - 1)
     val next: Item? get() = episodes.indexOfFirst { it.id == item?.id }.let { at -> if (at < 0) null else episodes.getOrNull(at + 1) }
 }
+
+/** A song's artist and album, for the player. */
+data class SongInfo(val artist: String? = null, val album: String? = null)
+
+/** A song or a music video: it plays with the song controls. */
+val Item.isSong: Boolean get() = kind == ItemKind.SONG || kind == ItemKind.MUSIC_VIDEO
 
 /** Why the built-in player could not play. */
 enum class PlaybackProblem {

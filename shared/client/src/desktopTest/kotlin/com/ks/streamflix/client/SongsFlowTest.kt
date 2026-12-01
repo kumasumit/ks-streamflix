@@ -79,18 +79,16 @@ class SongsFlowTest {
         waitFor("songs") { album.songs.songs?.size == 3 }
         assertEquals(listOf("Wake", "Dawn", "Rain"), album.songs.queue().map { it.title })
 
-        // The player gets the album: Previous and Next move through it, and a song's end leads on.
+        // The player gets the album as its queue: Previous, Next and any song of it.
         val (wake, dawn, rain) = album.songs.queue()
         album.songs.play(vm, dawn.id)
         waitFor("playing") { vm.playing()?.item?.id == dawn.id }
         assertEquals(wake.id to rain.id, vm.playing()!!.request.previous?.id to vm.playing()!!.request.next?.id)
-        vm.playbackStopped(dawn, 60_000, 60_000)
+        assertEquals(3, vm.playing()!!.request.songs.size)
+        vm.skipTo(dawn, rain, 20_000, 20_000, watched = true)
         waitFor("the next song") { vm.playing()?.item?.id == rain.id }
-        // The last song's end leaves the player; so does leaving a song half way.
-        vm.playbackStopped(rain, 60_000, 60_000)
-        waitFor("back on the album") { vm.page() == album }
-        album.songs.play(vm, wake.id)
-        waitFor("playing again") { vm.playing()?.item?.id == wake.id }
+        vm.skipTo(rain, wake, 1_000, 20_000)
+        waitFor("a song chosen in the list") { vm.playing()?.item?.id == wake.id }
         vm.playbackStopped(wake, 10_000, 60_000)
         assertEquals(album, vm.page())
         vm.back()

@@ -1,5 +1,7 @@
 package com.ks.streamflix.client.ui
 
+import com.ks.streamflix.client.isSong
+import com.ks.streamflix.client.SongInfo
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ks.streamflix.api.Flags
@@ -137,9 +139,6 @@ data class UiState(
     val link: ServerLink = ServerLink.OK,
 )
 
-/** A song left this close to its end was played to the end. */
-private const val SONG_END_MS = 1_000L
-
 /** The apps' state and navigation: one-way data flow, the screens only read [state] and call these functions. */
 class AppViewModel(
     val host: PlatformHost,
@@ -181,8 +180,9 @@ class AppViewModel(
     val keepsSeveralServers: Boolean get() = servers != null
     /** What had the focus on each saved server's screens, while another one is shown. */
     private val focusOn = mutableMapOf<String, Map<String, Long>>()
-    /** The songs the player's Previous and Next move through, as [playQueue] was given them. */
+    /** The songs the player moves through, and what their tags say, as [playQueue] was given them. */
     private var queue: List<Item> = emptyList()
+    private var queueInfo: Map<Long, SongInfo> = emptyMap()
     /** Where playback just stopped, being saved. */
     private var saving: Job? = null
     /** Tells copies of a moved server apart (phase 2, train C, in the apps that pair); null: nothing to tell. */
@@ -1238,23 +1238,16 @@ class AppViewModel(
     /** Plays [item] from [startMs]: in the app's own player, or in another player through a stream link. */
     /**
      * Plays the song [item] where it stopped, with [songs] (an album, a folder, a playlist) as the
-     * player's Previous and Next; at a song's end the one after it follows.
+     * player's queue; [info] is what their tags say.
      */
-    fun playQueue(item: Item, songs: List<Item>) {
+    fun playQueue(item: Item, songs: List<Item>, info: Map<Long, SongInfo> = emptyMap()) {
         val c = client ?: return
         queue = songs
+        queueInfo = info
         viewModelScope.launch {
             val resume = plugins.resumeProviders.firstNotNullOfOrNull { runCatching { it(c, item) }.getOrNull() }
             if (client === c) play(item, resume?.coerceAtLeast(0) ?: 0)
         }
-    }
-
-    /** The song after [item] in the queue, when [item] was played to its end. */
-    private fun songAfter(item: Item, positionMs: Long, durationMs: Long): Item? {
-        if (item.kind != ItemKind.SONG && item.kind != ItemKind.MUSIC_VIDEO) return null
-        if (durationMs <= 0 || positionMs < durationMs - SONG_END_MS) return null
-        val at = queue.indexOfFirst { it.id == item.id }
-        return if (at < 0) null else queue.drop(at + 1).firstOrNull { it.available }
     }
 
     fun play(item: Item, startMs: Long = 0) {
@@ -1280,7 +1273,11 @@ class AppViewModel(
         // A decorator may refuse with a reason the user should see (the server is busy, no FFmpeg).
         plugins.playDecorators.forEach { d -> request = d(c, item, request) }
         request = request.copy(item = item)
-        if (host.hasPlayer && queue.any { it.id == item.id }) request = request.copy(episodes = queue)
+        if (host.hasPlayer && item.isSong) {
+            // The player knows a song by its queue, even one of a single song.
+            val songs = queue.takeIf { all -> all.any { it.id == item.id } }
+            request = request.copy(episodes = songs ?: listOf(item), songs = if (songs == null) emptyMap() else queueInfo)
+        }
         // For the player's Previous and Next. Without the list the video still plays.
         if (host.hasPlayer && item.kind == ItemKind.EPISODE) {
             val items = try { c.items(item.libraryId) } catch (e: ApiException) { emptyList() }
@@ -1379,7 +1376,8 @@ class AppViewModel(
         val c = client ?: return
         val playing = _state.value.screen as? Screen.Playing ?: return
         if (playing.item.id != item.id || leaving === playing) return
-        if (to != playing.request.previous && to != playing.request.next) return
+        // The one before or after, or one chosen in the player's list.
+        if (to.id == item.id || playing.request.episodes.none { it.id == to.id }) return
         leaving = playing
         unattended = 0
         work {
@@ -1450,7 +1448,6 @@ class AppViewModel(
         // Left while the next episode was being prepared: this one is already saved.
         val moving = leaving?.let { it === _state.value.screen } == true
         if (moving) job?.cancel()
-        val following = if (moving) null else songAfter(item, positionMs, durationMs)
         back()
         if (moving) {
             viewModelScope.launch { loadResume(c, item) }
@@ -1460,7 +1457,6 @@ class AppViewModel(
         saving = viewModelScope.launch {
             plugins.playbackListeners.forEach { runCatching { it.stopped(c, item, positionMs, durationMs) } }
             loadResume(c, item)
-            if (following != null && client === c) play(following, 0)
         }
     }
 

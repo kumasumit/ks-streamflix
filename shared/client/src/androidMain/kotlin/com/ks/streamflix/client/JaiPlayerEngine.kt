@@ -103,6 +103,11 @@ class JaiPlayerEngine(private val context: Context, private val detailed: Boolea
         }
     }
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    override fun stayAwake(on: Boolean) {
+        engine.player.setWakeMode(if (on) androidx.media3.common.C.WAKE_MODE_NETWORK else androidx.media3.common.C.WAKE_MODE_NONE)
+    }
+
     /** The audio chosen for the video that is open; null: the engine's own choice. */
     private var chosenAudio: Int? = null
 

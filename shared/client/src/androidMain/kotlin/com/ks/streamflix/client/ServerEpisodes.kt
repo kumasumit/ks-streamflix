@@ -10,6 +10,7 @@ import com.ks.utility.playbackui.ExternalSubtitle as OutsideSubtitle
 import com.ks.utility.playbackui.MarkKind
 import com.ks.utility.playbackui.PlaybackMark
 import com.ks.utility.playbackui.PlaybackMarks
+import com.ks.utility.playbackui.SongDetails
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,6 +35,9 @@ class ServerEpisodes {
 
     /** The name the screen knows the video playing by: the episode's, else its address. */
     val currentId: String? get() = list.value?.current?.id ?: request?.url
+
+    /** The song playing is asked to be repeated: the list does not move on by itself. */
+    var repeatOne = false
 
     fun show(request: PlayRequest) {
         this.request = request
@@ -63,15 +67,25 @@ class ServerEpisodes {
 
     fun settings() = EpisodeSettings(
         skipAutomatically = request?.guide?.autoSkipIntro ?: false,
-        playNextAutomatically = request?.guide?.autoPlayNext ?: true,
+        playNextAutomatically = if (request?.item?.isSong == true) !repeatOne else request?.guide?.autoPlayNext ?: true,
     )
 }
 
-/** The episodes around the one playing; null for anything but an episode with another beside it. */
+/**
+ * The episodes around the one playing, or the queue of the song playing; null for anything but a
+ * song, or an episode with another beside it.
+ */
 fun episodesOf(request: PlayRequest, detail: (Item) -> String?): EpisodeList? {
     val at = request.episodes.indexOfFirst { it.id == request.item?.id }
-    if (at < 0 || request.episodes.size < 2) return null
-    return EpisodeList(request.episodes.map { EpisodeItem(it.id.toString(), it.title, detail(it)) }, at)
+    if (at < 0 || (request.episodes.size < 2 && request.item?.isSong != true)) return null
+    return EpisodeList(
+        request.episodes.map { item ->
+            if (!item.isSong) return@map EpisodeItem(item.id.toString(), item.title, detail(item))
+            val info = request.songs[item.id]
+            EpisodeItem(item.id.toString(), item.title, info?.artist, song = SongDetails(info?.artist, info?.album))
+        },
+        at,
+    )
 }
 
 /** The server's marks of the video (phase 2, train A); none without them. */

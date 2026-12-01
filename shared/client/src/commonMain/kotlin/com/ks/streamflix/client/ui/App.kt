@@ -1,5 +1,9 @@
 package com.ks.streamflix.client.ui
 
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.Flow
+import com.ks.streamflix.client.PlayRequest
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.FlowRow
 import com.ks.streamflix.client.playback.LocalPlayerJumps
@@ -171,6 +175,12 @@ import org.jetbrains.compose.resources.stringResource
 /** Loads the picture for an item's card at a width in pixels (from the plugins); null shows the initial. */
 val LocalCardImage = staticCompositionLocalOf<suspend (Item, Int) -> ImageBitmap?> { { _, _ -> null } }
 
+/**
+ * What the player is asked to play, as it changes. A player that goes on while the app is hidden
+ * (songs on the phone) reads it here: the screen is not drawn again until the app is back.
+ */
+val LocalPlayRequests = staticCompositionLocalOf<Flow<PlayRequest>?> { null }
+
 /** The whole app, for every platform. [header] is shown above the screens (the desktop's server card). */
 @Composable
 fun StreamflixApp(vm: AppViewModel, header: @Composable () -> Unit = {}) {
@@ -190,7 +200,8 @@ fun StreamflixApp(vm: AppViewModel, header: @Composable () -> Unit = {}) {
                     // unless the host’s player stays and opens it itself.
                     key(if (host.keepsPlayer) Unit else screen.request) {
                         val jumps = PlayerJumps { to, p, d, watched -> vm.skipTo(screen.item, to, p, d, watched) }
-                        CompositionLocalProvider(LocalPlayerJumps provides jumps) {
+                        val requests = remember(vm) { vm.state.mapNotNull { (it.screen as? Screen.Playing)?.request }.distinctUntilChanged() }
+                        CompositionLocalProvider(LocalPlayerJumps provides jumps, LocalPlayRequests provides requests) {
                             host.Player(
                                 screen.request,
                                 onProgress = { p, d -> vm.playbackProgress(screen.item, p, d) },

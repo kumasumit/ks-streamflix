@@ -67,8 +67,6 @@ jobs:
       # Added to the release notes; Windows is labelled Beta there (specs/constraints.md).
       known-limits: |
         windows: Without an NVIDIA or AMD graphics card, video conversion may run in software (slower); Intel Quick Sync is not used.
-        android: On Android and Google TV, some MKV files whose seek index is in a second SeekHead play but can't be jumped through; fixed in the next update.
-        google-tv: On Android and Google TV, some MKV files whose seek index is in a second SeekHead play but can't be jumped through; fixed in the next update.
     secrets:
       # A tag signs with the suite's key; a manual run (the DEV build) with the DEV key only.
       KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}

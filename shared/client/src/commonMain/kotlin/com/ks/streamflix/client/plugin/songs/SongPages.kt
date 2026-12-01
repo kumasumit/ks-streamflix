@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewModelScope
 import com.ks.streamflix.api.Library
 import com.ks.streamflix.api.SongEntry
+import com.ks.streamflix.client.SongInfo
 import com.ks.streamflix.client.net.ApiException
 import com.ks.streamflix.client.net.StreamflixClient
 import com.ks.streamflix.client.plugin.PluginPage
@@ -304,7 +305,8 @@ class SongList(private val fetch: suspend (StreamflixClient, Int) -> Pair<List<S
     fun play(vm: AppViewModel, itemId: Long? = null, shuffled: Boolean = false) {
         val queue = queue().let { if (shuffled) it.shuffled() else it }
         val first = if (itemId == null) queue.firstOrNull() else queue.firstOrNull { it.id == itemId }
-        if (first != null) vm.playQueue(first, queue)
+        val info = songs.orEmpty().associate { it.item.id to SongInfo(it.artist, it.album) }
+        if (first != null) vm.playQueue(first, queue, info)
     }
 
     /**

@@ -1,5 +1,24 @@
 package com.ks.streamflix.client
 
+import org.jetbrains.compose.resources.StringResource
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collectLatest
+import com.ks.streamflix.client.ui.LocalPlayRequests
+import com.ks.streamflix.client.ui.LocalCardImage
+import com.ks.streamflix.client.resources.client_player_repeat_one
+import com.ks.streamflix.client.resources.client_player_repeat_off
+import com.ks.streamflix.client.resources.client_player_repeat_all
+import com.ks.streamflix.client.resources.client_player_previous_song
+import com.ks.streamflix.client.resources.client_player_next_song
+import com.ks.streamflix.api.ItemKind
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.draw.alpha
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.produceState
+import androidx.compose.foundation.Image
 import android.os.Build
 import android.content.IntentFilter
 import android.content.Intent
@@ -132,10 +151,13 @@ fun PlayerScreen(
         )
     }
 
+    val appContext = LocalContext.current.applicationContext
+
     fun exit() {
         if (exited) return
         exited = true
         // At once: a hidden app does not redraw, so the screen may stay a while.
+        PlaybackService.stop(appContext)
         media?.close()
         val at = engine.positionMs
         val length = engine.state.value.durationMs
@@ -144,7 +166,13 @@ fun PlayerScreen(
         leave(at, length)
     }
 
-    LaunchedEffect(request) {
+    // A song on the phone goes on when the app is hidden; a video and a TV do not.
+    var current by remember { mutableStateOf(request) }
+    fun playsHidden() = !isTv && current.item?.kind == ItemKind.SONG
+    var repeat by remember { mutableStateOf(Repeat.Off) }
+
+    suspend fun load(request: PlayRequest) {
+        current = request
         val sameItem = episodes.request?.item?.id != null && episodes.request?.item?.id == request.item?.id
         // What is heard and read now carries over to the video that takes this one's place.
         val chosen = if (episodes.request == null) null else chosenTracks(engine.shared.state.value)
@@ -174,7 +202,7 @@ fun PlayerScreen(
                 inFile?.trackIn(opened.subtitleTracks)?.let { engine.shared.selectSubtitleTrack(it); chosenInFile = true }
             }
         }
-        val subtitle = request.subtitle?.takeUnless { chosenInFile } ?: return@LaunchedEffect
+        val subtitle = request.subtitle?.takeUnless { chosenInFile } ?: return
         if (sameItem || inFile != null) {
             engine.shared.addSubtitle(subtitle.url)
         } else {
@@ -183,10 +211,16 @@ fun PlayerScreen(
         }
     }
 
+    // Read as the app asks, not as the screen is drawn: the next song loads while the app is hidden.
+    val asked = LocalPlayRequests.current
+    val given by rememberUpdatedState(request)
+    LaunchedEffect(engine, asked) { (asked ?: snapshotFlow { given }).collectLatest { load(it) } }
+
     val state by engine.state.collectAsState()
     val shown by holder.state.collectAsState()
     DisposableEffect(engine) { onDispose { engine.release() } }
-    FullScreen(keepOn = state.playing)
+    // A song's screen may turn off: it plays on.
+    FullScreen(keepOn = state.playing && !(!isTv && current.item?.kind == ItemKind.SONG))
     // The shared screen answers Android’s Back (a list closes, the controls go, or it sends Close).
     // While it is not shown (the wait for a conversion), Back leaves the player here.
     BackHandler(enabled = retrying) { exit() }
@@ -202,7 +236,7 @@ fun PlayerScreen(
     DisposableEffect(brightness) { onDispose { brightness?.restore() } }
     val smallWindow = system && !isTv
     fun leftApp() {
-        if (exited) return
+        if (exited || playsHidden()) return
         val now = engine.state.value
         away.left(wasPlaying = now.playing || now.buffering, fromSmallWindow = host?.isInPictureInPictureMode == true)
         holder.onEvent(PlayerEvent.Background)
@@ -210,7 +244,6 @@ fun PlayerScreen(
     LifecycleEventEffect(if (smallWindow) Lifecycle.Event.ON_STOP else Lifecycle.Event.ON_PAUSE) { leftApp() }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { away.stopped() }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (!exited) away.returned() }
-    val appContext = LocalContext.current.applicationContext
     DisposableEffect(appContext, away) {
         val receiver = onHomeOrRecents(appContext, away::switchedAway)
         onDispose { appContext.unregisterReceiver(receiver) }
@@ -226,11 +259,35 @@ fun PlayerScreen(
     // Collected, not drawn: a video that finishes loading after the app was left waits too.
     LaunchedEffect(engine) { engine.state.collect { if (!exited) away.playingChanged(it.playing) } }
 
-    // A video with nothing after it, or whose credits were being watched to the end, closes the player.
-    LaunchedEffect(state.ended, shown.nextEpisode == null) {
-        if (!state.ended || shown.nextEpisode != null) return@LaunchedEffect
-        delay(END_WAIT_MS)
-        if (engine.state.value.ended && !switching && !holder.state.value.askStillWatching) exit()
+    // A video with nothing after it, or whose credits were being watched to the end, closes the
+    // player; a song may repeat. Collected, not drawn: songs end while the app is hidden.
+    LaunchedEffect(engine) {
+        combine(engine.state.map { it.ended }, holder.state.map { it.nextEpisode == null }) { ended, last -> ended to last }
+            .distinctUntilChanged()
+            .collectLatest { (ended, noCard) ->
+                if (!ended) return@collectLatest
+                val song = current.item?.isSong == true
+                if (song && repeat == Repeat.One) {
+                    engine.seekTo(0)
+                    engine.play()
+                    return@collectLatest
+                }
+                // A song with another after it: the shared screen moves on.
+                if (!noCard || (song && current.next != null)) return@collectLatest
+                delay(END_WAIT_MS)
+                if (!engine.state.value.ended || switching || holder.state.value.askStillWatching) return@collectLatest
+                val first = current.episodes.firstOrNull()
+                if (song && repeat == Repeat.All && first != null) {
+                    if (first.id == current.item?.id) {
+                        engine.seekTo(0)
+                        engine.play()
+                    } else {
+                        holder.onEvent(PlayerEvent.PlayEpisode(first.id.toString()))
+                    }
+                } else {
+                    exit()
+                }
+            }
     }
     // A failure may be the server refusing this device: saving the position finds that out at once.
     LaunchedEffect(state.error) {
@@ -245,12 +302,15 @@ fun PlayerScreen(
     // In the small window only the picture shows.
     val small = if (system && !isTv) pictureInPicture(host, engine) else false
 
-    if (system) {
+    // Songs always have their media session (lock screen, headset and remote keys).
+    val session = system || request.item?.isSong == true
+    if (session) {
         val words = MediaWords(
             channel = stringResource(Res.string.client_player_notification_channel),
             play = stringResource(Res.string.client_player_play),
             pause = stringResource(Res.string.client_player_pause),
-            next = stringResource(Res.string.client_player_next_episode),
+            next = stringResource(if (request.item?.isSong == true) Res.string.client_player_next_song else Res.string.client_player_next_episode),
+            previous = stringResource(Res.string.client_player_previous_song),
         )
         val commands by rememberUpdatedState(
             object : MediaCommands {
@@ -262,26 +322,49 @@ fun PlayerScreen(
                 override fun seekTo(positionMs: Long) = act { engine.seekTo(positionMs) }
                 override fun seekBy(byMs: Long) = act { engine.seekTo(engine.positionMs + byMs) }
                 override fun next() = act { holder.onEvent(PlayerEvent.Next) }
+                override fun previous() = act { holder.onEvent(PlayerEvent.Previous) }
                 override fun stop() = act { exit() }
             },
         )
-        DisposableEffect(engine, words, request.title) {
+        // A song's session stays from one song to the next; a video's is its own.
+        val song = request.item?.isSong == true
+        DisposableEffect(engine, words, if (song) Unit else request.title) {
             val controls = MediaControls(
-                context, request.title, hasNext = request.next != null, notify = !isTv, words = words,
+                context, mediaNow(current), notify = !isTv, words = words,
                 commands = object : MediaCommands {
                     override fun play() = commands.play()
                     override fun pause() = commands.pause()
                     override fun seekTo(positionMs: Long) = commands.seekTo(positionMs)
                     override fun seekBy(byMs: Long) = commands.seekBy(byMs)
                     override fun next() = commands.next()
+                    override fun previous() = commands.previous()
                     override fun stop() = commands.stop()
                 },
             )
             media = controls
-            onDispose { controls.close() }
+            onDispose {
+                PlaybackService.stop(context.applicationContext)
+                controls.close()
+            }
         }
         // Collected, not drawn: it goes on while the app is hidden.
-        LaunchedEffect(media) { media?.let { controls -> engine.state.collect(controls::update) } }
+        LaunchedEffect(media) {
+            val controls = media ?: return@LaunchedEffect
+            var held = false
+            engine.state.collect { now ->
+                if (exited) return@collect
+                controls.show(mediaNow(current))
+                controls.update(now)
+                val hidden = playsHidden()
+                if (hidden != held && (!hidden || now.playing)) {
+                    held = hidden
+                    engine.stayAwake(hidden)
+                    val notification = controls.notification()
+                    if (hidden && notification != null) PlaybackService.start(context.applicationContext, notification)
+                    else PlaybackService.stop(context.applicationContext)
+                }
+            }
+        }
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -310,7 +393,21 @@ fun PlayerScreen(
                 slots = PlayerSlots(
                     video = { modifier, pinched -> engine.VideoSurface(modifier, pinched || fill) },
                     extras = {
-                        PlayerControlButton(FitIcon, fillTitle, { fill = !fill })
+                        if (request.item?.isSong == true) PlayerControlButton(
+                            if (repeat == Repeat.One) RepeatOneIcon else RepeatIcon,
+                            stringResource(repeat.label),
+                            {
+                                repeat = Repeat.entries[(repeat.ordinal + 1) % Repeat.entries.size]
+                                episodes.repeatOne = repeat == Repeat.One
+                            },
+                            Modifier.alpha(if (repeat == Repeat.Off) 0.5f else 1f),
+                        )
+                        // An audio song has no picture to fit.
+                        if (request.item?.kind != ItemKind.SONG) PlayerControlButton(FitIcon, fillTitle, { fill = !fill })
+                    },
+                    // A song's cover, in place of the picture it does not have.
+                    artwork = if (request.item?.isSong != true) null else { episode, modifier ->
+                        SongArtwork(current.episodes.firstOrNull { it.id.toString() == episode.id }, modifier)
                     },
                 ),
                 theme = PlayerTheme(MaterialTheme.colorScheme, MaterialTheme.typography),
@@ -318,6 +415,47 @@ fun PlayerScreen(
         }
     }
 }
+
+/** What repeats when songs play. */
+private enum class Repeat(val label: StringResource) {
+    Off(Res.string.client_player_repeat_off),
+    All(Res.string.client_player_repeat_all),
+    One(Res.string.client_player_repeat_one),
+}
+
+private fun mediaNow(request: PlayRequest): MediaNow {
+    val song = request.item?.isSong == true
+    return MediaNow(request.title, hasNext = request.next != null, song = song, artist = request.item?.let { request.songs[it.id]?.artist })
+}
+
+/** [item]'s cover, from the server, as large as it is shown. */
+@Composable
+private fun SongArtwork(item: Item?, modifier: Modifier) {
+    val load = LocalCardImage.current
+    val picture by produceState<ImageBitmap?>(null, item?.id) {
+        value = item?.let { runCatching { load(it, COVER_PIXELS) }.getOrNull() }
+    }
+    picture?.let { Image(it, contentDescription = null, contentScale = ContentScale.Fit, modifier = modifier) }
+}
+
+private const val COVER_PIXELS = 640
+
+/** Two arrows going round. */
+private fun repeatIcon(name: String, one: Boolean) = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
+    path(fill = SolidColor(Color.White)) {
+        moveTo(7f, 7f); lineTo(17f, 7f); lineTo(17f, 10f); lineTo(21f, 6f); lineTo(17f, 2f); lineTo(17f, 5f)
+        lineTo(5f, 5f); lineTo(5f, 11f); lineTo(7f, 11f); close()
+        moveTo(17f, 17f); lineTo(7f, 17f); lineTo(7f, 14f); lineTo(3f, 18f); lineTo(7f, 22f); lineTo(7f, 19f)
+        lineTo(19f, 19f); lineTo(19f, 13f); lineTo(17f, 13f); close()
+        if (one) {
+            moveTo(13f, 15f); lineTo(13f, 9f); lineTo(12f, 9f); lineTo(10f, 10f); lineTo(10f, 11f)
+            lineTo(11.5f, 11f); lineTo(11.5f, 15f); close()
+        }
+    }
+}.build()
+
+private val RepeatIcon: ImageVector by lazy { repeatIcon("Repeat", one = false) }
+private val RepeatOneIcon: ImageVector by lazy { repeatIcon("RepeatOne", one = true) }
 
 private fun PlayRequest.source() = PlaybackSource(
     url = url, title = title, headers = headers, hls = hls,
