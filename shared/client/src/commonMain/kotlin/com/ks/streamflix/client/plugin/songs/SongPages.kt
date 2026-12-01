@@ -28,6 +28,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewModelScope
@@ -177,7 +179,7 @@ class SongsLibraryPage(val library: Library) : SongsPageBase() {
             SongTab.Albums -> load(vm, plain) { c ->
                 show(c.songAlbums(library.id).map { a ->
                     SongGroup("album-${a.id}", a.title, a.artist, a.count, a.coverItemId) { vm ->
-                        vm.openPage(SongListPage(a.title) { client, _ -> client.albumSongs(a.id) to null })
+                        vm.openPage(SongListPage(a.title, album = true) { client, _ -> client.albumSongs(a.id) to null })
                     }
                 })
             }
@@ -305,9 +307,12 @@ class SongList(private val fetch: suspend (StreamflixClient, Int) -> Pair<List<S
         if (first != null) vm.playQueue(first, queue)
     }
 
-    /** The list; [playlist] adds a button that takes a song out of that playlist, else one that adds it to one. */
+    /**
+     * The list; [numbered] shows track numbers (an album); [playlist] adds a button that takes a
+     * song out of that playlist, else one that adds it to one.
+     */
     @Composable
-    fun Content(vm: AppViewModel, page: SongsPageBase, playlist: Long? = null) {
+    fun Content(vm: AppViewModel, page: SongsPageBase, playlist: Long? = null, numbered: Boolean = false) {
         val shown = songs
         if (shown == null) {
             if (page.error == null) CircularProgressIndicator()
@@ -319,7 +324,8 @@ class SongList(private val fetch: suspend (StreamflixClient, Int) -> Pair<List<S
                 val key = "song-${one.item.id}"
                 val focus = remember { FocusRequester() }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val number = one.track?.let { "$it. " }.orEmpty()
+                    val number = one.track?.takeIf { numbered }?.let { "$it. " }.orEmpty()
+                    val add = stringResource(Res.string.client_songs_add)
                     val detail = listOfNotNull(one.artist, one.durationMs?.let(::formatTime)).joinToString(" · ")
                     ListRow(number + one.title, detail.ifEmpty { null }, Modifier.weight(1f).focusRequester(focus)) {
                         page.leaveFor(key)
@@ -337,7 +343,8 @@ class SongList(private val fetch: suspend (StreamflixClient, Int) -> Pair<List<S
                                 }
                             }
                         },
-                        modifier = Modifier.focusRing(PillShape),
+                        // "+" is read out as what it does.
+                        modifier = Modifier.focusRing(PillShape).then(if (playlist == null) Modifier.semantics { contentDescription = add } else Modifier),
                     ) { Text(if (playlist == null) "+" else stringResource(Res.string.common_remove)) }
                 }
                 page.Restore(vm, key, focus)
@@ -355,6 +362,8 @@ class SongList(private val fetch: suspend (StreamflixClient, Int) -> Pair<List<S
 class SongListPage(
     val title: String,
     val playlist: Long? = null,
+    /** An album: its songs show their track numbers. */
+    val album: Boolean = false,
     fetch: suspend (StreamflixClient, Int) -> Pair<List<SongEntry>, Int?>,
 ) : SongsPageBase() {
     val songs = SongList(fetch)
@@ -397,7 +406,7 @@ class SongListPage(
             }
             LaunchedEffect(Unit) { if (vm.host.isTv && !restore) runCatching { first.requestFocus() } }
             ErrorText(error ?: state.error)
-            songs.Content(vm, this@SongListPage, playlist)
+            songs.Content(vm, this@SongListPage, playlist, album)
         }
     }
 }
