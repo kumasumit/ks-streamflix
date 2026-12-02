@@ -9,9 +9,19 @@ tags: [plan, progress, tracker]
 
 Updated 2026-12-01. How it is kept: KS-Suite [working method](https://github.com/kumasumit/ks-suite/blob/dev/specs/working-method.md#checkpoints).
 
-## Checkpoint, 2026-12-02: round 1 of the next build (owner: collect, fix all at once, emulators before devices)
+## Checkpoint, 2026-12-02: candidate `4b20d0d` for the owner’s hand test
 
-On `dev`, in no DEV build yet: the reconnect fix (`46eb534`) and the four song gaps (see [Songs and Photos](plan-songs-photos.md)): resume position in lists, tag/TMDB titles on home cards, the cover on the lock screen, ALAC as AAC for browsers. Emulator round 1 on `3647abb` found two app bugs, fixed on `dev` (no build yet): card titles wrapping inside words (TV 43 inch) and the song item page. Still to come in the next build: ks-utility’s final commit (pinned in its own commit) and removal of this app’s Fit button. Then checks, one DEV build, emulator round.
+**Candidate `4b20d0d`** (ks-utility `a83b67e`, DEV build [46810083893](https://github.com/kumasumit/ks-streamflix/actions/runs/46810083893), all four builds green; CI and CI phase 2 green). Nothing merged, tagged or released. `./gradlew check` (flags off and A to E on) and `ks-suite-check --rehearsal` passed.
+
+**In it, on top of 1.5.1’s `dev` before today:**
+- Reconnect after a server address change ([spec](reconnect.md)).
+- Songs ([plan](plan-songs-photos.md)): “Stopped at m:ss” in lists; a song’s tag title and an episode’s TMDB name on home cards; the cover on the lock screen and in the media notification; ALAC sent to browsers as AAC; a song opened from a card plays at once with artist and album (`GET /plugins/songs/songs/{item}`).
+- Cards: two lines, a break after a dot, underscore or hyphen, an ellipsis.
+- ks-utility `a83b67e`: the shared Fit/Fill button (this app’s own is removed), call pauses playback, media Play/Pause keys, opaque queue panel, controls clear of system bars, subtitles keep their size in Fill, the MediaTek VP9 cover, the TV resume-card line, the Fill message under the title.
+
+**Emulators, rounds 1 to 3 (phone API 36; Google TV 32, 43, 50, 55, 65, 75, 85, 100 inch; the Mac DEV app on `4b20d0d` as server):** pairing, home, play, controls, Fit/Fill with the remote, subtitles above the controls and in Fill, songs and the new endpoint, a call pausing a song, media keys, the reconnect after a port change (the phone found the server by itself within 22 s), card titles. Bugs found in rounds 1 and 2 were fixed in `d77ed20` and rechecked; round 3 found none.
+
+**For the owner’s hands (not provable on emulators):** the green line on “Aaj Ki Raat” and “KALYANI” on the real TV; LEFT/RIGHT seeking while the TV controls are hidden (by design); the Fit/Fill message names the next action, not the state just entered (wording, owner to decide); the Pixel’s finger-swipe, headphone and screen-off checks from the earlier list; the Mac window by eye. TMDB is off on the test server, so an episode’s TMDB name on a card was not seen on an emulator.
 
 ## Checkpoint, 2026-12-01 evening: next build 2026-12-02
 
