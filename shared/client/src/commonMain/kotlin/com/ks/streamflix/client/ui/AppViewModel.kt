@@ -1220,6 +1220,22 @@ class AppViewModel(
             openPhoto(item)
             return
         }
+        // A song has no page of its own: it plays, under its tags' title with its artist and album. A server
+        // that cannot say what the song's tags are (older than this) shows the page as before.
+        if (item.kind == ItemKind.SONG) {
+            viewModelScope.launch {
+                val entry = runCatching { c.song(item.id) }.getOrNull()
+                if (client !== c) return@launch
+                if (entry == null) { openDetail(c, item); return@launch }
+                val song = item.copy(title = entry.title)
+                playQueue(song, listOf(song), mapOf(song.id to SongInfo(entry.artist, entry.album)))
+            }
+            return
+        }
+        openDetail(c, item)
+    }
+
+    private fun openDetail(c: StreamflixClient, item: Item) {
         forgetDetail()
         show(Screen.Detail(item))
         viewModelScope.launch { loadResume(c, item) }

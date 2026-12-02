@@ -68,7 +68,7 @@ class SongsPlugin(
         // Also away from home (phase 2, train D): listening, never changing.
         context.openToRemote(
             "GET ${SongsApi.BASE}/albums", "GET ${SongsApi.BASE}/albums/{id}", "GET ${SongsApi.BASE}/artists",
-            "GET ${SongsApi.BASE}/songs", "GET ${SongsApi.BASE}/folders", "GET ${SongsApi.BASE}/playlists",
+            "GET ${SongsApi.BASE}/songs", "GET ${SongsApi.BASE}/songs/{item}", "GET ${SongsApi.BASE}/folders", "GET ${SongsApi.BASE}/playlists",
             "GET ${SongsApi.BASE}/playlists/{id}/songs",
         )
         context.routes { songRoutes(songs) }

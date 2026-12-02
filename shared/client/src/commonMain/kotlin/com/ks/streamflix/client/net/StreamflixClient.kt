@@ -226,6 +226,7 @@ class StreamflixClient(
     suspend fun songArtists(libraryId: Long): List<SongArtist> = get<SongArtistList>(SongsApi.ARTISTS + query("library" to libraryId.toString())).artists
     suspend fun songs(libraryId: Long, artist: String? = null, folder: String? = null, offset: Int = 0): SongPage =
         get(SongsApi.SONGS + query("library" to libraryId.toString(), "artist" to artist, "folder" to folder, "offset" to offset.toString()))
+    suspend fun song(itemId: Long): SongEntry = get(SongsApi.song(itemId))
     suspend fun songFolders(libraryId: Long): List<SongFolder> = get<SongFolderList>(SongsApi.FOLDERS + query("library" to libraryId.toString())).folders
     suspend fun playlists(): List<Playlist> = get<PlaylistList>(SongsApi.PLAYLISTS).playlists
     suspend fun createPlaylist(name: String): Playlist = send("POST", SongsApi.PLAYLISTS, ApiV1.json.encodeToString(PlaylistName(name)))

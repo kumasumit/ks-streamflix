@@ -100,6 +100,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ks.streamflix.api.Item
+import com.ks.streamflix.client.breakableName
 import com.ks.streamflix.api.ItemKind
 import com.ks.streamflix.api.LibraryKind
 import com.ks.streamflix.client.ProvideLanguage
@@ -863,7 +864,8 @@ private fun PosterCard(picture: Item, initial: String, title: String, detail: St
             if (image != null) Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             else Text(initial.take(1).uppercase(), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        // A fixed two lines, ending in an ellipsis; a long dotted name wraps between its parts, not inside a word.
+        Text(breakableName(title), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
     LaunchedEffect(focus) { if (focus) runCatching { requester.requestFocus() } }

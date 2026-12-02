@@ -39,6 +39,7 @@ internal fun Route.songRoutes(songs: SongService) {
             get("songs") {
                 call.respond(songs.songs(call.user(), call.chosen(), call.query("artist"), call.query("folder"), call.query("offset"), call.query("limit")))
             }
+            get("songs/{item}") { call.respond(songs.song(call.user(), call.number("item", "item.error.notFound"))) }
             get("folders") { call.respond(SongFolderList(songs.folders(call.user(), call.chosen()))) }
             get("playlists") { call.respond(PlaylistList(songs.playlists(call.user()))) }
             post("playlists") { call.respond(HttpStatusCode.Created, songs.create(call.user(), call.receive<PlaylistName>().name)) }

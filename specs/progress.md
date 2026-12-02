@@ -11,7 +11,7 @@ Updated 2026-12-01. How it is kept: KS-Suite [working method](https://github.com
 
 ## Checkpoint, 2026-12-02: round 1 of the next build (owner: collect, fix all at once, emulators before devices)
 
-On `dev`, in no DEV build yet: the reconnect fix (`46eb534`) and the four song gaps (see [Songs and Photos](plan-songs-photos.md)): resume position in lists, tag/TMDB titles on home cards, the cover on the lock screen, ALAC as AAC for browsers. Still to come in the same build: ks-utility’s final commit (pinned in its own commit) and removal of this app’s Fit button. Then checks, one DEV build, emulator round.
+On `dev`, in no DEV build yet: the reconnect fix (`46eb534`) and the four song gaps (see [Songs and Photos](plan-songs-photos.md)): resume position in lists, tag/TMDB titles on home cards, the cover on the lock screen, ALAC as AAC for browsers. Emulator round 1 on `3647abb` found two app bugs, fixed on `dev` (no build yet): card titles wrapping inside words (TV 43 inch) and the song item page. Still to come in the next build: ks-utility’s final commit (pinned in its own commit) and removal of this app’s Fit button. Then checks, one DEV build, emulator round.
 
 ## Checkpoint, 2026-12-01 evening: next build 2026-12-02
 

@@ -14,6 +14,7 @@ import com.ks.streamflix.api.PlaylistSongs
 import com.ks.streamflix.api.Session
 import com.ks.streamflix.api.SongAlbumList
 import com.ks.streamflix.api.SongArtistList
+import com.ks.streamflix.api.SongEntry
 import com.ks.streamflix.api.SongFolderList
 import com.ks.streamflix.api.SongPage
 import com.ks.streamflix.api.SongsApi
@@ -107,6 +108,12 @@ class SongsPluginTest {
             for (id in listOf(wake, rain)) assertEquals(200, s.bytes(DetailsApi.image(id, ImageKind.POSTER, 160)).statusCode(), "cover of $id")
             // The details name the song by its tag, not its file ("a.mp3"): home cards show that.
             assertEquals("Wake", s.read<ItemDetails>(DetailsApi.details(wake)).title)
+            // One song by its item id, with its tags (a song opened from a card plays under these); an unknown id is not found.
+            val one = s.read<SongEntry>(SongsApi.song(wake))
+            assertEquals("Wake", one.title)
+            assertEquals("Asha", one.artist)
+            assertEquals("Morning", one.album)
+            assertEquals(404, s.send(SongsApi.song(999_999)).statusCode())
             // The song's own file plays, with a sound type.
             assertEquals("audio/mpeg", s.bytes(ApiV1.stream(wake)).headers().firstValue("content-type").get())
 

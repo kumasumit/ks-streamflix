@@ -438,6 +438,8 @@ object SongsApi {
     const val ARTISTS = "$BASE/artists"
     /** GET [SongPage] by title; `artist`, or `library` with `folder`, narrow it; `offset` and `limit` page it. */
     const val SONGS = "$BASE/songs"
+    /** GET [SongEntry]: one song by its item id, with what its tags say. */
+    fun song(itemId: Long) = "$SONGS/$itemId"
     /** GET [SongFolderList]. */
     const val FOLDERS = "$BASE/folders"
     /** GET [PlaylistList], the user's own; POST [PlaylistName] makes one. */

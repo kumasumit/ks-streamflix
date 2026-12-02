@@ -105,6 +105,10 @@ internal class SongService(private val core: Core, private val store: SongStore,
         return SongPage(page.map(::entry), (from + page.size).takeIf { it < seen.size })
     }
 
+    /** One song the user may see; anything else is "not found". */
+    suspend fun song(user: User, itemId: Long): SongEntry =
+        seen(user, libraries(user)).firstOrNull { it.item.id == itemId }?.let(::entry) ?: throw notFound("item.error.notFound")
+
     suspend fun folders(user: User, libraries: List<Library>): List<SongFolder> {
         val byId = libraries.associateBy { it.id }
         val groups = seen(user, libraries).sortedBy { it.row.path.lowercase() }.groupBy { Triple(it.row.library_id, it.row.folder, it.row.root) }

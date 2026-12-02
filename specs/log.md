@@ -1,5 +1,6 @@
 # 2026-12-02
 
+- [Songs and Photos](plan-songs-photos.md), [Progress](progress.md): a song opens in the player; card titles break after dots, underscores and hyphens (emulator round 1 findings).
 - [Songs and Photos](plan-songs-photos.md), [Progress](progress.md): the four song gaps on `dev` (resume position in lists, tag and TMDB titles on home cards, the cover on the lock screen, ALAC as AAC for browsers).
 
 # 2026-12-01
