@@ -66,8 +66,6 @@ import com.ks.streamflix.client.playback.LocalPlayerJumps
 import com.ks.streamflix.client.resources.Res
 import com.ks.streamflix.client.resources.client_item_episode
 import com.ks.streamflix.client.resources.client_player_converting
-import com.ks.streamflix.client.resources.client_player_fill
-import com.ks.streamflix.client.resources.client_player_fit
 import com.ks.streamflix.client.resources.client_player_next_episode
 import com.ks.streamflix.client.resources.client_player_notification_channel
 import com.ks.streamflix.client.resources.client_player_pause
@@ -98,7 +96,7 @@ private const val TRACKS_WAIT_MS = 15_000L
 /**
  * The player of the phone and Google TV: ks-utility's shared screen (`playback-ui`: controls, keys,
  * speed and track lists, Skip intro, Next and Previous episode, "Are you still watching?") fed with
- * the server's data. StreamFlix adds its fit or fill button, the conversion after a
+ * the server's data. StreamFlix adds the conversion after a
  * failure, the media session and Picture-in-Picture.
  *
  * One player lives for as long as videos follow one another: a new [request] (the next episode, or
@@ -123,7 +121,6 @@ fun PlayerScreen(
     val progress by rememberUpdatedState(onProgress)
     val leave by rememberUpdatedState(onExit)
     val episodes = remember { ServerEpisodes() }
-    var fill by remember { mutableStateOf(false) }
     var exited by remember { mutableStateOf(false) }
     /** Another episode was asked for: this video only waits to be replaced. */
     var switching by remember { mutableStateOf(false) }
@@ -381,7 +378,6 @@ fun PlayerScreen(
             val message = if (state.problem == PlaybackProblem.NETWORK) Res.string.client_server_looking_yours else Res.string.client_player_converting
             Text(stringResource(message), Modifier.align(Alignment.Center).padding(48.dp), color = Color.White, textAlign = TextAlign.Center)
         } else {
-            val fillTitle = stringResource(if (fill) Res.string.client_player_fill else Res.string.client_player_fit)
             val episodeLine = stringResource(Res.string.client_item_episode, "{season}", "{episode}")
             episodes.detail = { item -> item.season?.let { s -> item.episode?.let { e -> episodeLine.replace("{season}", s.toString()).replace("{episode}", e.toString()) } } }
             SharedPlayerScreen(
@@ -399,7 +395,7 @@ fun PlayerScreen(
                     subtitleLanguages = listOf(Locale.getDefault().language, "en"),
                 ),
                 slots = PlayerSlots(
-                    video = { modifier, pinched -> engine.VideoSurface(modifier, pinched || fill) },
+                    video = { modifier, pinched -> engine.VideoSurface(modifier, pinched) },
                     extras = {
                         if (request.item?.isSong == true) PlayerControlButton(
                             repeat.icon(),
@@ -409,8 +405,6 @@ fun PlayerScreen(
                                 episodes.repeatOne = repeat == Repeat.One
                             },
                         )
-                        // An audio song has no picture to fit.
-                        if (request.item?.kind != ItemKind.SONG) PlayerControlButton(FitIcon, fillTitle, { fill = !fill })
                     },
                     // A song's cover, in place of the picture it does not have.
                     artwork = if (request.item?.isSong != true) null else { episode, modifier ->
@@ -471,17 +465,6 @@ private fun PlayRequest.source() = PlaybackSource(
     serverPins = serverPins,
 )
 
-/** A frame with its corners marked. */
-private val FitIcon: ImageVector by lazy {
-    ImageVector.Builder("Fit", 24.dp, 24.dp, 24f, 24f).apply {
-        path(fill = SolidColor(Color.White)) {
-            moveTo(3f, 5f); horizontalLineTo(9f); verticalLineTo(7f); horizontalLineTo(5f); verticalLineTo(10f); horizontalLineTo(3f); close()
-            moveTo(15f, 5f); horizontalLineTo(21f); verticalLineTo(10f); horizontalLineTo(19f); verticalLineTo(7f); horizontalLineTo(15f); close()
-            moveTo(3f, 14f); horizontalLineTo(5f); verticalLineTo(17f); horizontalLineTo(9f); verticalLineTo(19f); horizontalLineTo(3f); close()
-            moveTo(19f, 14f); horizontalLineTo(21f); verticalLineTo(19f); horizontalLineTo(15f); verticalLineTo(17f); horizontalLineTo(19f); close()
-        }
-    }.build()
-}
 
 /**
  * Calls [asked] when Android announces Home or the app switcher ("close the system dialogs", with
