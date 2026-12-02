@@ -39,6 +39,21 @@ class DecisionTest {
         assertTrue(p.copyVideo && p.copyAudio)
     }
 
+    @Test fun aSongsCoverIsNotSentAndAlacBecomesAac() {
+        // A song: audio only (its cover is not a video stream), ALAC which a browser cannot play.
+        val alac = MediaInfo(1, 200_000, "mov,mp4,m4a,3gp,3g2,mj2", 900_000, null, listOf(AudioStream(0, "alac", 2, default = true)), emptyList())
+        val p = Decision.plan(alac, "m4a", chrome)
+        assertEquals(PlayMethod.REMUX, p.method)
+        assertTrue(p.audioOnly)
+        assertFalse(p.copyAudio)
+        val args = Decision.ffmpegArgs(p, "in.m4a", 0, 0.0, "/tmp/s", "libx264")
+        assertTrue("-vn" in args)
+        assertFalse(args.any { it.startsWith("0:v") || it == "-c:v" })
+        assertEquals("aac", args[args.indexOf("-c:a") + 1])
+        // A film is not audio only.
+        assertFalse(Decision.plan(info(), "mkv", chrome).audioOnly)
+    }
+
     @Test fun remuxTurnsUnplayableAudioIntoAac() {
         val p = Decision.plan(info(a = "dts"), "mkv", tv)
         assertEquals(PlayMethod.REMUX, p.method)

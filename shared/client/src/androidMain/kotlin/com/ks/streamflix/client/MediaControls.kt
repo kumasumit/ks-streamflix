@@ -9,6 +9,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Bitmap
 import android.graphics.drawable.Icon
 import android.media.MediaMetadata
 import android.media.session.MediaSession
@@ -67,6 +68,8 @@ internal class MediaControls(
     private var closed = false
     private var told: PlaybackState? = null
     private var toldAt = 0L
+    /** The song's cover: on the lock screen, in the notification and on the TV's now-playing card. */
+    private var cover: Bitmap? = null
     private val open: PendingIntent? = this.context.packageManager.getLaunchIntentForPackage(this.context.packageName)
         ?.let { PendingIntent.getActivity(this.context, 0, it, PendingIntent.FLAG_IMMUTABLE) }
 
@@ -115,6 +118,23 @@ internal class MediaControls(
         update(last)
     }
 
+    /** The picture of what plays now (null: none); it replaces the last one. */
+    fun setCover(picture: Bitmap?) {
+        if (closed || picture === cover) return
+        cover = picture
+        val state = told ?: return
+        publishMetadata(state)
+        if (notify) post(state.playing)
+    }
+
+    private fun publishMetadata(state: PlaybackState) {
+        val builder = MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, now.title)
+            .putString(MediaMetadata.METADATA_KEY_ARTIST, now.artist)
+            .putLong(MediaMetadata.METADATA_KEY_DURATION, state.durationMs)
+        cover?.let { builder.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, it).putBitmap(MediaMetadata.METADATA_KEY_ART, it) }
+        session.setMetadata(builder.build())
+    }
+
     /** The notification as it is now: what a foreground service shows. */
     fun notification(): Notification? = if (notify && !closed) build(told?.playing == true) else null
 
@@ -129,11 +149,7 @@ internal class MediaControls(
         told = state
         toldAt = time
         if (old == null || old.durationMs != state.durationMs) {
-            session.setMetadata(
-                MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, now.title)
-                    .putString(MediaMetadata.METADATA_KEY_ARTIST, now.artist)
-                    .putLong(MediaMetadata.METADATA_KEY_DURATION, state.durationMs).build(),
-            )
+            publishMetadata(state)
         }
         var actions = SessionState.ACTION_PLAY or SessionState.ACTION_PAUSE or SessionState.ACTION_PLAY_PAUSE or
             SessionState.ACTION_SEEK_TO or SessionState.ACTION_FAST_FORWARD or SessionState.ACTION_REWIND or SessionState.ACTION_STOP
@@ -175,6 +191,7 @@ internal class MediaControls(
             .setContentTitle(now.title)
             .setContentText(now.artist)
             .setContentIntent(open)
+            .apply { cover?.let(::setLargeIcon) }
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOnlyAlertOnce(true)
             .setOngoing(playing)

@@ -52,6 +52,7 @@ import com.ks.streamflix.client.resources.client_songs_new_playlist
 import com.ks.streamflix.client.resources.client_songs_no_playlists
 import com.ks.streamflix.client.resources.client_songs_play_all
 import com.ks.streamflix.client.resources.client_songs_shuffle
+import com.ks.streamflix.client.resources.client_songs_stopped_at
 import com.ks.streamflix.client.resources.client_songs_tab_albums
 import com.ks.streamflix.client.resources.client_songs_tab_artists
 import com.ks.streamflix.client.resources.client_songs_tab_folders
@@ -270,6 +271,18 @@ class SongList(private val fetch: suspend (StreamflixClient, Int) -> Pair<List<S
     var nextOffset by mutableStateOf<Int?>(null)
         private set
 
+    /** Where each song was stopped (item id to position), from the server's watch state; empty without it. */
+    var stopped by mutableStateOf<Map<Long, Long>>(emptyMap())
+        private set
+
+    private suspend fun loadStopped(client: StreamflixClient, found: List<SongEntry>) {
+        stopped = runCatching {
+            found.map { it.item.libraryId }.distinct().flatMap { client.progress(it) }
+                // A song heard to its end starts again from the top.
+                .filter { !it.watched && it.positionMs >= STOPPED_MIN_MS }.associate { it.itemId to it.positionMs }
+        }.getOrDefault(emptyMap())
+    }
+
     fun reload(vm: AppViewModel, page: SongsPageBase, missing: (() -> Unit)? = null) = page.load(vm, missing) { client ->
         // As many as were shown, so the row to return to is there again.
         val shown = songs?.size ?: 0
@@ -281,6 +294,7 @@ class SongList(private val fetch: suspend (StreamflixClient, Int) -> Pair<List<S
         }
         songs = found
         nextOffset = next
+        loadStopped(client, found)
     }
 
     fun more(vm: AppViewModel, page: SongsPageBase) {
@@ -296,6 +310,7 @@ class SongList(private val fetch: suspend (StreamflixClient, Int) -> Pair<List<S
             }
             songs = songs.orEmpty() + found
             nextOffset = next
+            loadStopped(client, songs.orEmpty())
         }
     }
 
@@ -328,7 +343,8 @@ class SongList(private val fetch: suspend (StreamflixClient, Int) -> Pair<List<S
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val number = one.track?.takeIf { numbered }?.let { "$it. " }.orEmpty()
                     val add = stringResource(Res.string.client_songs_add)
-                    val detail = listOfNotNull(one.artist, one.durationMs?.let(::formatTime)).joinToString(" · ")
+                    val at = stopped[one.item.id]?.let { stringResource(Res.string.client_songs_stopped_at, formatTime(it)) }
+                    val detail = listOfNotNull(one.artist, one.durationMs?.let(::formatTime), at).joinToString(" · ")
                     ListRow(number + one.title, detail.ifEmpty { null }, Modifier.weight(1f).focusRequester(focus)) {
                         page.leaveFor(key)
                         play(vm, one.item.id)
@@ -446,3 +462,6 @@ class AddToPlaylistPage(private val itemId: Long, private val song: String) : So
 }
 
 private val COVER = 56.dp
+
+/** Less than this is the start of a song, not a place to go on from. */
+private const val STOPPED_MIN_MS = 5_000L

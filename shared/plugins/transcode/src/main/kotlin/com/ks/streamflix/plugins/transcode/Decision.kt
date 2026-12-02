@@ -17,6 +17,8 @@ data class Plan(
     val videoBitrate: Long,
     val burnSubtitleIndex: Int?,
     val reasons: List<String>,
+    /** The file has no picture to play (a song; a cover picture inside is not one): nothing of video goes out. */
+    val audioOnly: Boolean = false,
 )
 
 object Decision {
@@ -65,11 +67,12 @@ object Decision {
         val bitrate = bitrateFor(targetHeight ?: height, profile.maxBitrate)
         // After a failure nothing is copied: the picture or the sound may be what failed.
         val copyAudio = audioOk && !convert && (audio == null || audio.codec in hlsAudio)
+        val audioOnly = video == null && audio != null
         return when {
             reasons.isEmpty() -> Plan(PlayMethod.DIRECT, true, true, audio?.index, null, 0, null, reasons)
             !convert && burn == null && videoCodecOk && heightOk && bitrateOk && (video == null || video.codec in hlsVideo) ->
-                Plan(PlayMethod.REMUX, true, copyAudio, audio?.index, null, 0, null, reasons)
-            else -> Plan(PlayMethod.TRANSCODE, false, copyAudio, audio?.index, targetHeight, bitrate, burn, reasons)
+                Plan(PlayMethod.REMUX, true, copyAudio, audio?.index, null, 0, null, reasons, audioOnly)
+            else -> Plan(PlayMethod.TRANSCODE, false, copyAudio, audio?.index, targetHeight, bitrate, burn, reasons, audioOnly)
         }
     }
 
@@ -123,11 +126,16 @@ object Decision {
         if (plan.burnSubtitleIndex != null) {
             val scale = plan.scaleToHeight?.let { ",scale=-2:$it" } ?: ""
             addAll(listOf("-filter_complex", "[0:v:0][0:${plan.burnSubtitleIndex}]overlay$scale,format=yuv420p[v]", "-map", "[v]"))
+        } else if (plan.audioOnly) {
+            // A song's cover is no video: in the HLS it would be a picture track a browser cannot play.
+            add("-vn")
         } else {
             addAll(listOf("-map", "0:v:0?"))
         }
         plan.audioIndex?.let { addAll(listOf("-map", "0:$it")) }
-        if (plan.copyVideo) {
+        if (plan.audioOnly) {
+            // No video at all.
+        } else if (plan.copyVideo) {
             addAll(listOf("-c:v", "copy"))
         } else {
             if (plan.burnSubtitleIndex == null) {

@@ -5,6 +5,7 @@ import com.ks.streamflix.api.ApiV1
 import com.ks.streamflix.api.Credentials
 import com.ks.streamflix.api.ImageKind
 import com.ks.streamflix.api.DetailsApi
+import com.ks.streamflix.api.ItemDetails
 import com.ks.streamflix.api.ItemKind
 import com.ks.streamflix.api.LibraryKind
 import com.ks.streamflix.api.LibraryList
@@ -104,6 +105,8 @@ class SongsPluginTest {
             val wake = songs.last().item.id
             val rain = songs.single { it.title == "Rain" }.item.id
             for (id in listOf(wake, rain)) assertEquals(200, s.bytes(DetailsApi.image(id, ImageKind.POSTER, 160)).statusCode(), "cover of $id")
+            // The details name the song by its tag, not its file ("a.mp3"): home cards show that.
+            assertEquals("Wake", s.read<ItemDetails>(DetailsApi.details(wake)).title)
             // The song's own file plays, with a sound type.
             assertEquals("audio/mpeg", s.bytes(ApiV1.stream(wake)).headers().firstValue("content-type").get())
 

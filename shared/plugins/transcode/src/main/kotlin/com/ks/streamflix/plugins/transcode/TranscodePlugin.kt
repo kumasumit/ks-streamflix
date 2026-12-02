@@ -149,15 +149,16 @@ class TranscodePlugin(
                         val item = call.visibleItem(context.core, id)
                         // A photo's file is never converted or linked: it can say where it was taken.
                         if (item.kind == com.ks.streamflix.api.ItemKind.PHOTO) throw DomainException("item.error.notFound", DomainException.Kind.NOT_FOUND)
-                        // A song plays from its own file: every player of ours and the browsers read these formats.
-                        if (item.kind == com.ks.streamflix.api.ItemKind.SONG) {
-                            return@post call.respond(PlaybackDecision(PlayMethod.DIRECT, ApiV1.stream(id)))
-                        }
+                        val song = item.kind == com.ks.streamflix.api.ItemKind.SONG
+                        // A song plays from its own file: every player of ours and the browsers read these formats,
+                        // except ALAC, which a client that does not list it gets as AAC.
+                        val request = if (song) runCatching { call.receive<PlaybackRequest>() }.getOrNull() else call.receive<PlaybackRequest>()
+                        val direct = PlaybackDecision(PlayMethod.DIRECT, ApiV1.stream(id))
+                        if (request == null) return@post call.respond(direct)
                         val file = libraries.fileOf(id)
-                        val request = call.receive<PlaybackRequest>()
-                        val info = ffmpeg.probe(id, file)
                         // Without FFmpeg (or a file it cannot read) the client gets the file as it is.
-                        if (info == null) return@post call.respond(PlaybackDecision(PlayMethod.DIRECT, ApiV1.stream(id)))
+                        val info = ffmpeg.probe(id, file)?.takeIf { !song || (it.audio.firstOrNull()?.codec == "alac" && "alac" !in request.profile.audioCodecs) }
+                            ?: return@post call.respond(direct)
                         val plan = Decision.plan(info, item.container, request.profile, request.burnSubtitleIndex, request.convert, request.audioStreamIndex)
                         val duration = info.durationMs
                         if (plan.method == PlayMethod.DIRECT || duration == null || duration <= 0) {
@@ -168,7 +169,8 @@ class TranscodePlugin(
                             throw DomainException("transcode.error.noEncoder", DomainException.Kind.CONFLICT)
                         }
                         val seconds = duration / 1000.0
-                        val keyframes = if (plan.copyVideo) ffmpeg.keyframes(file) else null
+                        // Sound has no keyframes to wait for: every 4 s, as a transcode.
+                        val keyframes = if (plan.copyVideo && !plan.audioOnly) ffmpeg.keyframes(file) else null
                         val starts = Decision.segmentStarts(seconds, keyframes)
                         val start = request.startMs.coerceIn(0, duration)
                         val viewer = call.principal<SessionPrincipal>()!!

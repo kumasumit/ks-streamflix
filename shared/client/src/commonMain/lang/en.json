@@ -156,6 +156,7 @@
   "client.songs.create": "Create playlist",
   "client.songs.delete": "Delete playlist",
   "client.songs.confirmDelete": "Delete this playlist? Your music files stay.",
+  "client.songs.stoppedAt": "Stopped at {time}",
   "client.songs.more": "More songs",
   "client.player.nextSong": "Next song",
   "client.player.previousSong": "Previous song",

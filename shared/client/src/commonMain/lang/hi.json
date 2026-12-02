@@ -156,6 +156,7 @@
   "client.songs.create": "प्लेलिस्ट बनाएँ",
   "client.songs.delete": "प्लेलिस्ट डिलीट करें",
   "client.songs.confirmDelete": "यह प्लेलिस्ट डिलीट करें? आपकी संगीत फ़ाइलें रहेंगी।",
+  "client.songs.stoppedAt": "{time} पर रुका",
   "client.songs.more": "और गाने",
   "client.player.nextSong": "अगला गाना",
   "client.player.previousSong": "पिछला गाना",

@@ -15,6 +15,7 @@ import com.ks.streamflix.client.resources.client_player_next_song
 import com.ks.streamflix.api.ItemKind
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.produceState
 import androidx.compose.foundation.Image
@@ -345,6 +346,14 @@ fun PlayerScreen(
                 PlaybackService.stop(context.applicationContext)
                 controls.close()
             }
+        }
+        // A song's cover goes to the session when its song starts, and is dropped with it.
+        val loadCover = LocalCardImage.current
+        val coverOf = current.item?.takeIf { it.isSong }
+        LaunchedEffect(media, coverOf?.id) {
+            val controls = media ?: return@LaunchedEffect
+            controls.setCover(null)
+            if (coverOf != null) controls.setCover(runCatching { loadCover(coverOf, COVER_PIXELS)?.asAndroidBitmap() }.getOrNull())
         }
         // Collected, not drawn: it goes on while the app is hidden.
         LaunchedEffect(media) {

@@ -76,7 +76,12 @@ class SongsPlugin(
             override val id = "songs"
             // Before the others: a song's own cover wins.
             override val priority = -10
-            override suspend fun details(item: Item, file: Path): PartialDetails? = null
+            /** A song's title is the one its tags say, not its file's name. */
+            override suspend fun details(item: Item, file: Path): PartialDetails? {
+                if (item.kind != ItemKind.SONG && item.kind != ItemKind.MUSIC_VIDEO) return null
+                val title = store.run { forItem(item.id).executeAsOneOrNull() }?.title?.takeIf { it.isNotBlank() } ?: return null
+                return PartialDetails(title = title)
+            }
             override suspend fun image(item: Item, file: Path, kind: ImageKind): Path? {
                 if (kind != ImageKind.POSTER || item.kind != ItemKind.SONG) return null
                 val embedded = store.run { forItem(item.id).executeAsOneOrNull() }?.has_cover == 1L

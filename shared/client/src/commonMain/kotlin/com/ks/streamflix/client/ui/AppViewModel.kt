@@ -1,5 +1,6 @@
 package com.ks.streamflix.client.ui
 
+import com.ks.streamflix.api.LibraryKind
 import com.ks.streamflix.client.isSong
 import com.ks.streamflix.client.SongInfo
 import androidx.lifecycle.ViewModel
@@ -20,6 +21,7 @@ import com.ks.streamflix.client.FoundServer
 import com.ks.streamflix.client.Search
 import com.ks.streamflix.client.ServerEndpoints
 import com.ks.streamflix.client.SystemClock
+import com.ks.streamflix.client.TitledItems
 import com.ks.streamflix.client.PairedServer
 import com.ks.streamflix.client.PlatformHost
 import com.ks.streamflix.client.ServerCopies
@@ -1165,7 +1167,8 @@ class AppViewModel(
         // Home rows show what can be played now; a library page lists the rest, marked unavailable.
         val rows = c.libraries().map { library ->
             val (now, later) = c.items(library.id).partition { item -> item.available }
-            LibraryRow(library, now, later.size)
+            // Songs and episodes show the title the metadata gives, not the file's name.
+            LibraryRow(library, if (library.kind == LibraryKind.SHOWS) now else TitledItems.of(c, now), later.size)
         }
         _state.update { it.copy(rows = rows, link = ServerLink.OK) }
     }

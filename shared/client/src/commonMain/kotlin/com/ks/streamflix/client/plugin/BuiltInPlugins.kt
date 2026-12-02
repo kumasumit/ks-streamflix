@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import com.ks.streamflix.api.Item
+import com.ks.streamflix.client.TitledItems
 import com.ks.streamflix.client.net.StreamflixClient
 import com.ks.streamflix.client.resources.Res
 import com.ks.streamflix.client.resources.client_continue_heading
@@ -29,7 +30,7 @@ class WatchStatePlugin : ClientPlugin {
             override var items by mutableStateOf<List<Item>>(emptyList())
 
             override suspend fun refresh(client: StreamflixClient) {
-                items = runCatching { client.continueWatching().map { it.item }.filter { it.available } }.getOrDefault(emptyList())
+                items = runCatching { TitledItems.of(client, client.continueWatching().map { it.item }.filter { it.available }) }.getOrDefault(emptyList())
             }
 
             @Composable

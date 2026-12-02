@@ -215,4 +215,33 @@ class TranscodePluginTest {
             assertEquals(404, s.bytes("$base/init.mp4", mapOf("Cookie" to "$SESSION_COOKIE=$owner")).statusCode())
         }
     }
+
+    /** A browser that cannot play ALAC gets AAC, with no cover picture in the stream (a track it cannot play). */
+    @Test fun alacSongWithACoverIsSentAsAacOnly() {
+        val ff = Ffmpeg.locate()
+        if (ff.ffmpeg == null || ff.ffprobe == null) return
+        val media = Files.createTempDirectory("sf-songs")
+        val cover = media.resolve("cover-src.jpg")
+        val song = media.resolve("Song.m4a")
+        runBlocking {
+            ff.ffmpegOutput(listOf("-f", "lavfi", "-i", "color=c=red:s=200x200", "-frames:v", "1", "-y", cover.toString()))
+            ff.ffmpegOutput(listOf("-f", "lavfi", "-i", "sine=f=440:d=9", "-i", cover.toString(), "-map", "0:a", "-map", "1:v",
+                "-c:a", "alac", "-c:v", "mjpeg", "-disposition:v", "attached_pic", "-y", song.toString()))
+        }
+        TestServer(plugins = listOf(TranscodePlugin(ff, maxRunning = 1))).use { s ->
+            s.setupOwner()
+            val lib = runBlocking { s.server.ensureLibrary("Songs", LibraryKind.SONGS, media.toString()).also { s.server.libraries.scan(it.id) } }
+            val item = s.send("${ApiV1.ITEMS}?library=${lib.id}").body().decode<ItemList>().items.single()
+            val decision = s.send(TranscodeApi.playback(item.id), "POST", ApiV1.json.encodeToString(PlaybackRequest(chrome, 0))).body().decode<PlaybackDecision>()
+            assertTrue(decision.method != PlayMethod.DIRECT, "ALAC is converted")
+            val base = decision.path.substringBeforeLast('/')
+            val whole = s.bytes("$base/stream.mp4")
+            assertEquals(200, whole.statusCode())
+            val file = Files.createTempFile("alac", ".mp4").also { Files.write(it, whole.body()) }
+            val info = runBlocking { ff.probe(1, file) }!!
+            assertEquals(listOf("aac"), info.audio.map { it.codec })
+            assertTrue(info.durationMs!! in 8_000..10_500, "the whole song plays (${info.durationMs} ms)")
+            assertEquals(null, info.video, "no cover track in the stream")
+        }
+    }
 }
