@@ -948,9 +948,12 @@ fun resourceName(key: String): String = buildString {
     }
 }
 
+/** `S4 E4`, `S4` or `E4`; null when the file gives neither (it is then shown by its title alone, never as "S0 E0"). */
+fun episodeLabel(season: Int?, episode: Int?): String? = listOfNotNull(season?.let { "S$it" }, episode?.let { "E$it" }).joinToString(" ").ifEmpty { null }
+
 fun displayTitle(item: Item): String = when (item.kind) {
     ItemKind.MOVIE -> item.title
-    ItemKind.EPISODE -> "S${item.season ?: 0} E${item.episode ?: 0} · ${item.title}"
+    ItemKind.EPISODE -> episodeLabel(item.season, item.episode)?.let { "$it · ${item.title}" } ?: item.title
     ItemKind.PHOTO, ItemKind.VIDEO, ItemKind.SONG, ItemKind.MUSIC_VIDEO -> item.title
 }
 

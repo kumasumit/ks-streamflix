@@ -1,3 +1,7 @@
+# 2026-12-03
+
+- [Progress](progress.md): an episode with no season or episode number shows its title alone, not “S0 E0”.
+
 # 2026-12-02
 
 - [Progress](progress.md): candidate `4b20d0d` for the owner’s hand test.
