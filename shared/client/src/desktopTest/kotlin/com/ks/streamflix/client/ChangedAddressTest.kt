@@ -117,6 +117,7 @@ class ChangedAddressTest {
 
     private fun AppViewModel.home() = waitFor("home") { state.value.screen == Screen.Home && !state.value.busy && state.value.rows.isNotEmpty() }
 
+    // issue: SF-018
     @Test fun theServerIsFoundAtItsNewAddressWithoutPairingAgain() = world {
         network += FoundServer("Study", address, id)
         val vm = app()
@@ -136,6 +137,7 @@ class ChangedAddressTest {
         assertEquals(credential, saved.credential(saved.current!!))
     }
 
+    // issue: SF-018
     @Test fun afterFiveTriesItStopsAndOffersToPairAgain() = world {
         val vm = app()
         vm.waitFor("given up") { vm.state.value.link == ServerLink.LOST && !vm.state.value.busy }

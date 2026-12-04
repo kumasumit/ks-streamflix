@@ -113,6 +113,7 @@ class AppFlowTest {
         assertEquals(Screen.Home, vm.state.value.screen)
     }
 
+    // issue: SF-010
     @Test fun thePlayersEpisodesAndSearch() = TestServer(plugins = listOf(WatchStatePlugin())).use { s ->
         s.setupOwner()
         val media = mediaFolder("Show/Season 01/Show S01E01.mp4" to 1000, "Show/Season 01/Show S01E02.mp4" to 1001)

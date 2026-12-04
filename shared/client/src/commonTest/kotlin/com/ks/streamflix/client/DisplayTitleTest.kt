@@ -14,6 +14,7 @@ class DisplayTitleTest {
 
     @Test fun aSpecialIsSeasonZeroNotMissing() = assertEquals("S0 E1 · Good Taste", displayTitle(episode(0, 1)))
 
+    // issue: SF-022
     @Test fun aFileWithNoNumbersShowsItsTitleAlone() = assertEquals("Good Taste", displayTitle(episode(null, null)))
 
     @Test fun oneMissingNumberIsLeftOut() {

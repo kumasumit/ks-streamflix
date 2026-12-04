@@ -80,6 +80,7 @@ class ServerEpisodesTest {
         assertEquals(9, chosenTracks(first).subtitleIn(next))
     }
 
+    // issue: SF-007
     @Test fun aSubtitleInsideTheFileIsListedOnce() = runTest {
         val subtitles = listOf(PlaySubtitle("https://server/in.vtt", "eng", "English", embedded = true), PlaySubtitle("https://server/beside.vtt", "hin", "Hindi"))
         val episodes = ServerEpisodes()
@@ -90,6 +91,7 @@ class ServerEpisodesTest {
         assertEquals(2, episodes.subtitles("2").first().size)
     }
 
+    // issue: SF-006
     @Test fun aSubtitleChosenInsideTheFileIsFoundByPlaceAndLanguage() {
         java.util.Locale.setDefault(java.util.Locale.ENGLISH)
         val tracks = listOf(Track(4, null, "eng"), Track(5, null, "hin"), Track(6))
@@ -99,6 +101,7 @@ class ServerEpisodesTest {
         assertNull(EmbeddedSubtitle(3, "hin").trackIn(tracks))
     }
 
+    // issue: SF-004
     @Test fun theChosenAudioAndSubtitleCarryOverByName() {
         val first = com.ks.utility.playbackengine.player.PlaybackState(
             audioTracks = listOf(Track(1, "Hindi"), Track(2, "English")), audioTrackId = 2,

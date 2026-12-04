@@ -21,6 +21,7 @@ import kotlin.test.assertTrue
 class WatchStatePluginTest {
     private inline fun <reified T> String.decode(): T = ApiV1.json.decodeFromString(this)
 
+    // issue: SF-001
     @Test fun aRemovedUsersHistoryDoesNotPassToTheNextOne() {
         val data = Files.createTempDirectory("sf-data")
         val media = mediaFolder("A (2001).mp4" to 10)

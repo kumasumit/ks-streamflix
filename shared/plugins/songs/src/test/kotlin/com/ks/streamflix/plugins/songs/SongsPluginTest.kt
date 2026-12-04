@@ -57,6 +57,7 @@ class SongsPluginTest {
         return file
     }
 
+    // issue: SF-020
     @Test fun albumsArtistsFoldersCoversAndPlaylists() {
         if (ffmpeg.ffmpeg == null) return println("skipped: no FFmpeg")
         val media = Files.createTempDirectory("sf-songs")

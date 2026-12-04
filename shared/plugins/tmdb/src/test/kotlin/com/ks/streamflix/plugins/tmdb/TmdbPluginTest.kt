@@ -61,6 +61,7 @@ class TmdbPluginTest {
 
     private fun picked(vararg results: JsonObject, spoken: List<String>) = pickShow(results.toList(), "Love", spoken)?.get("overview").toString().trim('"')
 
+    // issue: SF-011
     @Test fun aSeriesOfTheSameNameIsChosenByTheFilesLanguage() {
         val turkish = show(1, "tr"); val english = show(2, "en"); val hindi = show(3, "hi"); val tamil = show(4, "ta")
         // The language that is no usual dub wins over the dub on the same file.

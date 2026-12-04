@@ -15,6 +15,7 @@ class PromptlyTest {
         Unit
     }
 
+    // issue: SF-009
     @Test fun aFileHeldBackIsReportedInsteadOfWaitedFor() = runBlocking {
         val answered = CountDownLatch(1)
         val error = assertFailsWith<DomainException> { promptly(waitMs = 100) { answered.await() } }

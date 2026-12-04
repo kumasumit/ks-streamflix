@@ -7,6 +7,7 @@ class AwayPauseTest {
     private val done = mutableListOf<String>()
     private val away = AwayPause(play = { done += "play" }, pause = { done += "pause" })
 
+    // issue: SF-005
     @Test fun afterTheShadeItPlaysOnByItself() {
         away.left(wasPlaying = true)
         assertEquals(listOf("pause"), done)
@@ -14,6 +15,7 @@ class AwayPauseTest {
         assertEquals(listOf("pause", "play"), done)
     }
 
+    // issue: SF-015
     @Test fun afterTheAppSwitcherItStaysPaused() {
         // The notice may come before the pause or after it.
         away.switchedAway()
@@ -37,6 +39,7 @@ class AwayPauseTest {
         assertEquals(listOf("pause", "pause", "play"), done)
     }
 
+    // issue: SF-015
     @Test fun aVideoThatLoadsAfterHomeStaysPaused() {
         away.left(wasPlaying = false)
         away.stopped()
@@ -45,6 +48,7 @@ class AwayPauseTest {
         assertEquals(listOf("pause", "pause"), done)
     }
 
+    // issue: SF-008
     @Test fun beingToldTwiceStillPlaysOn() {
         away.left(wasPlaying = true)
         away.left(wasPlaying = false)

@@ -42,6 +42,7 @@ okf_version: "0.2"
 * [Phase 2](plan-phase2.md) - Approved by the owner on 2026-11-29: the scope, order and acceptance criteria of phase 2, built without stopping after the phase 1 release, in five release trains.
 * [Skip intro and Next episode](plan-skip-intro-next.md) - Approved by the owner on 2026-11-29, for phase 2: Skip intro, Skip recap and Next episode buttons, found from chapters or by comparing a season’s episodes on the server.
 * [Progress](progress.md) - The checkpoint: production version, what is unreleased, what is left to adopt and the next action.
+* [Issues](issues.md) - The ledger of KS StreamFlix issues found since 2026-11-30, each with its fixing commit and regression test.
 
 # Policies
 

@@ -244,4 +244,22 @@ class TranscodePluginTest {
             assertEquals(null, info.video, "no cover track in the stream")
         }
     }
+
+    /** A song plays from its own file, even in a format the browser's profile does not list. */
+    // issue: SF-017
+    @Test fun aSongPlaysFromItsOwnFileInABrowser() {
+        val ff = Ffmpeg.locate()
+        if (ff.ffmpeg == null) return
+        val media = Files.createTempDirectory("sf-songs-direct")
+        runBlocking {
+            ff.ffmpegOutput(listOf("-f", "lavfi", "-i", "sine=f=440:d=3", "-c:a", "flac", "-y", media.resolve("Song.flac").toString()))
+        }
+        TestServer(plugins = listOf(TranscodePlugin(ff, maxRunning = 1))).use { s ->
+            s.setupOwner()
+            val lib = runBlocking { s.server.ensureLibrary("Songs", LibraryKind.SONGS, media.toString()).also { s.server.libraries.scan(it.id) } }
+            val item = s.send("${ApiV1.ITEMS}?library=${lib.id}").body().decode<ItemList>().items.single()
+            val decision = s.send(TranscodeApi.playback(item.id), "POST", ApiV1.json.encodeToString(PlaybackRequest(chrome, 0))).body().decode<PlaybackDecision>()
+            assertEquals(PlayMethod.DIRECT, decision.method)
+        }
+    }
 }
