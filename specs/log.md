@@ -1,3 +1,7 @@
+# 2026-12-04
+
+- [Progress](progress.md): 1.6.0 candidate `4d16d23` (ks-utility v0.23.1) passed by the owner; waiting for the production approval.
+
 # 2026-12-03
 
 - [Progress](progress.md): an episode with no season or episode number shows its title alone, not “S0 E0”.

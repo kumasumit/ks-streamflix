@@ -9,19 +9,15 @@ tags: [plan, progress, tracker]
 
 Updated 2026-12-01. How it is kept: KS-Suite [working method](https://github.com/kumasumit/ks-suite/blob/dev/specs/working-method.md#checkpoints).
 
-## Checkpoint, 2026-12-02: candidate `4b20d0d` for the owner’s hand test
+## Checkpoint, 2026-12-04: 1.6.0 passed by the owner, waiting for the production approval
 
-**Candidate `4b20d0d`** (ks-utility `a83b67e`, DEV build [46810083893](https://github.com/kumasumit/ks-streamflix/actions/runs/46810083893), all four builds green; CI and CI phase 2 green). Nothing merged, tagged or released. `./gradlew check` (flags off and A to E on) and `ks-suite-check --rehearsal` passed.
+**Candidate `4d16d23`** (ks-utility `954810d`, tagged v0.23.1; DEV build [47236803512](https://github.com/kumasumit/ks-streamflix/actions/runs/47236803512), all four builds green; CI and CI phase 2 green). The owner tested it by eye on the Lumio TV and the Pixel 11: “Both pass”, “Yes, Pixel passes too”. After that only the pin’s name (the same commit as the tag) and the release caller (`@main`) changed. Nothing merged, tagged or released yet; **each platform needs the owner’s production approval** ([release pull request](https://github.com/kumasumit/ks-streamflix/pull/3)).
 
-**In it, on top of 1.5.1’s `dev` before today:**
-- Reconnect after a server address change ([spec](reconnect.md)).
-- Songs ([plan](plan-songs-photos.md)): “Stopped at m:ss” in lists; a song’s tag title and an episode’s TMDB name on home cards; the cover on the lock screen and in the media notification; ALAC sent to browsers as AAC; a song opened from a card plays at once with artist and album (`GET /plugins/songs/songs/{item}`).
-- Cards: two lines, a break after a dot, underscore or hyphen, an ellipsis.
-- ks-utility `a83b67e`: the shared Fit/Fill button (this app’s own is removed), call pauses playback, media Play/Pause keys, opaque queue panel, controls clear of system bars, subtitles keep their size in Fill, the MediaTek VP9 cover, the TV resume-card line, the Fill message under the title.
+**What 1.6.0 holds, since 1.5.1:** reconnect after a server address change ([spec](reconnect.md)); Songs ([plan](plan-songs-photos.md)): Stopped-at positions, tag titles and TMDB names on cards, the cover on the lock screen, ALAC as AAC for browsers, a song opens in the player with artist and album; cards wrap after a dot, underscore or hyphen; an episode with no numbers shows its title alone; TMDB Fix match; and from ks-utility the shared Fit/Fill button with the TV remote, calls pause playback, media keys, controls clear of system bars, subtitles keep their size in Fill, the MediaTek VP9 green line covered, a loading state instead of a black picture after Home on the TV, edge swipes, MKV seek fixes.
 
-**Emulators, rounds 1 to 3 (phone API 36; Google TV 32, 43, 50, 55, 65, 75, 85, 100 inch; the Mac DEV app on `4b20d0d` as server):** pairing, home, play, controls, Fit/Fill with the remote, subtitles above the controls and in Fill, songs and the new endpoint, a call pausing a song, media keys, the reconnect after a port change (the phone found the server by itself within 22 s), card titles. Bugs found in rounds 1 and 2 were fixed in `d77ed20` and rechecked; round 3 found none.
+**Checked:** `./gradlew check` (flags off and A to E on) and `ks-suite-check` on every candidate; emulator rounds 1 to 3 (phone, Google TV 32 to 100 inch, the Mac DEV app) and on the Lumio TV and the Pixel; reconnect after a port change.
 
-**For the owner’s hands (not provable on emulators):** the green line on “Aaj Ki Raat” and “KALYANI” on the real TV; LEFT/RIGHT seeking while the TV controls are hidden (by design); the Fit/Fill message names the next action, not the state just entered (wording, owner to decide); the Pixel’s finger-swipe, headphone and screen-off checks from the earlier list; the Mac window by eye. TMDB is off on the test server, so an episode’s TMDB name on a card was not seen on an emulator.
+**Not proven by this (owner’s hands):** the Mac window by eye; the Pixel’s headphone, Bluetooth and screen-off checks and a real call; a real Windows machine (Windows ships as Beta).
 
 ## Checkpoint, 2026-12-01 evening: next build 2026-12-02
 
