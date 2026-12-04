@@ -1,6 +1,7 @@
 # 2026-12-04
 
-- [Progress](progress.md): 1.6.0 candidate `4d16d23` (ks-utility v0.23.1) passed by the owner; waiting for the production approval.
+- [Progress](progress.md): KS StreamFlix 1.6.0 released on Android, Google TV, macOS and Windows (Beta), from `2e0e22c` on ks-utility v0.23.1.
+- [Progress](progress.md): 1.6.0 candidate `4d16d23` (ks-utility v0.23.1) passed by the owner.
 
 # 2026-12-03
 
