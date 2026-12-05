@@ -39,6 +39,8 @@ import com.ks.streamflix.client.plugin.ClientPlugin
 import com.ks.streamflix.client.plugin.InstalledPlugins
 import com.ks.streamflix.client.plugin.PluginPage
 import com.ks.streamflix.client.settings.LanguageChoice
+import com.ks.utility.theme.ThemeMode
+import com.ks.utility.theme.ThemePreference
 import com.ks.streamflix.client.settings.SavedServers
 import com.ks.streamflix.client.settings.SettingKeys
 import kotlinx.coroutines.Job
@@ -121,6 +123,8 @@ data class UiState(
     val previousEpisode: Item? = null,
     val nextEpisode: Item? = null,
     val language: LanguageChoice = LanguageChoice.System,
+    /** The theme choice; System default follows the OS. */
+    val theme: ThemeMode = ThemeMode.SYSTEM,
     /** The item that had focus on each screen, so going back restores it (D-pad). */
     val lastFocused: Map<String, Long> = emptyMap(),
     /** Bumped when the home screen is refreshed, so plugin sections reload. */
@@ -161,7 +165,11 @@ class AppViewModel(
 ) : ViewModel() {
     val plugins = InstalledPlugins.install(plugins, host)
     private val settings = host.settings
-    private val _state = MutableStateFlow(UiState(language = LanguageChoice.parse(settings.getString(SettingKeys.LANGUAGE))))
+    /** The saved theme choice (per OS user: the settings store is). */
+    private val themePreference = ThemePreference({ settings.getString(SettingKeys.THEME) }, { settings.putString(SettingKeys.THEME, it) })
+    private val _state = MutableStateFlow(
+        UiState(language = LanguageChoice.parse(settings.getString(SettingKeys.LANGUAGE)), theme = themePreference.mode),
+    )
     val state: StateFlow<UiState> = _state.asStateFlow()
     private val backStack = ArrayDeque<Screen>()
     var client: StreamflixClient? = null
@@ -1087,6 +1095,12 @@ class AppViewModel(
     fun chooseLanguage(choice: LanguageChoice) {
         settings.putString(SettingKeys.LANGUAGE, choice.saved)
         _state.update { it.copy(language = choice) }
+    }
+
+    /** Applies at once (the state feeds the theme) and is saved. */
+    fun chooseTheme(mode: ThemeMode) {
+        themePreference.set(mode)
+        _state.update { it.copy(theme = mode) }
     }
 
     fun openSettings() = show(Screen.Settings)

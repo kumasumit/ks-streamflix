@@ -31,6 +31,7 @@
   "client.settings.signOut": "Sign out",
   "client.settings.changeServer": "Change server",
   "client.settings.version": "Version {version}",
+  "client.settings.appearance": "Appearance",
   "client.server.looking": "Looking for {name}…",
   "client.server.lookingYours": "Looking for your server…",
   "client.server.unable": "Unable to connect to {name}. Pair again with PIN.",

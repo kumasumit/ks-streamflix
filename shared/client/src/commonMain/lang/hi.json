@@ -31,6 +31,7 @@
   "client.settings.signOut": "लॉग आउट",
   "client.settings.changeServer": "सर्वर बदलें",
   "client.settings.version": "वर्ज़न {version}",
+  "client.settings.appearance": "दिखावट",
   "client.server.looking": "{name} को खोजा जा रहा है…",
   "client.server.lookingYours": "आपका सर्वर खोजा जा रहा है…",
   "client.server.unable": "{name} से कनेक्ट नहीं हो पा रहा। PIN से दोबारा पेयर करें।",

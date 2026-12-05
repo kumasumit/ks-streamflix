@@ -46,6 +46,8 @@ object SettingKeys {
     /** The ID of the viewing profile chosen last on the paired server (the focus starts on it). */
     const val PROFILE = "profile"
     const val LANGUAGE = "language"
+    /** The theme choice (ks-utility's `ThemeMode.storedValue`: system, light or dark). */
+    const val THEME = "theme"
     const val AUTO_SKIP_INTRO = "skipIntroAutomatically"
     const val AUTO_PLAY_NEXT = "playNextAutomatically"
 

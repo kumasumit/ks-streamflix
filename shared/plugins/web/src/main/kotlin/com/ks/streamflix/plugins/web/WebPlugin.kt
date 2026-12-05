@@ -424,11 +424,14 @@ private class Pages(private val core: Core, private val strings: Strings, privat
                 devicesSection(lang, devices, users)
                 nameSection(lang)
             }
+            // Settings, then Appearance, then Theme (suite rule): three choices, kept in this browser.
+            append("<h2>").esc(t(lang, "common.settings")).append("</h2>")
             if (user.owner && core.adminPages.isNotEmpty()) {
-                append("<h2>").esc(t(lang, "common.settings")).append("</h2><ul class=list>")
+                append("<ul class=list>")
                 core.adminPages.forEach { (label, path) -> append("<li><a href=\"").esc(path).append("\">").esc(t(lang, label)).append("</a></li>") }
                 append("</ul>")
             }
+            themeSection(lang)
             if (user.owner) {
                 val example = if (System.getProperty("os.name").startsWith("Windows")) "D:\\Movies" else "/Users/me/Movies"
                 append("<h2>").esc(t(lang, "web.library.add")).append("</h2><form method=post action=\"/libraries\" class=stack>")
@@ -578,7 +581,7 @@ private class Pages(private val core: Core, private val strings: Strings, privat
         val html = StringBuilder()
         html.append("<!doctype html><html lang=${lang.code}><head><meta charset=utf-8>")
             .append("<meta name=viewport content=\"width=device-width, initial-scale=1\">")
-            .append("<title>").esc(title).append(" · $brand</title><style>").append(CSS).append("</style></head><body>")
+            .append("<title>").esc(title).append(" · $brand</title><script>").append(THEME_APPLY).append("</script><style>").append(CSS).append("</style></head><body>")
             .append("<header><a class=brand href=\"/\">$brand</a><nav>")
         val back = request.local.uri.takeIf { it.startsWith("/") } ?: "/"
         val choice = request.cookies[LANG_COOKIE].orEmpty()
@@ -638,6 +641,15 @@ private class Pages(private val core: Core, private val strings: Strings, privat
         return t(lang, "web.library.unreadableTitle") + " " + named + ". " + t(lang, "web.library.unreadableHelp")
     }
 
+    /** Appearance, then Theme: System default, Light, Dark. Applies at once; saved per browser (and so per server address). */
+    private fun StringBuilder.themeSection(lang: Language) {
+        append("<h3>").esc(t(lang, "web.appearance")).append("</h3><fieldset class=theme><legend>").esc(t(lang, "common.theme.title")).append("</legend>")
+        listOf("system" to "common.theme.system", "light" to "common.theme.light", "dark" to "common.theme.dark").forEach { (value, key) ->
+            append("<label class=choice><input type=radio name=theme value=").append(value).append("> ").esc(t(lang, key)).append("</label>")
+        }
+        append("</fieldset><script>").append(THEME_SCRIPT).append("</script>")
+    }
+
     // ---- Helpers ---------------------------------------------------------------------------------
 
     private fun t(lang: Language, key: String, params: Map<String, Any> = emptyMap()) = strings.get(lang, key, params)
@@ -678,12 +690,31 @@ private fun StringBuilder.esc(s: String): StringBuilder {
     return this
 }
 
+/**
+ * The theme choice in the browser: the same three stored values as ks-utility's theme (`system`,
+ * `light`, `dark`), kept in this browser. The server does not serve ks-utility's TypeScript, so
+ * this follows `prefers-color-scheme` itself, in CSS, while the choice is `system`.
+ */
+private const val THEME_KEY = "theme"
+private const val THEME_APPLY =
+    "(()=>{try{var m=localStorage.getItem('$THEME_KEY');if(m==='light'||m==='dark')document.documentElement.dataset.theme=m}catch(e){}})()"
+private const val THEME_SCRIPT =
+    "(()=>{var r=document.documentElement,k='$THEME_KEY',m='system';try{m=localStorage.getItem(k)||'system'}catch(e){}" +
+        "if(m!=='light'&&m!=='dark')m='system';document.querySelectorAll('input[name=theme]').forEach(i=>{i.checked=i.value===m;" +
+        "i.onchange=()=>{try{localStorage.setItem(k,i.value)}catch(e){}if(i.value==='system')delete r.dataset.theme;else r.dataset.theme=i.value}})})()"
+
+private const val DARK_VARS = "--bg:#09090b;--fg:#fafafa;--muted:#a1a1aa;--card:#18181b;--border:#27272a;" +
+    "--primary:#fafafa;--primary-fg:#18181b;--secondary:#27272a;--ring:#71717a;--error:#f87171;--notice:#4ade80"
+
 /** In the style of shadcn/ui (MIT): neutral zinc colours, light and dark, thin borders, clear focus. */
 private val CSS = """
 :root{--bg:#fff;--fg:#09090b;--muted:#71717a;--card:#fff;--border:#e4e4e7;--primary:#18181b;--primary-fg:#fafafa;
 --secondary:#f4f4f5;--ring:#a1a1aa;--error:#dc2626;--notice:#16a34a;--radius:.625rem;color-scheme:light dark}
-@media(prefers-color-scheme:dark){:root{--bg:#09090b;--fg:#fafafa;--muted:#a1a1aa;--card:#18181b;--border:#27272a;
---primary:#fafafa;--primary-fg:#18181b;--secondary:#27272a;--ring:#71717a;--error:#f87171;--notice:#4ade80}}
+:root[data-theme=light]{color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){$DARK_VARS}}
+:root[data-theme=dark]{$DARK_VARS;color-scheme:dark}
+fieldset.theme{display:flex;flex-wrap:wrap;gap:.25rem 1.25rem;border:1px solid var(--border);border-radius:var(--radius);padding:.5rem 1rem}
+.choice{display:flex;grid-auto-flow:column;align-items:center;gap:.4rem;font-weight:400}.choice input{height:auto}h3{font-size:1rem;margin:1.25rem 0 .5rem}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",
 "Noto Sans Devanagari",sans-serif}a{color:inherit}header{display:flex;align-items:center;justify-content:space-between;gap:1rem;
 padding:.75rem 1.5rem;border-bottom:1px solid var(--border)}nav{display:flex;align-items:center;gap:.25rem;flex-wrap:wrap}

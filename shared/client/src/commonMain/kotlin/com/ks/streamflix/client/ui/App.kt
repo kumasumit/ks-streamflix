@@ -161,6 +161,11 @@ import com.ks.streamflix.client.resources.client_servers_remove_question
 import com.ks.streamflix.client.resources.client_servers_signed_out
 import com.ks.streamflix.client.resources.client_sign_in_submit
 import com.ks.streamflix.client.resources.common_back
+import com.ks.streamflix.client.resources.client_settings_appearance
+import com.ks.streamflix.client.resources.common_theme_dark
+import com.ks.streamflix.client.resources.common_theme_light
+import com.ks.streamflix.client.resources.common_theme_system
+import com.ks.streamflix.client.resources.common_theme_title
 import com.ks.streamflix.client.resources.common_language
 import com.ks.streamflix.client.resources.common_language_english
 import com.ks.streamflix.client.resources.common_language_hindi
@@ -173,6 +178,7 @@ import com.ks.streamflix.client.resources.client_server_unable_yours
 import com.ks.streamflix.client.resources.common_retry
 import com.ks.streamflix.client.resources.common_settings
 import com.ks.streamflix.client.settings.LanguageChoice
+import com.ks.utility.theme.ThemeMode
 import com.ks.streamflix.client.settings.resolveLanguage
 import org.jetbrains.compose.resources.stringResource
 
@@ -196,7 +202,7 @@ fun StreamflixApp(vm: AppViewModel, header: @Composable () -> Unit = {}) {
             if (c == null) null else vm.plugins.cardImages.firstNotNullOfOrNull { runCatching { it(c, item, width) }.getOrNull() }
         }
         CompositionLocalProvider(LocalCardImage provides cardImage) {
-        StreamflixTheme(host.isTv) {
+        StreamflixTheme(host.isTv, state.theme) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 val screen = state.screen
                 if (screen is Screen.Playing) {
@@ -700,6 +706,18 @@ private fun SettingsScreen(vm: AppViewModel, state: UiState) {
                 ChoiceButton(stringResource(label), state.language == choice, if (state.language == choice) Modifier.focusRequester(chosen) else Modifier) {
                     vm.chooseLanguage(choice)
                 }
+            }
+        }
+        // Settings, then Appearance, then Theme (suite rule): three choices, never a toggle.
+        Text(stringResource(Res.string.client_settings_appearance), style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(Res.string.common_theme_title), style = MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                ThemeMode.SYSTEM to Res.string.common_theme_system,
+                ThemeMode.LIGHT to Res.string.common_theme_light,
+                ThemeMode.DARK to Res.string.common_theme_dark,
+            ).forEach { (mode, label) ->
+                ChoiceButton(stringResource(label), state.theme == mode) { vm.chooseTheme(mode) }
             }
         }
         Spacer(Modifier.height(8.dp))

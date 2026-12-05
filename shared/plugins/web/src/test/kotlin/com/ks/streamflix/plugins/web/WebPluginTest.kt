@@ -93,6 +93,17 @@ class WebPluginTest {
         assertContains(added.body(), "<option value=shows>Series</option>", message = "the add form renders cleanly")
         assertContains(added.body(), "<option value=movies>Movies</option>")
         assertContains(added.body(), ">Browse</button>")
+        // Settings, then Appearance, then Theme: three choices, kept in this browser; DEV and PROD servers have their own origin.
+        val body = added.body()
+        assertTrue(body.indexOf(">Settings</h2>") < body.indexOf(">Appearance</h3>") && body.indexOf(">Appearance</h3>") < body.indexOf("<legend>Theme</legend>"))
+        listOf("system" to "System default", "light" to "Light", "dark" to "Dark").forEach { (value, label) ->
+            assertContains(body, "<input type=radio name=theme value=$value> $label</label>")
+        }
+        assertContains(body, "localStorage.getItem('theme')", message = "the choice is read before the page is drawn")
+        assertContains(body, ":root[data-theme=dark]{", message = "a chosen Dark does not wait for the system")
+        val hindiHome = get("/", lang = "hi").body()
+        assertContains(hindiHome, "दिखावट")
+        assertContains(hindiHome, "सिस्टम डिफ़ॉल्ट")
         val folders = get("/folders?path=" + URLEncoder.encode(media.parent.toString(), Charsets.UTF_8))
         assertEquals(200, folders.statusCode())
         assertContains(folders.body(), "\"name\":\"Cinema\"")

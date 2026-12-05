@@ -50,3 +50,4 @@ okf_version: "0.2"
 * [Measurements and Jellyfin benchmark](benchmarks.md) - How phase 2 train 2E measures StreamFlix, and how the same figures are taken for Jellyfin on the same computer and media; results are filled in when the runs are made.
 * [Recorded measurements](quality-budgets.md) - The sizes and speeds the build measures and reports without failing, the stability tests, and the history of the former quality budgets.
 * [Dependencies](dependencies.md) - Third-party dependencies are kept to the minimum; the order of preference and what must be reported for each new one.
+* [Theme choice](theme.md) - How every KS StreamFlix interface with settings offers System default, Light and Dark under Settings, then Appearance, then Theme.

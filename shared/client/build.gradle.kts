@@ -37,6 +37,8 @@ kotlin {
             implementation(libs.compose.resources)
             implementation(libs.lifecycle.viewmodel.compose)
             implementation(libs.kotlinx.coroutines.core)
+            // ks-utility's theme choice (System, Light, Dark): the mode only, the colours are the app's.
+            implementation(libs.ks.utility)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))

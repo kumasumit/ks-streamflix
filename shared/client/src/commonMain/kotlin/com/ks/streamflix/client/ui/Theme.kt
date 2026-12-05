@@ -21,6 +21,7 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.ks.utility.theme.ThemeMode
 
 // In the style of shadcn/ui (MIT, https://ui.shadcn.com): neutral zinc colours, thin borders,
 // 10 dp corners, and a clear focus ring, which the TV remote needs.
@@ -59,9 +60,9 @@ val CardShape = RoundedCornerShape(10.dp)
 val PillShape = RoundedCornerShape(percent = 50)
 
 @Composable
-fun StreamflixTheme(isTv: Boolean, content: @Composable () -> Unit) {
-    // A TV is always dark (a bright screen in a dark room); other devices follow the system.
-    val dark = isTv || isSystemInDarkTheme()
+fun StreamflixTheme(isTv: Boolean, mode: ThemeMode = ThemeMode.SYSTEM, content: @Composable () -> Unit) {
+    // The choice (System default, Light or Dark); System follows the OS, live. ks-utility decides, the colours are ours.
+    val dark = mode.isDark(isSystemInDarkTheme())
     MaterialTheme(
         colorScheme = if (dark) Dark else Light,
         shapes = Shapes(small = RoundedCornerShape(8.dp), medium = CardShape, large = RoundedCornerShape(12.dp)),

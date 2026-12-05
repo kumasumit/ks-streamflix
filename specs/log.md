@@ -1,3 +1,7 @@
+# 2026-12-05
+
+- [Theme choice](theme.md): new spec; the suite theme rule (System default, Light, Dark) in Settings, Appearance, Theme, in the apps and the browser pages.
+
 # 2026-12-04
 
 - [Issues](issues.md): the issue ledger, with SF-001 to SF-022 backfilled since 2026-11-30 and a regression test marker on each.
