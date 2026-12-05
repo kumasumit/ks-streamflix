@@ -392,3 +392,11 @@ Built on `dev`, not committed when written ([Phase 2](plan-phase2.md#decisions-d
 ## Next action
 
 Phase 2, all at once ([plan](plan-phase2.md), “Added after the 2026-11-30 release”). First: StreamFlix’s CI triggers (not on tags or `main`; “CI phase 2” on `dev` only; a newer run cancels an older one per branch). Songs’ first module is a patch in the session notes (songs-patches/).
+
+## DEV test server (SF-024, for tomorrow)
+Owner-approved 2026-12-05, with the owner's addition: movies, series, songs and photos from `/Users/kumarsumit/Downloads/Media`.
+- **Seeds.** `dev-seed.json` (in git): test owner, test viewer, fixed DEV PIN, a tiny built-in fixture library (so CI and emulators work anywhere). `dev-seed.local.json` (git-ignored, documented): four libraries from the owner's folder: Movies, TV Shows, Songs (music videos, emoji names), Photos (`Media/Images`: 12 test images, i.e. 4K landscape, portrait, square PNG, 6000×1200 panorama, 64×48 PNG, WebP, Hindi file name, no EXIF date, EXIF rotate-90 shown upright, a "Trip 2026" subfolder, and `test-12-broken.jpg`, 17 bytes, skipped with no crash and no broken tile).
+- **Server.** `--seed FILE`: DEV build only, `--data` required (throwaway folder), PROD refuses it; the seed's PIN never works without the seed. The address and PIN go to the headless log and a JSON file in the data folder.
+- **Read-only.** Nothing under `Media/` is written, renamed, moved or deleted; thumbnails, metadata and the database go only into `--data`. Test: file list, sizes and modification times unchanged after a scan.
+- **Device tests** (Pixel, TV, Mac): "enter address" with the Mac's LAN address, the test viewer and the seed's PIN; browse all four libraries and the photo checks; play one movie, one episode, one song; then theme and Hindi. Needs SF-023 fixed first.
+- Also tomorrow: SF-023 (Nearby devices question), the KU-037 cleanup and the `Why.QUARANTINE_REMAINS` mapping above.
