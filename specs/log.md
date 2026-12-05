@@ -1,4 +1,5 @@
 # 2026-12-05
+- `issues.md`: SF-023 (Nearby devices question covers the first launch on Android 17) and SF-024 (no seeded test account for automated device tests) logged for the next batch.
 
 - [Progress](progress.md): 1.7.0 released; the old-installer cleanup (KU-037) is next.
 - [Progress](progress.md): theme choice checkpoint and the owner hand-test list.
