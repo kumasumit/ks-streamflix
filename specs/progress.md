@@ -7,7 +7,13 @@ tags: [plan, progress, tracker]
 
 # Progress
 
-Updated 2026-12-01. How it is kept: KS-Suite [working method](https://github.com/kumasumit/ks-suite/blob/dev/specs/working-method.md#checkpoints).
+Updated 2026-12-05. How it is kept: KS-Suite [working method](https://github.com/kumasumit/ks-suite/blob/dev/specs/working-method.md#checkpoints).
+
+## Checkpoint, 2026-12-05: theme choice on `dev` (next MINOR, 1.7.0)
+
+Suite rule (owner, 2026-12-04), spec [theme](theme.md). **Covered:** the phone and Google TV apps and the macOS and Windows apps (they share one Compose screen: Settings, Appearance, Theme: System default, Light, Dark; a focusable row on TV), and the server's browser home page (radio buttons, kept per browser; follows `prefers-color-scheme` itself because the server does not serve ks-utility's TypeScript). **Not covered:** the server's other admin pages (their security policy forbids scripts; they follow the browser's light or dark) and the Windows and macOS title bar. Logic from ks-utility v0.24.0 (`utility-theme`), pin moved by the automatic bump. Google TV is no longer forced dark (System default follows the TV, which is dark).
+
+**Checked:** `./gradlew check` and both Android debug builds locally; `ThemeChoiceTest`, `WebPluginTest`. Emulators: Google TV (Light, Dark, System default following `cmd uimode night` live, choice kept after a restart) and phone (Dark and Hindi labels fit); browser (Dark, Light, kept after reload). **Not checked:** the macOS and Windows windows by eye (the sign-in could not be driven from here); a real Pixel and TV.
 
 ## Checkpoint, 2026-12-04: 1.6.0 released
 
