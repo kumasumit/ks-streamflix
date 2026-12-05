@@ -1,5 +1,6 @@
 # 2026-12-05
 
+- [Progress](progress.md): 1.7.0 released; the old-installer cleanup (KU-037) is next.
 - [Progress](progress.md): theme choice checkpoint and the owner hand-test list.
 - [Theme choice](theme.md): new spec; the suite theme rule (System default, Light, Dark) in Settings, Appearance, Theme, in the apps and the browser pages.
 
