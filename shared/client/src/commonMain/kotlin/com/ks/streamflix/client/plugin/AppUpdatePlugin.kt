@@ -11,12 +11,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.ks.streamflix.client.resources.Res
 import com.ks.streamflix.client.resources.client_app_update_dev_build
+import com.ks.streamflix.client.resources.client_app_update_dev_checked
 import com.ks.streamflix.client.resources.client_app_update_quarantine_remains
 import com.ks.streamflix.client.resources.common_app_update_allow_install
 import com.ks.streamflix.client.resources.common_app_update_allow_install_button
@@ -91,7 +95,7 @@ class AppUpdatePlugin(private val updater: AppUpdater) : ClientPlugin {
 }
 
 @Composable
-private fun Section(u: AppUpdater) {
+internal fun Section(u: AppUpdater) {
     val status by u.status.collectAsState()
     val auto by u.autoCheck.collectAsState()
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -102,6 +106,10 @@ private fun Section(u: AppUpdater) {
             // A DEV build (`X.Y.Z-dev+commit`) or a build from source never looks for production versions (SF-028).
             if (version != null) Text(stringResource(Res.string.common_app_update_current, version), color = muted)
             Text(stringResource(Res.string.client_app_update_dev_build), color = muted)
+            // The owner's rule (2026-12-06): the action is visible on every platform; here its answer is that a DEV build has no production version to compare.
+            var checked by remember { mutableStateOf(false) }
+            ChoiceButton(stringResource(Res.string.common_app_update_check_button), false) { checked = true }
+            if (checked) Text(stringResource(Res.string.client_app_update_dev_checked), color = muted)
             return@Column
         }
         Text(stringResource(Res.string.common_app_update_current, version), color = muted)

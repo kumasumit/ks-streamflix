@@ -1,5 +1,6 @@
 package com.ks.streamflix.desktop
 
+import com.ks.streamflix.client.UpdateMenuBar
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -248,6 +249,7 @@ fun runDesktopApp(args: Array<String>, dataDir: Path, serverPlugins: List<Server
                 },
             ) {
                 com.ks.streamflix.client.WindowFrameEffects(window, windowState, fullScreen) { fullScreen = it }
+                UpdateMenuBar(vm, updates, com.ks.streamflix.client.settings.resolveLanguage(state.language, vm.host.preferredLanguages))
                 StreamflixApp(vm, header = header@{
                     // The settings screens get the whole window: below the card their last button was cut off.
                     if (state.screen == Screen.Settings || state.screen == Screen.Servers) return@header

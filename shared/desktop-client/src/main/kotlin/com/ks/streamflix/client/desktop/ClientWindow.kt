@@ -1,5 +1,6 @@
 package com.ks.streamflix.client.desktop
 
+import com.ks.streamflix.client.UpdateMenuBar
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -157,6 +158,7 @@ fun runDesktopClient(config: ClientConfig) {
                 window.addWindowFocusListener(listener)
                 onDispose { window.removeWindowFocusListener(listener) }
             }
+            UpdateMenuBar(vm, updates, com.ks.streamflix.client.settings.resolveLanguage(state.language, vm.host.preferredLanguages))
             StreamflixApp(vm)
         }
     }
