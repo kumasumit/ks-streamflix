@@ -122,4 +122,24 @@ class DevPairServersTest {
         val again = AppViewModel(Host(settings, PinPairing("Test computer", pinned2), pinned2), emptyList(), trainB = true)
         waitFor("the restart", again) { !again.state.value.busy && again.state.value.server == own && again.state.value.screen !is Screen.Loading }
     }
+
+    // issue: SF-056
+    // An earlier (wrong) pairing of the same test server stays in the list under its name: --dev-pair drops it once the file's server is in use.
+    @Test fun anOldEntryWithTheNameOfTheFilesServerAndAnotherIdIsDropped() = TestServer(dev = true).use { fresh ->
+        fresh.ready()
+        val settings = MemorySettings()
+        val list = com.ks.streamflix.client.settings.SavedServers(settings)
+        val pinned = PinnedServer()
+        val vm = AppViewModel(Host(settings, PinPairing("Test computer", pinned), pinned), emptyList(), trainB = true)
+        vm.devAutoPair(file(fresh))
+        waitFor("the server", vm) { !vm.state.value.busy && (vm.state.value.screen is Screen.Home || vm.state.value.screen is Screen.Profiles) }
+        val name = list.byServerId(fresh.server.identity.id)?.name
+        list.save("old-id-of-the-same-name", "https://127.0.0.1:1", name, "credential-of-the-old-one")
+        list.use(list.byServerId(fresh.server.identity.id)!!.key)
+        val pinned2 = PinnedServer()
+        val again = AppViewModel(Host(settings, PinPairing("Test computer", pinned2), pinned2), emptyList(), trainB = true)
+        again.devAutoPair(file(fresh))
+        waitFor("the pairing", again) { !again.state.value.busy && again.state.value.screen !is Screen.Loading && list.byServerId("old-id-of-the-same-name") == null }
+        assertEquals(listOf(fresh.server.identity.id), list.all().map { it.serverId })
+    }
 }

@@ -209,6 +209,16 @@ class AppViewModel(
     private val servers: SavedServers? = if (trainB && host.pairing != null) SavedServers(settings) else null
     /** True when the app keeps several paired servers. */
     val keepsSeveralServers: Boolean get() = servers != null
+
+    /**
+     * DEV auto-pairing (SF-056): another saved entry with the name of the server just paired, of another ID, is a leftover of an earlier
+     * (or wrong) pairing of that test server; it goes, so the Servers list never shows the same name twice.
+     */
+    internal fun devForgetSameNameServers(name: String?, keepServerId: String?) {
+        val list = servers ?: return
+        if (name.isNullOrBlank()) return
+        list.all().filter { it.serverId != keepServerId && it.name == name }.forEach { list.remove(it.key) }
+    }
     /** What had the focus on each saved server's screens, while another one is shown. */
     private val focusOn = mutableMapOf<String, Map<String, Long>>()
     /** The songs the player moves through, and what their tags say, as [playQueue] was given them. */

@@ -104,6 +104,8 @@ fun runDesktopClient(config: ClientConfig) {
     }
     val host = DesktopClientHost(version, settings, engine, config.deviceName, screen)
     val vm = AppViewModel(host, clientPlugins() + listOfNotNull(updates?.let(::AppUpdatePlugin)), watchServer = true)
+    // SF-056: a profile's PIN comes from the pair file, so --dev-profile alone cannot work: say so and stop, never do nothing.
+    devProfileNeedsPairFile(host.isDev, config.devProfile, config.devPairFile)?.let { System.err.println(it); kotlin.system.exitProcess(2) }
     config.devPairFile?.takeIf { host.isDev && java.nio.file.Files.isRegularFile(it) }?.let { vm.devAutoPair(java.nio.file.Files.readString(it), config.devProfile) }
 
     application {
@@ -198,3 +200,8 @@ class ClientIcon(private val dev: Boolean = DesktopVariant.current.dev) : Painte
         )
     }
 }
+
+
+/** The message when `--dev-profile` is given without `--dev-pair <file>` in a DEV client; null when the arguments are fine. */
+internal fun devProfileNeedsPairFile(isDev: Boolean, profile: String?, pairFile: java.nio.file.Path?): String? =
+    if (isDev && profile != null && pairFile == null) "--dev-profile needs --dev-pair <file>: the profile's PIN is read from that file." else null

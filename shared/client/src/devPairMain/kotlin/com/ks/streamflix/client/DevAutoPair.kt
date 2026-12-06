@@ -73,5 +73,8 @@ private suspend fun AppViewModel.devPairSteps(file: DevPairFile, profile: String
         devPairLog("profile: ${s.screen::class.simpleName} error=${s.error}")
         if (s.error != null) return
     }
-    if (s.screen !is Screen.Home) fail("client.error.devPairStuck") else devPairLog("home")
+    if (s.screen !is Screen.Home) fail("client.error.devPairStuck") else {
+        devPairLog("home")
+        devForgetSameNameServers(s.serverName, file.serverId)
+    }
 }

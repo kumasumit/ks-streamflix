@@ -5,6 +5,9 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
 import com.ks.streamflix.client.ui.AppViewModel
@@ -64,6 +67,19 @@ class SettingsScreenSizeTest {
     @Test fun theLastSectionOfSettingsCanBeScrolledIntoViewAtEverySizeAndScale() {
         for ((w, h, scale) in sizes) run(w, h, scale) {
             for (text in listOf("Settings", "Language", "Theme", "Sign out")) onNodeWithText(text, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        }
+    }
+
+    // issue: SF-049
+    // The laptop's maximized and full-screen window at 125% measured its content taller than what was visible, so the end of Settings stayed under
+    // the screen edge. At the end of the scroll the last line now stands clear of the bottom edge by the end room.
+    @Test fun theEndOfSettingsStandsClearOfTheBottomEdgeWhenScrolledToTheEnd() {
+        for ((w, h, scale) in listOf(Triple(1536, 793, 1.25f), Triple(1536, 864, 1.25f), Triple(1240, 664, 1.25f))) run(w, h, scale) {
+            repeat(6) { onRoot().performTouchInput { swipeUp() } }
+            waitForIdle()
+            val rootBottom = onRoot().fetchSemanticsNode().boundsInRoot.bottom
+            val last = onNodeWithText("Sign out", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.bottom
+            assertTrue(rootBottom - last >= 80 * scale, "${w}x$h at $scale: ${rootBottom - last} px clear")
         }
     }
 

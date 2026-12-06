@@ -720,6 +720,9 @@ private fun EpisodeStep(label: String, episode: Item?, open: (Item) -> Unit) {
     OutlinedButton(onClick = { episode?.let(open) }, modifier = Modifier.focusRing(PillShape).alpha(if (episode == null) 0.4f else 1f)) { Text(label) }
 }
 
+/** Empty space under the last section of a long page, so its end clears the window edge even when the window's measured height is off. */
+internal val SCROLL_END_ROOM = 96.dp
+
 @Composable
 internal fun SettingsScreen(vm: AppViewModel, state: UiState) {
     // The D-pad focus starts on the chosen language. Choosing one rebuilds the screen in the new
@@ -773,6 +776,9 @@ internal fun SettingsScreen(vm: AppViewModel, state: UiState) {
         // Once: the app updates section says it where there is one.
         if (!vm.plugins.showsVersion) Muted(stringResource(Res.string.client_settings_version, vm.host.appVersion))
         vm.plugins.settingsSections.forEach { it() }
+        // SF-049: room under the last section. A maximized or full-screen Windows window at 125% measured its content taller than what was
+        // visible, so the end of the page stayed under the screen edge; with this room the last line (the update result) can always be scrolled clear.
+        Spacer(Modifier.height(SCROLL_END_ROOM))
     }
     LaunchedEffect(Unit) {
         vm.refreshDeviceName()
