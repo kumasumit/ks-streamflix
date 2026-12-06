@@ -474,7 +474,7 @@ private fun SignInScreen(vm: AppViewModel, state: UiState) {
 // ---- Browsing -----------------------------------------------------------------------------------
 
 @Composable
-private fun HomeScreen(vm: AppViewModel, state: UiState) {
+internal fun HomeScreen(vm: AppViewModel, state: UiState) {
     // Focus returns to the last opened item; the first time, it starts on the first card on screen
     // (the plugins' sections come first, then the libraries). Once a card has the focus, the screen
     // never moves it by itself: rows that load later must not take it, or OK opens another film
@@ -516,17 +516,32 @@ private fun HomeScreen(vm: AppViewModel, state: UiState) {
     }
     LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(20.dp)) {
         item {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Heading(state.serverName ?: "KS StreamFlix", Modifier.weight(1f))
-                state.profile?.let { name ->
-                    OutlinedButton(onClick = vm::switchProfile, modifier = Modifier.padding(end = 8.dp).focusRing(PillShape)) {
-                        Text(stringResource(Res.string.client_profiles_current, name), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // A narrow screen (a phone) puts the buttons under the name: beside it the name was squeezed to one letter per line (SF-030).
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+                // Large text needs the room too: at font scale 2 the buttons alone fill 600 dp.
+                val narrow = maxWidth < 600.dp * maxOf(1f, androidx.compose.ui.platform.LocalDensity.current.fontScale)
+                val buttons: @Composable () -> Unit = {
+                    state.profile?.let { name ->
+                        OutlinedButton(onClick = vm::switchProfile, modifier = Modifier.padding(end = 8.dp).focusRing(PillShape)) {
+                            Text(stringResource(Res.string.client_profiles_current, name), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    if (vm.plugins.searchPage != null) {
+                        OutlinedButton(onClick = vm::openSearch, modifier = Modifier.padding(end = 8.dp).focusRing(PillShape)) { Text(stringResource(Res.string.client_search_title)) }
+                    }
+                    OutlinedButton(onClick = vm::openSettings, modifier = Modifier.focusRing(PillShape)) { Text(stringResource(Res.string.common_settings)) }
+                }
+                if (narrow) {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Heading(state.serverName ?: "KS StreamFlix", maxLines = 1)
+                        FlowRow(verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons() }
+                    }
+                } else {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Heading(state.serverName ?: "KS StreamFlix", Modifier.weight(1f))
+                        buttons()
                     }
                 }
-                if (vm.plugins.searchPage != null) {
-                    OutlinedButton(onClick = vm::openSearch, modifier = Modifier.padding(end = 8.dp).focusRing(PillShape)) { Text(stringResource(Res.string.client_search_title)) }
-                }
-                OutlinedButton(onClick = vm::openSettings, modifier = Modifier.focusRing(PillShape)) { Text(stringResource(Res.string.common_settings)) }
             }
         }
         items(vm.plugins.homeSections.size) { i ->
@@ -646,14 +661,15 @@ private fun SeriesScreen(vm: AppViewModel, state: UiState, screen: Screen.Series
 }
 
 @Composable
-private fun DetailScreen(vm: AppViewModel, state: UiState, item: Item) {
+internal fun DetailScreen(vm: AppViewModel, state: UiState, item: Item) {
     val play = remember { FocusRequester() }
     // Previous or Next was used: the remote stays on that button while the next page loads.
     var stepping by remember { mutableStateOf(false) }
     // The page scrolls: on a phone held sideways, or a TV with a long plot, its end is off the screen.
     // Wide enough for the whole row of buttons on a TV; the text sections keep to a readable width.
     Column(Modifier.widthIn(max = 860.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        BackRow(vm, item.series ?: item.title)
+        // A movie's title is the heading below; the bar names the series only for an episode (SF-032).
+        BackRow(vm, if (item.kind == ItemKind.EPISODE) item.series ?: item.title else "")
         Text(displayTitle(item), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         when {
             item.kind == ItemKind.EPISODE -> Muted(stringResource(Res.string.client_item_episode, (item.season ?: 0).toString(), (item.episode ?: 0).toString()))
@@ -911,13 +927,13 @@ internal fun ListRow(title: String, detail: String?, modifier: Modifier = Modifi
 internal fun BackRow(vm: AppViewModel, title: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TextButton(onClick = { vm.back() }, modifier = Modifier.focusRing(PillShape)) { Text("← " + stringResource(Res.string.common_back)) }
-        Heading(title)
+        if (title.isNotEmpty()) Heading(title)
     }
 }
 
 @Composable
-private fun Heading(text: String, modifier: Modifier = Modifier) =
-    Text(text, modifier, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+private fun Heading(text: String, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) =
+    Text(text, modifier, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
 
 @Composable
 internal fun Muted(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
