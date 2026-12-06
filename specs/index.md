@@ -7,6 +7,7 @@ okf_version: "0.2"
 * [Overview](overview.md) - What KS StreamFlix is for, the platforms it runs on and its tech stack.
 * [DEV builds side by side with production](dev-variant.md) - How a DEV build of KS StreamFlix (-PksVariant=dev) installs and runs next to the production app on every platform without touching it.
 * [DEV test server](dev-test-server.md) - How to start the seeded DEV test server (SF-024) so device clients can be tested past pairing and sign-in.
+* [Device test checklist for train 2B](test-train-2b.md) - What the device testers check for profiles, pairing, several servers, secure storage and home-network administration, against the seeded test servers.
 * [Desktop client for macOS and Windows](desktop-client.md) - Phase 2, build flag A: the desktop app becomes KS StreamFlix Server, and a new KS StreamFlix client pairs by PIN and plays through ks-utility's playback engine on a pinned connection.
 * [Viewing profiles](viewing-profiles.md) - Phase 2, build flag B: users are viewing profiles with the same IDs; a paired device chooses one it may use, with an optional PIN, and the server authorises every request by device and profile.
 * [Pairing by QR code](qr-pairing.md) - Phase 2, behind its own QR flag, off in every build: phones and desktop clients pair with a QR code or its link, accepting only the server key it names and proving its one-time secret on that TLS connection; phase 2 pairs by PIN.

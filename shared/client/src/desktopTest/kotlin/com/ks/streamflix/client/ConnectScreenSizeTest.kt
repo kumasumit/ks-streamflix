@@ -36,9 +36,9 @@ class ConnectScreenSizeTest {
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
     @AfterTest fun tearDown() { Dispatchers.resetMain(); main.close() }
 
-    private fun check(widthDp: Int, heightDp: Int, scale: Float, needsAsking: Boolean) = runDesktopComposeUiTest((widthDp * scale).toInt(), (heightDp * scale).toInt()) {
+    private fun check(widthDp: Int, heightDp: Int, scale: Float, needsAsking: Boolean, error: String? = null) = runDesktopComposeUiTest((widthDp * scale).toInt(), (heightDp * scale).toInt()) {
         val vm = AppViewModel(LocalNetworkHost(), emptyList())
-        val state = UiState(searchNeedsAsking = needsAsking)
+        val state = UiState(searchNeedsAsking = needsAsking, error = error)
         setContent {
             CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides Density(scale, fontScale = 1f)) {
                 StreamflixTheme(isTv = false) { ConnectScreen(vm, state) }
@@ -61,6 +61,8 @@ class ConnectScreenSizeTest {
             check(700, 900, 1f, needs)   // a tablet or a small window
             check(1280, 720, 1f, needs)  // a TV, a window
             check(1280, 360, 1f, needs)  // a phone held sideways
+            check(480, 360, 1f, needs, error = "client.error.serverAppOnly")  // the desktop minimum, with the longest error
+            check(480, 360, 1.5f, needs, error = "client.error.serverAppOnly")  // Windows at 150%
         }
     }
 }

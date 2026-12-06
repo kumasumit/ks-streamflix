@@ -28,6 +28,17 @@ Rules:
 ## Connecting a client
 The log line `DEV TEST SERVER: enter address …` and the file `dev-test-server.json` in the data folder give the address (the Mac's LAN address and DEV port), the viewer name and the PIN. In a DEV client: **Connect to a server**, "Server address" (or "Find servers"), then pair with the PIN (the test viewer). The owner can also sign in on the Mac with the seed's owner name and password.
 
+## Seed with profiles (train B)
+`profiles` in the seed lists further viewing profiles (`name`, `password`, optional `pin`); a `pin` (4 to 8 digits) is set through the administrator's own route once the server runs, and only where profiles exist (a build with train B). The viewer may have a `pin` too. The profile PINs are written to `dev-test-server.json` beside the pairing PIN.
+
+## The Windows test server
+`dev-seed.windows.json` has relative folders (`aiDevTest/Movies`, `aiDevTest/Songs`, `aiDevTest/Photos`: six small test files). Put the seed and its `aiDevTest` folder together, for example in `C:\ks-windows-test\`, then start the installed server app (DEV, machine-wide install) from PowerShell:
+
+```powershell
+& "C:\Program Files\KS StreamFlix Server DEV\KS StreamFlix Server DEV.exe" --seed C:\ks-windows-test\dev-seed.windows.json --data C:\ks-windows-test\data
+```
+Add `--headless` to run without the window. The first start asks Windows to allow the network (private networks). The address and PINs are in `C:\ks-windows-test\data\dev-test-server.json`.
+
 ## Which Windows or Mac app to test with
 A device test needs the **client** (it pairs by PIN). The DEV build's default desktop app is the **server** app, which opens on “Sign in to <this PC>” and reaches only its own computer (SF-025). Build the client with the DEV run input `trains=A` (`gh workflow run release.yml --ref dev -f version=X.Y.Z -f platform=windows -f trains=A`): it gives `KS StreamFlix Client DEV` (per-user install, no administrator prompt) next to the server app.
 

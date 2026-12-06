@@ -1,4 +1,5 @@
 # 2026-12-06
+- [Device test checklist for train 2B](test-train-2b.md): new playbook; [DEV test server](dev-test-server.md): profiles and PINs in the seed, the Windows server seed.
 - `issues.md`: SF-026 (old installers removed at start, quarantined update message); ks-utility pinned to `ed7c2cd` on its `dev` for the DEV builds, release caller at `@dev`.
 - [DEV test server](dev-test-server.md): which Windows or Mac app to test with (the client, built with `trains=A`); `issues.md`: SF-025.
 - [DEV test server](dev-test-server.md): new playbook for the seeded DEV test server (SF-024: `--seed`, fixed PIN, read-only on Media).

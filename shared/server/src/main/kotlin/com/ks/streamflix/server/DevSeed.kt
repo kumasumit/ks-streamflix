@@ -20,12 +20,15 @@ import java.nio.file.Paths
 data class DevSeed(
     val owner: SeedUser,
     val viewer: SeedUser,
+    /** Further viewing profiles (phase 2, train B); each may have a profile PIN. Without train B they are plain users. */
+    val profiles: List<SeedUser> = emptyList(),
     /** Four digits; pairs a device as [viewer] for as long as the server runs. */
     val pin: String,
     val libraries: List<SeedLibrary> = emptyList(),
 )
 
-@Serializable data class SeedUser(val name: String, val password: String)
+/** [pin]: a profile PIN (4 to 8 digits), set once the server runs and only where profiles exist (train B). */
+@Serializable data class SeedUser(val name: String, val password: String, val pin: String? = null)
 
 /** [kind] is movies, shows, photos or songs; relative [folders] are taken from the seed file's folder. */
 @Serializable data class SeedLibrary(val name: String, val kind: String, val folders: List<String>)
@@ -38,6 +41,9 @@ data class DevServerInfo(
     val viewer: String,
     val pin: String,
     val owner: String,
+    val profiles: List<String> = emptyList(),
+    /** Profile name to its profile PIN, where the seed sets one (train B). */
+    val profilePins: Map<String, String> = emptyMap(),
     val serverId: String,
     val dataDir: String,
     val libraries: List<String>,
@@ -56,6 +62,8 @@ object DevSeeds {
         require(seed.owner.password.length >= 8 && seed.viewer.password.length >= 8) { "Seed passwords need 8 characters or more" }
         require(seed.owner.name.trim().equals(seed.viewer.name.trim(), ignoreCase = true).not()) { "The seed's owner and viewer need different names" }
         seed.libraries.forEach { kind(it.kind) }
+        (listOf(seed.viewer) + seed.profiles).forEach { u -> require(u.pin == null || u.pin.length in 4..8 && u.pin.all(Char::isDigit)) { "A profile pin is 4 to 8 digits" } }
+        require((listOf(seed.owner, seed.viewer) + seed.profiles).map { it.name.trim().lowercase() }.let { it.size == it.toSet().size }) { "Seed names must differ" }
         val base = file.toAbsolutePath().parent
         // `~/` is the user's home folder; any other relative folder is taken from the seed file's own folder.
         fun resolved(folder: String): String = when {
@@ -83,6 +91,7 @@ object DevSeeds {
         val auth = server.auth
         if (auth.setupNeeded()) auth.createOwner(seed.owner.name, seed.owner.password)
         val viewer = auth.users().firstOrNull { it.name.equals(seed.viewer.name.trim(), ignoreCase = true) } ?: auth.addUser(seed.viewer.name, seed.viewer.password)
+        for (p in seed.profiles) if (auth.users().none { it.name.equals(p.name.trim(), ignoreCase = true) }) auth.addUser(p.name, p.password)
         for (lib in seed.libraries) {
             if (server.libraries.libraries().any { it.name.equals(lib.name, ignoreCase = true) }) continue
             val there = lib.folders.filter { Files.isDirectory(Paths.get(it)) }
@@ -93,12 +102,32 @@ object DevSeeds {
         viewer
     }
 
+    /**
+     * Profile PINs, once the server runs: through the administrator's own route on this computer
+     * (the users plugin with profiles, train B). Without it the route is not there and the PINs are skipped.
+     */
+    fun applyProfilePins(server: StreamflixServer, seed: DevSeed, ports: ServerPorts, log: (String) -> Unit) {
+        val wanted = (listOf(seed.viewer) + seed.profiles).filter { it.pin != null }
+        if (wanted.isEmpty()) return
+        val token = runBlocking { server.ownerSession() } ?: return
+        val client = java.net.http.HttpClient.newHttpClient()
+        val users = runBlocking { server.auth.users() }
+        for (u in wanted) {
+            val id = users.firstOrNull { it.name.equals(u.name.trim(), ignoreCase = true) }?.id ?: continue
+            val request = java.net.http.HttpRequest.newBuilder(java.net.URI("http://127.0.0.1:${ports.local}${com.ks.streamflix.api.ProfilesApi.BASE}/$id/pin"))
+                .header("Authorization", "Bearer $token").header("Content-Type", "application/json")
+                .PUT(java.net.http.HttpRequest.BodyPublishers.ofString(ApiV1.json.encodeToString(com.ks.streamflix.api.ProfilePin(u.pin)))).build()
+            val code = runCatching { client.send(request, java.net.http.HttpResponse.BodyHandlers.discarding()).statusCode() }.getOrDefault(-1)
+            if (code !in 200..299) log("Seed profile ${u.name}: PIN not set (answer $code; profiles need train B)")
+        }
+    }
+
     /** The address and PIN for the log and the JSON file in the data folder. */
     fun announce(server: StreamflixServer, seed: DevSeed, ports: ServerPorts, config: ServerConfig, log: (String) -> Unit) {
         val addresses = localAddresses().map { "$it:${ports.network}" }
         val info = DevServerInfo(
             addresses = addresses, localAddress = "localhost:${ports.network}", viewer = seed.viewer.name, pin = seed.pin,
-            owner = seed.owner.name, serverId = server.identity.id, dataDir = config.dataDir.toString(),
+            owner = seed.owner.name, profiles = seed.profiles.map { it.name }, profilePins = (listOf(seed.viewer) + seed.profiles).mapNotNull { u -> u.pin?.let { u.name to it } }.toMap(), serverId = server.identity.id, dataDir = config.dataDir.toString(),
             libraries = runBlocking { server.libraries.libraries().map { it.name } },
         )
         Files.writeString(config.dataDir.resolve(INFO_FILE), ApiV1.json.encodeToString(info))

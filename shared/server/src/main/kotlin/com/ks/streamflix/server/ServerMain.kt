@@ -69,6 +69,7 @@ object ServerMain {
         runBlocking { options.libraries.forEach { (name, kind, folder) -> server.ensureLibrary(name, kind, folder) } }
         options.seed?.let { DevSeeds.apply(server, it, log) }
         val ports = server.start()
+        options.seed?.let { DevSeeds.applyProfilePins(server, it, ports, log) }
         options.seed?.let { DevSeeds.announce(server, it, ports, options.config, log) }
         log("KS StreamFlix ${options.config.version} is running: http://localhost:${ports.local}/ on this computer, https on port ${ports.network} for paired devices (server ID ${server.identity.id.take(16)}…, data: ${options.config.dataDir})")
         Thread({

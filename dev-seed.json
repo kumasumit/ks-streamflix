@@ -1,11 +1,48 @@
 {
-  "owner": { "name": "dev-owner", "password": "dev-owner-test-1" },
-  "viewer": { "name": "dev-viewer", "password": "dev-viewer-test-1" },
+  "owner": {
+    "name": "dev-owner",
+    "password": "dev-owner-test-1"
+  },
+  "viewer": {
+    "name": "dev-viewer",
+    "password": "dev-viewer-test-1"
+  },
   "pin": "4821",
   "libraries": [
-    { "name": "Movies", "kind": "movies", "folders": ["dev-seed/fixture/Movies"] },
-    { "name": "TV Shows", "kind": "shows", "folders": ["dev-seed/fixture/TV Shows"] },
-    { "name": "Songs", "kind": "songs", "folders": ["dev-seed/fixture/Songs"] },
-    { "name": "Photos", "kind": "photos", "folders": ["dev-seed/fixture/Photos"] }
+    {
+      "name": "Movies",
+      "kind": "movies",
+      "folders": [
+        "dev-seed/fixture/Movies"
+      ]
+    },
+    {
+      "name": "TV Shows",
+      "kind": "shows",
+      "folders": [
+        "dev-seed/fixture/TV Shows"
+      ]
+    },
+    {
+      "name": "Songs",
+      "kind": "songs",
+      "folders": [
+        "dev-seed/fixture/Songs"
+      ]
+    },
+    {
+      "name": "Photos",
+      "kind": "photos",
+      "folders": [
+        "dev-seed/fixture/Photos"
+      ]
+    }
+  ],
+  "profiles": [
+    {
+      "name": "dev-kid",
+      "password": "dev-kid-test-1",
+      "pin": "2468"
+    }
   ]
 }
