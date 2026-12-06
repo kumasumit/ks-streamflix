@@ -1,5 +1,6 @@
 package com.ks.streamflix.android
 
+import com.ks.streamflix.client.devAutoPair
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import com.ks.streamflix.client.InUse

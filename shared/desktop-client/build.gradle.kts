@@ -20,6 +20,10 @@ configurations.matching { it.name in setOf("compileClasspath", "runtimeClasspath
 
 // The code of the apps with their own player and PIN pairing, written once (shared/client).
 sourceSets.main { kotlin.srcDir(rootProject.file("shared/client/src/playingMain/kotlin")) }
+// SF-034: the automatic pairing file argument exists only in a DEV build; production compiles a function that names none.
+val devBuild = providers.gradleProperty("ksVariant").orNull == "dev"
+sourceSets.main { kotlin.srcDir(if (devBuild) "src/devPairMain/kotlin" else "src/prodPairMain/kotlin") }
+if (devBuild) kotlin.sourceSets.getByName("test").kotlin.srcDir("src/devPairTest/kotlin")
 
 dependencies {
     api(project(":shared:client"))
@@ -51,6 +55,7 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    systemProperty("streamflix.test.devBuild", devBuild.toString())
     // A failure on a CI runner says what it waited for.
     testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
     // The playback test plays through the bundled libVLC of this computer's app, and is skipped

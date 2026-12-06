@@ -31,7 +31,10 @@ The log line `DEV TEST SERVER: enter address …` and the file `dev-test-server.
 ## Seed with profiles (train B)
 `profiles` in the seed lists further viewing profiles (`name`, `password`, optional `pin`); a `pin` (4 to 8 digits) is set through the administrator's own route once the server runs, and only where profiles exist (a build with train B). The viewer may have a `pin` too. The profile PINs are written to `dev-test-server.json` beside the pairing PIN.
 
-## Automatic pairing (SF-034, owner: "I want the testing to be fully automated")
+## Automatic pairing
+
+The code exists only in a DEV build: `shared/client/src/devPairMain` is compiled when `-PksVariant=dev`, production compiles `prodPairMain`'s empty function, and `scripts/check-no-dev-pairing.sh` (run by prepush) finds no `DevAutoPair` or `DevPairFile` class in the production APKs and jars. Its tests are in `devPairTest` (run by prepush with the DEV property).
+ (SF-034, owner: "I want the testing to be fully automated")
 
 No one types a PIN in a test: a DEV client pairs from the test server's `dev-test-server.json` (the file `--seed` writes next to its data; it holds the addresses, the fixed PIN, the viewer's name and the server id).
 - **Android and Google TV:** `adb shell am start -n com.ks.streamflix.dev/com.ks.streamflix.android.MainActivity --es dev_pair "$(cat dev-test-server.json)"`.

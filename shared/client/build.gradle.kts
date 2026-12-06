@@ -10,6 +10,9 @@ plugins {
     alias(libs.plugins.android.kmp.library)
 }
 
+// SF-034: automatic pairing exists only in a DEV build; production compiles an empty function (owner rule, 2026-12-06).
+val devBuild = providers.gradleProperty("ksVariant").orNull == "dev"
+
 kotlin {
     jvmToolchain(17)
 
@@ -28,6 +31,7 @@ kotlin {
     }
 
     sourceSets {
+        commonMain.get().kotlin.srcDir(if (devBuild) "src/devPairMain/kotlin" else "src/prodPairMain/kotlin")
         commonMain.dependencies {
             api(project(":shared:api"))
             implementation(libs.compose.runtime)
@@ -67,6 +71,7 @@ kotlin {
             }
         }
         val desktopTest = getByName("desktopTest") {
+            if (devBuild) kotlin.srcDir("src/devPairTest/kotlin")
             dependencies {
                 // Size tests of the screens (specs/responsive-ui.md): Compose's own UI test, test code only.
                 @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
@@ -156,6 +161,7 @@ tasks.named("check") { dependsOn(checkLanguageFiles) }
 // A failure on a CI runner says what it saw.
 tasks.withType<Test>().configureEach {
     testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+    systemProperty("streamflix.test.devBuild", devBuild.toString())
 }
 
 compose.resources {

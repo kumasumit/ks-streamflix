@@ -1,5 +1,6 @@
 package com.ks.streamflix.client.desktop
 
+import com.ks.streamflix.client.devAutoPair
 import com.ks.streamflix.client.UpdateMenuBar
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -188,10 +189,4 @@ class ClientIcon(private val dev: Boolean = DesktopVariant.current.dev) : Painte
             white,
         )
     }
-}
-
-/** SF-034: the file named by `--dev-pair <file>`, else by the STREAMFLIX_DEV_PAIR variable; null when neither. */
-fun devPairFile(args: Array<String>): java.nio.file.Path? {
-    val named = args.indexOf("--dev-pair").takeIf { it >= 0 }?.let { args.getOrNull(it + 1) } ?: System.getenv("STREAMFLIX_DEV_PAIR")
-    return named?.takeIf { it.isNotBlank() }?.let { java.nio.file.Paths.get(it) }
 }
