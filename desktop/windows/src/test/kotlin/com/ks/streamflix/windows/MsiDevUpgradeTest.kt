@@ -34,4 +34,20 @@ class MsiDevUpgradeTest {
         }
         assertFalse("-bor 256" in File(root, "scripts/msi-firewall.ps1").readText())
     }
+
+    // issue: SF-039 — the real laptop showed the Upgrade row alone still gives 1638: both builds of one version carry the same
+    // ProductCode (jpackage derives it from name and version), so each DEV build gets its own, plus a new PackageCode.
+    @Test fun everyDevBuildGetsItsOwnProductCodeAndPackageCode() {
+        val script = File(root, "scripts/msi-dev-upgrade.ps1").readText()
+        assertContains(script, "[guid]::NewGuid()")
+        assertContains(script, "SET ``Value``='\$guid' WHERE ``Property``='ProductCode'")
+        assertContains(script, "SummaryInformation")
+        assertContains(script, "@([int]9,")
+        assertContains(script, "KsDevBuild")
+        // -Check fails unless the ProductCode is this build's own.
+        assertContains(script, "is not this DEV build's own")
+        assertFalse("UpgradeCode``='" in script.substringAfter("SET ``Value``"), "the UpgradeCode stays")
+        // Production never runs it (see the Gradle test above), and the firewall script never touches the identity.
+        assertFalse("ProductCode" in File(root, "scripts/msi-firewall.ps1").readText())
+    }
 }
