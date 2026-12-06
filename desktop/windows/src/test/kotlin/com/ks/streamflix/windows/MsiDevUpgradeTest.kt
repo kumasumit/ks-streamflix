@@ -50,4 +50,23 @@ class MsiDevUpgradeTest {
         // Production never runs it (see the Gradle test above), and the firewall script never touches the identity.
         assertFalse("ProductCode" in File(root, "scripts/msi-firewall.ps1").readText())
     }
+
+    // PowerShell is not on every build machine, so the scripts' brackets are counted here: a stray ")" only showed on Windows.
+    @Test fun theMsiScriptsHaveBalancedBrackets() {
+        for (name in listOf("msi-dev-upgrade.ps1", "msi-firewall.ps1")) {
+            val code = File(root, "scripts/$name").readText()
+                .replace(Regex("(?s)<#.*?#>"), "")
+                .replace(Regex("(?m)^\\s*#.*$"), "")
+                .replace(Regex("\"(?:[^\"`]|`.)*\""), "\"\"")
+                .replace(Regex("'[^']*'"), "''")
+                .replace(Regex("(?m)\\s#\\s.*$"), "")
+            val stack = ArrayDeque<Char>()
+            val pairs = mapOf(')' to '(', '}' to '{', ']' to '[')
+            for ((n, c) in code.withIndex()) {
+                if (c in "({[") stack.addLast(c)
+                if (c in ")}]") assertTrue(stack.removeLastOrNull() == pairs[c], "$name: unbalanced '$c' near: " + code.substring(maxOf(0, n - 60), n + 1))
+            }
+            assertTrue(stack.isEmpty(), "$name: unclosed ${stack.toList()}")
+        }
+    }
 }

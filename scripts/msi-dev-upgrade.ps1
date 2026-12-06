@@ -40,8 +40,8 @@ if ($upgrading.Count -eq 0) { throw "The .msi has no upgrade row to change: $($r
 if ($Check) {
     $bad = @($upgrading | Where-Object { (([int]$_[3]) -band 256) -eq 0 })
     if ($bad) { $bad | ForEach-Object { Write-Error "Upgrade row without the same-version flag: $($_ -join '|')" }; exit 1 }
-    $code = Rows "SELECT ``Value`` FROM ``Property`` WHERE ``Property``='ProductCode'" 1)
-    $marker = Rows "SELECT ``Value`` FROM ``Property`` WHERE ``Property``='KsDevBuild'" 1)
+    $code = Rows "SELECT ``Value`` FROM ``Property`` WHERE ``Property``='ProductCode'" 1
+    $marker = Rows "SELECT ``Value`` FROM ``Property`` WHERE ``Property``='KsDevBuild'" 1
     if ($marker.Count -eq 0 -or $marker[0][0] -ne $code[0][0]) { Write-Error "The ProductCode is not this DEV build's own (KsDevBuild)"; exit 1 }
     Write-Host "DEV upgrade: a build of the same version replaces the older one ($($upgrading.Count) row), own ProductCode $($code[0][0])"
     exit 0
