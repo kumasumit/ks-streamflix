@@ -60,11 +60,12 @@ jobs:
       display-name: KS StreamFlix
       android-module: ":mobile:android"
       tv-module: ":tv:google-tv"
-      # One desktop app, or with trains=A (a manual run; empty on a tag) the server and the client
-      # (specs/desktop-client.md). `a && '' || b` always gives b, hence the order below.
-      mac-module: ${{ !contains(inputs.trains, 'A') && ':desktop:mac' || '' }}
-      windows-module: ${{ !contains(inputs.trains, 'A') && ':desktop:windows' || '' }}
-      desktop-apps: ${{ contains(inputs.trains, 'A') && '[{"name":"KS StreamFlix Server","file-infix":"server","mac-module":":desktop:mac","windows-module":":desktop:windows","bundle-id":"com.ks.streamflix","former":true,"renamed-from":"KS StreamFlix"},{"name":"KS StreamFlix","mac-module":":desktop:mac:client","windows-module":":desktop:windows:client","bundle-id":"com.ks.streamflix.client"}]' || '' }}
+      # The server and the client (specs/desktop-client.md) on a tag and on a manual run with no trains input (a rehearsal
+      # that takes the tag's path); trains typed without A give the single desktop app. The trains themselves come from
+      # gradle.properties (A,B) unless a manual run types them (SF-058). `a && '' || b` always gives b, hence the order below.
+      mac-module: ${{ !(github.event_name != 'workflow_dispatch' || inputs.trains == '' || contains(inputs.trains, 'A')) && ':desktop:mac' || '' }}
+      windows-module: ${{ !(github.event_name != 'workflow_dispatch' || inputs.trains == '' || contains(inputs.trains, 'A')) && ':desktop:windows' || '' }}
+      desktop-apps: ${{ (github.event_name != 'workflow_dispatch' || inputs.trains == '' || contains(inputs.trains, 'A')) && '[{"name":"KS StreamFlix Server","file-infix":"server","mac-module":":desktop:mac","windows-module":":desktop:windows","bundle-id":"com.ks.streamflix","former":true,"renamed-from":"KS StreamFlix"},{"name":"KS StreamFlix","mac-module":":desktop:mac:client","windows-module":":desktop:windows:client","bundle-id":"com.ks.streamflix.client"}]' || '' }}
       # Trains as typed: A (desktop client), A,B (also profiles, several servers and secure storage).
       gradle-properties: ${{ format('{0}{1}', inputs.trains != '' && format('streamflix.trains={0}', inputs.trains) || '', inputs.flags != '' && format(' streamflix.flags={0}', inputs.flags) || '') }}
       # Every test, lint and the language files, before the Android build.

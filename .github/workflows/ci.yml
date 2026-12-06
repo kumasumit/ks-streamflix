@@ -93,7 +93,7 @@ jobs:
           $msi = Get-ChildItem -Recurse desktop/windows/build/compose/binaries -Filter *.msi | Select-Object -First 1
           $p = Start-Process msiexec -ArgumentList "/i `"$($msi.FullName)`" /qn /l*v install.log" -Wait -PassThru
           if ($p.ExitCode -ne 0) { Get-Content install.log -Tail 40; exit 1 }
-          $exe = Get-ChildItem -Recurse "$env:ProgramFiles\KS StreamFlix" -Filter "KS StreamFlix.exe" | Select-Object -First 1
+          $exe = Get-ChildItem -Recurse "$env:ProgramFiles\KS StreamFlix Server" -Filter "KS StreamFlix Server.exe" | Select-Object -First 1
           # SF-033: the installer opened the server to the local network on every profile (TCP and UDP, LocalSubnet only).
           $rules = @(Get-NetFirewallRule -DisplayName "KS StreamFlix*" -ErrorAction SilentlyContinue)
           if ($rules.Count -ne 2) { Write-Error "Expected two firewall rules (TCP and UDP), found $($rules.Count)"; exit 1 }
@@ -104,7 +104,7 @@ jobs:
           }
           if (@($rules | Get-NetFirewallPortFilter | ForEach-Object { $_.Protocol } | Sort-Object) -join ',' -ne 'TCP,UDP') { Write-Error "The rules are not one TCP and one UDP"; exit 1 }
           # The bundled FFmpeg (LGPL) is installed and runs.
-          $ff = Get-ChildItem -Recurse "$env:ProgramFiles\KS StreamFlix" -Filter "ffmpeg.exe" | Select-Object -First 1
+          $ff = Get-ChildItem -Recurse "$env:ProgramFiles\KS StreamFlix Server" -Filter "ffmpeg.exe" | Select-Object -First 1
           if (-not $ff) { Write-Error "The bundled ffmpeg.exe is missing"; exit 1 }
           $version = & $ff.FullName -hide_banner -version
           $code = $LASTEXITCODE
@@ -184,7 +184,7 @@ jobs:
           # The bundled FFmpeg (LGPL) is in the app, executable, and runs.
           version="$("$app/Contents/app/resources/ffmpeg/ffmpeg" -hide_banner -version)"
           echo "${version%%$'\n'*}"
-          "$app/Contents/MacOS/KS StreamFlix" --headless --bind 127.0.0.1 --port 8742 --data "$RUNNER_TEMP/sfdata" &
+          "$app/Contents/MacOS/KS StreamFlix Server" --headless --bind 127.0.0.1 --port 8742 --data "$RUNNER_TEMP/sfdata" &
           pid=$!
           # Plain HTTP answers on this computer only (--port + 1); --port itself speaks TLS.
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:8743/api/v1/info && break; sleep 1; done
@@ -193,7 +193,7 @@ jobs:
           if curl -sf http://127.0.0.1:8742/api/v1/info; then echo "The network port answered plain HTTP"; exit 1; fi
           kill $pid
           # The whole app as a start at login runs it: menu-bar item, no window. It turns start at login on.
-          "$app/Contents/MacOS/KS StreamFlix" --background --bind 127.0.0.1 --port 8744 --data "$RUNNER_TEMP/sfdata2" &
+          "$app/Contents/MacOS/KS StreamFlix Server" --background --bind 127.0.0.1 --port 8744 --data "$RUNNER_TEMP/sfdata2" &
           pid=$!
           for i in $(seq 1 90); do curl -sf http://127.0.0.1:8745/api/v1/info && break; sleep 1; done
           curl -sf http://127.0.0.1:8745/api/v1/info | grep -q '"setupNeeded":true'
