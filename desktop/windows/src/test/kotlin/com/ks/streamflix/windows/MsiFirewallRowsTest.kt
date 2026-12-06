@@ -45,7 +45,7 @@ class MsiFirewallRowsTest {
     @Test fun gradlePatchesEveryMsiItBuilds() {
         val gradle = File(root, "desktop/windows/build.gradle.kts").readText()
         assertContains(gradle, "scripts/msi-firewall.ps1")
-        assertContains(gradle, "finalizedBy(addFirewallRules)")
+        assertContains(gradle, "finalizedBy(addFirewallRules, allowDevUpgrade)")
         assertContains(File(root, ".github/workflows/ci.yml").readText(), "Get-NetFirewallRule")
     }
 }
