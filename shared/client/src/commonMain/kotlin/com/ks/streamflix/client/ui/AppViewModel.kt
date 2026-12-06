@@ -722,13 +722,22 @@ class AppViewModel(
         return true
     }
 
+    /**
+     * SF-045: an input refused on the screen ends whatever an earlier attempt was still doing (a connection that waits for its
+     * timeout would answer later and replace this message, or leave the spinner on), then says why.
+     */
+    private fun refuse(code: String) {
+        job?.cancel()
+        _state.update { it.copy(error = code, busy = false) }
+    }
+
     fun connect(address: String) {
         val port = if (host.isDev) com.ks.streamflix.api.DiscoveryApi.DEV_PORT else com.ks.streamflix.api.DiscoveryApi.PORT
         val pairing = host.pairing
-        val server = normaliseServer(address, port, if (pairing != null) "https" else "http") ?: return _state.update { it.copy(error = "client.error.address") }
+        val server = normaliseServer(address, port, if (pairing != null) "https" else "http") ?: return refuse("client.error.address")
         // SF-025: the server app has no pairing and speaks plain HTTP, which a paired server never answers;
         // it reaches only its own computer. Say so instead of "can't reach the server".
-        if (pairing == null && !host.isTv && !isThisComputer(server)) return _state.update { it.copy(error = SERVER_APP_ONLY) }
+        if (pairing == null && !host.isTv && !isThisComputer(server)) return refuse(SERVER_APP_ONLY)
         val c = StreamflixClient(host.transport, server)
         work {
             requireLocalNetwork()
@@ -778,7 +787,7 @@ class AppViewModel(
     fun pair(pin: String, name: String = deviceName) {
         val c = client ?: return
         val pairing = host.pairing ?: return
-        if (!pin.matches(Regex("[0-9]{4}"))) return _state.update { it.copy(error = "client.error.pin") }
+        if (!pin.matches(Regex("[0-9]{4}"))) return refuse("client.error.pin")
         work {
             requireLocalNetwork()
             pairing.begin(c.server)

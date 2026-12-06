@@ -16,6 +16,8 @@ dir=$([ "$KIND" = tv ] && echo tv/google-tv || echo mobile/android)
 adb -s "$SER" install -r -t "$(ls $dir/build/outputs/apk/debug/*.apk | head -1)" >/dev/null
 adb -s "$SER" install -r -t "$(ls $dir/build/outputs/apk/androidTest/debug/*.apk | head -1)" >/dev/null
 adb -s "$SER" shell pm clear com.ks.streamflix.dev >/dev/null
+# Android 17 asks before an app reaches the home network; pm clear takes the grant away, and without it the connect step cannot reach the server.
+adb -s "$SER" shell pm grant com.ks.streamflix.dev android.permission.ACCESS_LOCAL_NETWORK 2>/dev/null || true
 adb -s "$SER" shell mkdir -p /data/local/tmp/aiDevTest
 adb -s "$SER" push "$FILE" /data/local/tmp/aiDevTest/dev-test-server.json >/dev/null
 adb -s "$SER" shell chmod 644 /data/local/tmp/aiDevTest/dev-test-server.json

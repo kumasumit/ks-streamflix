@@ -75,6 +75,8 @@ class ClientConfig(
     val keepAwake: (Boolean) -> Unit = {},
     /** SF-034, DEV client only: the seeded test server's `dev-test-server.json` (`--dev-pair <file>` or STREAMFLIX_DEV_PAIR); a production client ignores it. */
     val devPairFile: java.nio.file.Path? = null,
+    /** DEV client only: the profile to open after pairing (`--dev-profile <name>`), its PIN read from the same file. */
+    val devProfile: String? = null,
 )
 
 /** The plugins the desktop client includes (specs/media-server-plan.md), the update one aside. */
@@ -102,7 +104,7 @@ fun runDesktopClient(config: ClientConfig) {
     }
     val host = DesktopClientHost(version, settings, engine, config.deviceName, screen)
     val vm = AppViewModel(host, clientPlugins() + listOfNotNull(updates?.let(::AppUpdatePlugin)), watchServer = true)
-    config.devPairFile?.takeIf { host.isDev && java.nio.file.Files.isRegularFile(it) }?.let { vm.devAutoPair(java.nio.file.Files.readString(it)) }
+    config.devPairFile?.takeIf { host.isDev && java.nio.file.Files.isRegularFile(it) }?.let { vm.devAutoPair(java.nio.file.Files.readString(it), config.devProfile) }
 
     application {
         val windowState = rememberWindowState(size = DpSize(1120.dp, 760.dp))

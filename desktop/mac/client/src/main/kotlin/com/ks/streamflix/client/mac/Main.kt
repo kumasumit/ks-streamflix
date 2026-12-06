@@ -3,6 +3,7 @@ package com.ks.streamflix.client.mac
 import com.ks.streamflix.client.desktop.ClientApp
 import com.ks.streamflix.client.desktop.ClientConfig
 import com.ks.streamflix.client.desktop.devPairFile
+import com.ks.streamflix.client.desktop.devProfileName
 import com.ks.streamflix.client.desktop.runDesktopClient
 import com.ks.utility.playbackengine.mac.MacVideoLayer
 import com.ks.utility.playbackengine.vlc.BundledVlc
@@ -29,6 +30,7 @@ fun main(args: Array<String>) {
             videoOutput = MacVideoLayer.load(),
             keepAwake = awake::set,
             devPairFile = devPairFile(args),
+            devProfile = devProfileName(args),
         ),
     )
 }

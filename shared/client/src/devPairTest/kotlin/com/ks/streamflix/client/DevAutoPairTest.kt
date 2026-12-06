@@ -130,4 +130,47 @@ class DevAutoPairTest {
         assertNotNull(vm.state.value.error)
         assertEquals(0, pairing.begun)
     }
+
+    // issue: SF-044
+    // when the identity of the server in use changed (the laptop's "pair again" screen), the step still pairs with the file's server.
+    @Test fun aFileForAnotherServerClearsWhatTheStartLeftOnTheScreen() = TestServer(dev = true).use { t ->
+        t.setupOwner()
+        val pairing = Pairing()
+        val vm = app(MemorySettings(), pairing, dev = true)
+        vm.devAutoPair(file(t, serverId = "0".repeat(64)))
+        waitFor("the refusal") { vm.state.value.error == "client.error.devPair" && !vm.state.value.busy }
+        // The next file is the right one: the old message is gone and the pairing goes through.
+        vm.devAutoPair(file(t))
+        waitFor("the pairing (${vm.state.value.error})") { pairing.pins.size == 1 && !vm.state.value.busy }
+        assertTrue(vm.state.value.error != "client.error.devPair", "the old message is gone")
+    }
+
+    // issue: SF-044
+    // the profile PINs of the seed are read from the same file.
+    @Test fun theFileCarriesTheProfilePins() {
+        val f = DevPairFile.parse("""{"addresses":["127.0.0.1:8752"],"pin":"4821","viewer":"v","serverId":"x","profilePins":{"dev-kid":"1357","bad":"12"}}""")!!
+        assertEquals(mapOf("dev-kid" to "1357"), f.profilePins)
+    }
+
+    // issue: SF-045
+    // an input refused on the screen ends the earlier attempt: its late answer must not replace the message or keep the spinner.
+    @Test fun aRefusedInputEndsAnEarlierSlowAttemptAndItsLateAnswerDoesNotReplaceTheMessage() {
+        val settings = MemorySettings()
+        val slow = object : HttpTransport {
+            override suspend fun request(method: String, url: String, headers: Map<String, String>, body: String?): HttpResponse {
+                kotlinx.coroutines.delay(2_000); throw com.ks.streamflix.client.net.ApiException(0, "client.error.unreachable")
+            }
+        }
+        val pairing = Pairing()
+        val host = object : PlatformHost by Host(settings, pairing, true) { override val transport: HttpTransport = slow }
+        val vm = AppViewModel(host, emptyList(), trainB = false)
+        vm.connect("127.0.0.1:1")
+        waitFor("busy") { vm.state.value.busy }
+        vm.connect("")
+        assertEquals("client.error.address", vm.state.value.error)
+        assertTrue(!vm.state.value.busy, "the spinner is off")
+        Thread.sleep(2_600)
+        assertEquals("client.error.address", vm.state.value.error, "the late answer of the first attempt did not replace the message")
+        assertTrue(!vm.state.value.busy)
+    }
 }

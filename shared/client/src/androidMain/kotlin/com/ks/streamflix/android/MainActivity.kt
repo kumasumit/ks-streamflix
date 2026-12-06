@@ -49,6 +49,7 @@ import com.ks.streamflix.client.ui.StreamflixApp
 /** The one activity of both apps; the TV app's build (its manifest) chooses the TV layout ([isTvBuild]). */
 /** SF-034: the DEV-only intent extra holding the seeded test server's `dev-test-server.json`. */
 private const val EXTRA_DEV_PAIR = "dev_pair"
+private const val EXTRA_DEV_PROFILE = "dev_profile"
 
 class MainActivity : ComponentActivity(), InUse {
     private val used = MutableStateFlow(true)
@@ -105,8 +106,10 @@ class MainActivity : ComponentActivity(), InUse {
     private fun devPair(intent: Intent) {
         if (!packageName.endsWith(".dev")) return
         val text = intent.getStringExtra(EXTRA_DEV_PAIR) ?: return
+        val profile = intent.getStringExtra(EXTRA_DEV_PROFILE)
         intent.removeExtra(EXTRA_DEV_PAIR)
-        model?.devAutoPair(text)
+        intent.removeExtra(EXTRA_DEV_PROFILE)
+        model?.devAutoPair(text, profile)
     }
 
     /** An entry of the TV's Watch Next row (phase 2, train A): it opens the item's page. */

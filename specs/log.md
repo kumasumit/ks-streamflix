@@ -1,4 +1,5 @@
 # 2026-12-06
+- `issues.md`: SF-044 (`--dev-pair` pairs with the file's server, never spins, enters profile PINs; `--dev-profile`), SF-045 (a refused input ends the earlier slow attempt), SF-046 (TV Settings: D-pad Down skips the Language row, open).
 - `issues.md`: SF-043 (Devanagari digits accepted as a PIN on Android, where the regex `\d` matches any Unicode digit; PIN checks now use `[0-9]`), found by the new instrumented input test on the TV.
 - [KS HomeHub plan](plan-homehub.md): the five fixed libraries (Movies, Series, Songs, Photos, Documents), only these kinds, hidden when empty in clients; built in 1.9.0 (owner decisions).
 - [DEV test server](dev-test-server.md): automatic pairing is compiled only into DEV builds (source sets `devPairMain` / `prodPairMain`; `scripts/check-no-dev-pairing.sh` inspects the production APKs and jars); SF-041: visible Check for updates in Settings and the desktop Help menu.

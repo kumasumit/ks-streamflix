@@ -20,6 +20,8 @@ class DevPairFile(
     val viewer: String?,
     /** The server's id: pairing with any other server is refused. */
     val serverId: String?,
+    /** Profile name to PIN, for the profiles the seed locks with a PIN. */
+    val profilePins: Map<String, String> = emptyMap(),
 ) {
     companion object {
         fun parse(text: String): DevPairFile? {
@@ -27,7 +29,8 @@ class DevPairFile(
             fun str(key: String) = (o[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
             val address = ((o["addresses"] as? JsonArray)?.firstOrNull() as? JsonPrimitive)?.contentOrNull ?: str("localAddress") ?: return null
             val pin = str("pin")?.takeIf { it.matches(Regex("[0-9]{4}")) } ?: return null
-            return DevPairFile(address, pin, str("viewer"), str("serverId"))
+            val pins = (o["profilePins"] as? JsonObject)?.mapNotNull { (k, v) -> (v as? JsonPrimitive)?.contentOrNull?.takeIf { it.matches(Regex("[0-9]{4,8}")) }?.let { k to it } }?.toMap().orEmpty()
+            return DevPairFile(address, pin, str("viewer"), str("serverId"), pins)
         }
     }
 }

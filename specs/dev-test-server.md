@@ -38,6 +38,7 @@ The code exists only in a DEV build: `shared/client/src/devPairMain` is compiled
 
 No one types a PIN in a test: a DEV client pairs from the test server's `dev-test-server.json` (the file `--seed` writes next to its data; it holds the addresses, the fixed PIN, the viewer's name and the server id).
 - **Android and Google TV:** `adb shell am start -n com.ks.streamflix.dev/com.ks.streamflix.android.MainActivity --es dev_pair "$(cat dev-test-server.json)"`.
+- **Profiles:** `--dev-profile <name>` (Android and TV: `--es dev_profile <name>`) opens that profile after pairing; its PIN is read from the file's `profilePins`. DEV builds only.
 - **Mac and Windows client:** `--dev-pair <file>` (Mac: `open -n "KS StreamFlix DEV.app" --args --dev-pair <file>`) or the variable `STREAMFLIX_DEV_PAIR`.
 - The client connects to the first address, checks that the server is a DEV server **and** has the id named in the file (any other server is refused before a PIN is tried), pairs with the PIN exactly as the PIN screen would, saves the server, and watches as the file's viewer (a profile without a PIN).
 - **Production clients ignore it completely** (`AppViewModel.devAutoPair` returns at once unless the build is the DEV variant: application ID ending `.dev`, or the DEV desktop variant); nothing is contacted. The code is in the shared module of every build, behind that variant check, not compiled out: a build-time strip would need a second source set. A normal server cannot be paired this way: its PIN and id differ from the file's.

@@ -7,3 +7,7 @@ fun devPairFile(args: Array<String>): java.nio.file.Path? {
     val named = args.indexOf("--dev-pair").takeIf { it >= 0 }?.let { args.getOrNull(it + 1) } ?: System.getenv("STREAMFLIX_DEV_PAIR")
     return named?.takeIf { it.isNotBlank() }?.let { java.nio.file.Paths.get(it) }
 }
+
+/** The profile `--dev-profile <name>` (else STREAMFLIX_DEV_PROFILE) opens after pairing, its PIN read from the same file; null when neither. */
+fun devProfileName(args: Array<String>): String? =
+    (args.indexOf("--dev-profile").takeIf { it >= 0 }?.let { args.getOrNull(it + 1) } ?: System.getenv("STREAMFLIX_DEV_PROFILE"))?.takeIf { it.isNotBlank() }

@@ -61,6 +61,8 @@
   "client.error.setupNeeded": "This server isn’t set up yet. Open it in a browser to create the owner account.",
   "client.error.devOnly": "This DEV app connects only to a DEV server.",
   "client.error.devPair": "The automatic pairing file is wrong, or this is not the server it names.",
+  "client.error.devPairStuck": "The automatic pairing did not finish. Pair by hand.",
+  "client.error.devPairProfile": "The profile named for automatic pairing is not on this server, or its PIN is missing from the file.",
   "client.error.noPlayer": "No player could open this video.",
   "client.player.audio": "Audio",
   "client.player.speed": "Speed",
