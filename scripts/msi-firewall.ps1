@@ -1,0 +1,84 @@
+<#
+ The Windows server's installer opens its ports to the local network (SF-033, owner 2026-12-06:
+ "Should be able to see it even it is public. There's no need to make it private.").
+
+ jpackage builds the .msi and offers no firewall step, so this adds, to the finished .msi's tables:
+   CustomAction + InstallExecuteSequence rows that run netsh (deferred, no impersonation, elevated by the installer):
+   - on install or upgrade: two inbound Allow rules for the server program, TCP and UDP (the server port and the
+     discovery port), profile Any (Domain, Private and Public), remote address LocalSubnet only;
+   - on uninstall (not during an upgrade): both rules removed.
+ Usage:  msi-firewall.ps1 -Msi file.msi            adds the rows (once; running again changes nothing)
+         msi-firewall.ps1 -Msi file.msi -Check     verifies the rows and exits 1 when anything is missing
+#>
+param([Parameter(Mandatory)][string]$Msi, [switch]$Check)
+$ErrorActionPreference = 'Stop'
+$Msi = (Resolve-Path $Msi).Path
+$installer = New-Object -ComObject WindowsInstaller.Installer
+
+function Invoke($obj, $name, $kind, $args_) { $obj.GetType().InvokeMember($name, $kind, $null, $obj, $args_) }
+function Open-Db($mode) { Invoke $installer 'OpenDatabase' 'InvokeMethod' @($Msi, $mode) }
+function Run($db, $sql, $record) {
+    $view = Invoke $db 'OpenView' 'InvokeMethod' @($sql)
+    if ($record) { Invoke $view 'Execute' 'InvokeMethod' @($record) | Out-Null } else { Invoke $view 'Execute' 'InvokeMethod' $null | Out-Null }
+    $view
+}
+function Rows($db, $sql, $columns) {
+    $view = Run $db $sql $null
+    while ($true) {
+        $rec = Invoke $view 'Fetch' 'InvokeMethod' $null
+        if (-not $rec) { break }
+        , @(1..$columns | ForEach-Object { Invoke $rec 'StringData' 'GetProperty' @($_) })
+    }
+    Invoke $view 'Close' 'InvokeMethod' $null | Out-Null
+}
+function New-Record($values) {
+    $rec = Invoke $installer 'CreateRecord' 'InvokeMethod' @($values.Count)
+    for ($i = 0; $i -lt $values.Count; $i++) {
+        if ($values[$i] -is [int]) { Invoke $rec 'IntegerData' 'SetProperty' @(($i + 1), $values[$i]) }
+        else { Invoke $rec 'StringData' 'SetProperty' @(($i + 1), [string]$values[$i]) }
+    }
+    $rec
+}
+
+$db = Open-Db 1   # transact
+$product = (Rows $db "SELECT ``Value`` FROM ``Property`` WHERE ``Property``='ProductName'" 1)[0][0]
+if (-not $product) { throw "The .msi has no ProductName" }
+$dir = Rows $db "SELECT ``Directory`` FROM ``Directory`` WHERE ``Directory``='INSTALLDIR'" 1
+if (-not $dir) { throw "The .msi has no INSTALLDIR directory: the firewall rules cannot name the program" }
+
+$program = "[INSTALLDIR]$product.exe"
+$netsh = '"[SystemFolder]netsh.exe" advfirewall firewall'
+$actions = @(
+    # name, command, condition, sequence
+    @("KsFirewallTcpAdd", "$netsh add rule name=""$product (TCP)"" dir=in action=allow program=""$program"" enable=yes profile=any remoteip=LocalSubnet protocol=TCP", 'NOT (REMOVE="ALL")', 6590),
+    @("KsFirewallUdpAdd", "$netsh add rule name=""$product (UDP)"" dir=in action=allow program=""$program"" enable=yes profile=any remoteip=LocalSubnet protocol=UDP", 'NOT (REMOVE="ALL")', 6591),
+    @("KsFirewallTcpDel", "$netsh delete rule name=""$product (TCP)""", 'REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE', 1400),
+    @("KsFirewallUdpDel", "$netsh delete rule name=""$product (UDP)""", 'REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE', 1401)
+)
+
+if ($Check) {
+    $missing = @()
+    foreach ($a in $actions) {
+        $row = Rows $db "SELECT ``Type``,``Target`` FROM ``CustomAction`` WHERE ``Action``='$($a[0])'" 2
+        if (-not $row) { $missing += "CustomAction $($a[0])"; continue }
+        if ($row[0][1] -ne $a[1]) { $missing += "CustomAction $($a[0]) has another command: $($row[0][1])" }
+        if (-not (Rows $db "SELECT ``Action`` FROM ``InstallExecuteSequence`` WHERE ``Action``='$($a[0])'" 1)) { $missing += "InstallExecuteSequence $($a[0])" }
+    }
+    foreach ($t in @(@('KsFirewallTcpAdd', 'protocol=TCP'), @('KsFirewallUdpAdd', 'protocol=UDP'))) {
+        $cmd = ($actions | Where-Object { $_[0] -eq $t[0] })[1]
+        foreach ($need in @($t[1], 'profile=any', 'remoteip=LocalSubnet', 'dir=in', 'action=allow')) { if ($cmd -notlike "*$need*") { $missing += "$($t[0]) lacks $need" } }
+    }
+    if ($missing) { $missing | ForEach-Object { Write-Error $_ }; exit 1 }
+    Write-Host "Firewall rows present: TCP and UDP, all profiles, LocalSubnet, removed on uninstall ($product)"
+    exit 0
+}
+
+foreach ($a in $actions) {
+    if (Rows $db "SELECT ``Action`` FROM ``CustomAction`` WHERE ``Action``='$($a[0])'" 1) { continue }
+    # 3106 = run an .exe by command line (34) + deferred (1024) + no impersonation, so elevated (2048); a failed delete (+64) never blocks removing the app.
+    $type = if ($a[0] -like '*Del') { 3106 + 64 } else { 3106 }
+    Run $db "INSERT INTO ``CustomAction`` (``Action``,``Type``,``Source``,``Target``) VALUES (?,?,?,?)" (New-Record @($a[0], $type, 'TARGETDIR', $a[1])) | Out-Null
+    Run $db "INSERT INTO ``InstallExecuteSequence`` (``Action``,``Condition``,``Sequence``) VALUES (?,?,?)" (New-Record @($a[0], $a[2], $a[3])) | Out-Null
+}
+Invoke $db 'Commit' 'InvokeMethod' $null | Out-Null
+Write-Host "Firewall rules added to $Msi ($product)"

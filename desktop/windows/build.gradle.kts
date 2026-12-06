@@ -111,3 +111,15 @@ compose.desktop {
 // The release check reads the app folder beside the installer (ks-utility's release-version), which
 // packaging the installer alone does not write.
 tasks.matching { it.name == "packageReleaseMsi" }.configureEach { dependsOn("createReleaseDistributable") }
+
+// The installer opens the server's ports to the local network on every network profile (SF-033, specs/windows-firewall.md):
+// jpackage has no firewall step, so the finished .msi gets its rows from scripts/msi-firewall.ps1, then is checked. Windows only.
+val addFirewallRules = tasks.register<Exec>("addFirewallRulesToMsi") {
+    description = "Adds the inbound firewall rules (TCP and UDP, all profiles, LocalSubnet) to the .msi and checks them."
+    onlyIf { org.gradle.internal.os.OperatingSystem.current().isWindows }
+    val script = rootProject.file("scripts/msi-firewall.ps1").absolutePath
+    val binaries = layout.buildDirectory.dir("compose/binaries")
+    commandLine("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
+        "\$ErrorActionPreference='Stop'; Get-ChildItem -Recurse '${binaries.get().asFile}' -Filter *.msi | ForEach-Object { & '$script' -Msi \$_.FullName; & '$script' -Msi \$_.FullName -Check; if (\$LASTEXITCODE -ne 0) { exit 1 } }")
+}
+tasks.matching { it.name == "packageReleaseMsi" || it.name == "packageMsi" }.configureEach { finalizedBy(addFirewallRules) }

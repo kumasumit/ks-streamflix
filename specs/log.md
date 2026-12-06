@@ -1,4 +1,6 @@
 # 2026-12-06
+- [Windows firewall rule](windows-firewall.md): the server's `.msi` opens it to the local network on every profile (TCP and UDP, LocalSubnet), the owner's decision; `issues.md`: SF-033.
+- `issues.md`: SF-030 (Home header squeezed on a phone: also at font scale 2), SF-031 (a stale Gradle test server, not a product fault), SF-032 (a film's title shown twice); every DEV build now runs an automated screen crawl on each device (skill `device-screen-crawl` in ks-suite-private).
 - [KS HomeHub plan](plan-homehub.md): approved by the owner, for 1.9.0 behind flag H; not started. README.md and README.hi.md: the English and Hindi user guides for 1.8.0.
 - `issues.md`: SF-027 (full screen and minimum size at every Windows scale), SF-028 (Hindi library titles, DEV build does not check for updates), SF-029 (sideways photo, open).
 - [Device test checklist for train 2B](test-train-2b.md): new playbook; [DEV test server](dev-test-server.md): profiles and PINs in the seed, the Windows server seed.
