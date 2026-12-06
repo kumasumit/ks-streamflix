@@ -47,7 +47,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withTimeoutOrNull
+import com.ks.streamflix.client.DevPairFile
 import kotlinx.coroutines.launch
 
 private const val LOCAL_NETWORK_REFUSED = "client.error.localNetwork"
@@ -692,6 +695,8 @@ class AppViewModel(
             requireSameApi(info.apiVersion)
             // A DEV app never reads or changes a production server's data (specs/dev-variant.md).
             if (host.isDev && !info.dev) throw ApiException(0, "client.error.devOnly")
+            // SF-034: an automatic DEV pairing names its server; any other is refused.
+            devExpectServerId?.let { if (info.serverId != it) throw ApiException(0, "client.error.devPair") }
             if (info.setupNeeded) throw ApiException(0, "client.error.setupNeeded")
             if (openSaved(info.serverId, server)) return@work
             client = c
@@ -751,6 +756,35 @@ class AppViewModel(
             }
             pairedWithCopy(now, paired.serverId)
             if (!askWho(now)) openHome()
+        }
+    }
+
+    // ---- Automatic pairing in a DEV client (SF-034) -----------------------------------------------
+
+    private var devExpectServerId: String? = null
+
+    /**
+     * DEV clients only: pairs with the seeded DEV test server named by [text] (its `dev-test-server.json`), as the
+     * PIN screen would, then watches as the file's viewer. A production client ignores this entirely; a server that
+     * is not the one named, or not a DEV server, is refused by [connect].
+     */
+    fun devAutoPair(text: String) {
+        if (!host.isDev || host.pairing == null) return
+        val file = DevPairFile.parse(text) ?: return _state.update { it.copy(error = "client.error.devPair") }
+        devExpectServerId = file.serverId
+        viewModelScope.launch {
+            suspend fun next(vararg done: (Screen) -> Boolean) = withTimeoutOrNull(40_000) {
+                _state.first { s -> s.error != null || done.any { it(s.screen) } }
+            }
+            connect(file.address)
+            var s = next({ it is Screen.Pair }, { it is Screen.Profiles }, { it is Screen.Home }) ?: return@launch
+            if (s.error != null) return@launch
+            if (s.screen is Screen.Pair) {
+                pair(file.pin)
+                s = next({ it is Screen.Profiles }, { it is Screen.Home }) ?: return@launch
+                if (s.error != null) return@launch
+            }
+            if (s.screen is Screen.Profiles) s.profiles.firstOrNull { it.name == file.viewer && !it.pin }?.let { chooseProfile(it) }
         }
     }
 

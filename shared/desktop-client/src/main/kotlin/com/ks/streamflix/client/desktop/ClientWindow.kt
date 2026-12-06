@@ -71,6 +71,8 @@ class ClientConfig(
     val videoOutput: NativeVideoOutput? = null,
     /** Keeps the computer and its display awake while true. */
     val keepAwake: (Boolean) -> Unit = {},
+    /** SF-034, DEV client only: the seeded test server's `dev-test-server.json` (`--dev-pair <file>` or STREAMFLIX_DEV_PAIR); a production client ignores it. */
+    val devPairFile: java.nio.file.Path? = null,
 )
 
 /** The plugins the desktop client includes (specs/media-server-plan.md), the update one aside. */
@@ -98,6 +100,7 @@ fun runDesktopClient(config: ClientConfig) {
     }
     val host = DesktopClientHost(version, settings, engine, config.deviceName, screen)
     val vm = AppViewModel(host, clientPlugins() + listOfNotNull(updates?.let(::AppUpdatePlugin)))
+    config.devPairFile?.takeIf { host.isDev && java.nio.file.Files.isRegularFile(it) }?.let { vm.devAutoPair(java.nio.file.Files.readString(it)) }
 
     application {
         val windowState = rememberWindowState(size = DpSize(1120.dp, 760.dp))
@@ -183,4 +186,10 @@ class ClientIcon(private val dev: Boolean = DesktopVariant.current.dev) : Painte
             white,
         )
     }
+}
+
+/** SF-034: the file named by `--dev-pair <file>`, else by the STREAMFLIX_DEV_PAIR variable; null when neither. */
+fun devPairFile(args: Array<String>): java.nio.file.Path? {
+    val named = args.indexOf("--dev-pair").takeIf { it >= 0 }?.let { args.getOrNull(it + 1) } ?: System.getenv("STREAMFLIX_DEV_PAIR")
+    return named?.takeIf { it.isNotBlank() }?.let { java.nio.file.Paths.get(it) }
 }

@@ -46,6 +46,9 @@ import com.ks.streamflix.client.ui.Screen
 import com.ks.streamflix.client.ui.StreamflixApp
 
 /** The one activity of both apps; the TV app's build (its manifest) chooses the TV layout ([isTvBuild]). */
+/** SF-034: the DEV-only intent extra holding the seeded test server's `dev-test-server.json`. */
+private const val EXTRA_DEV_PAIR = "dev_pair"
+
 class MainActivity : ComponentActivity(), InUse {
     private val used = MutableStateFlow(true)
     override val inUse: StateFlow<Boolean> = used
@@ -80,6 +83,7 @@ class MainActivity : ComponentActivity(), InUse {
         super.onNewIntent(intent)
         openAskedItem(intent)
         openPairingLink(intent)
+        devPair(intent)
     }
 
     /**
@@ -91,6 +95,17 @@ class MainActivity : ComponentActivity(), InUse {
         val link = intent.dataString?.takeIf { it.startsWith(PairingLink.scheme(packageName.endsWith(".dev")) + ":") } ?: return
         intent.data = null
         model?.openPairingLink(link)
+    }
+
+    /**
+     * SF-034, DEV build only (the application ID ends in `.dev`): `adb shell am start -n <package>/.android.MainActivity --es dev_pair '<dev-test-server.json>'`
+     * pairs with the seeded test server with no typing. A production build never reads the extra.
+     */
+    private fun devPair(intent: Intent) {
+        if (!packageName.endsWith(".dev")) return
+        val text = intent.getStringExtra(EXTRA_DEV_PAIR) ?: return
+        intent.removeExtra(EXTRA_DEV_PAIR)
+        model?.devAutoPair(text)
     }
 
     /** An entry of the TV's Watch Next row (phase 2, train A): it opens the item's page. */
@@ -138,6 +153,7 @@ class MainActivity : ComponentActivity(), InUse {
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
             openAskedItem(intent)
             openPairingLink(intent)
+            devPair(intent)
         }
         // Back goes back one screen; at the first screen it leaves the app. The player handles Back itself.
         onBackPressedDispatcher.addCallback(this) {

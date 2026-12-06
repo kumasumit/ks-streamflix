@@ -1,0 +1,8 @@
+# This app's settings for scripts/prepush.sh (the template is ks-utility's scripts/prepush.sh): what the DEV build's
+# Version job (ks-suite-check) and ci.yml run, for what a round touches. Commands run from the repository root.
+# The ledger (specs/issues.md) is checked too: an SF-0xx row marked fixed needs a test marked "// issue: SF-0xx" (SF-033 once failed a DEV build for this).
+KOTLIN_PATHS='(\.kts?$|\.ps1$|^gradle/|^(shared|mobile|desktop|tv|scripts)/|^specs/|^\.github/|^ks-utility$)'
+KOTLIN_CMDS=(
+  "newest=\$(git ls-remote --tags --refs https://github.com/kumasumit/ks-utility.git 'v*' | sed 's#.*refs/tags/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+\$' | sort -V | tail -n 1); node ks-utility/typescript/tools/suite-check.mjs . --newest \"\$newest\" --rehearsal"
+  "ANDROID_HOME=\${ANDROID_HOME:-/opt/homebrew/share/android-commandlinetools} ./gradlew --console=plain -Pstreamflix.trains=A,B check"
+)

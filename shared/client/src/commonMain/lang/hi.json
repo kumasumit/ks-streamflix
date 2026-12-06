@@ -53,6 +53,7 @@
   "client.error.updateServer": "देखते रहने के लिए सर्वर वाले कंप्यूटर पर StreamFlix अपडेट करें।",
   "client.error.setupNeeded": "यह सर्वर अभी सेट अप नहीं हुआ है। मालिक का अकाउंट बनाने के लिए इसे ब्राउज़र में खोलें।",
   "client.error.devOnly": "यह DEV ऐप सिर्फ़ DEV सर्वर से कनेक्ट होता है।",
+  "client.error.devPair": "ऑटो-पेयरिंग की फ़ाइल सही नहीं है, या यह वह सर्वर नहीं है जिसका नाम उसमें है।",
   "client.error.noPlayer": "कोई प्लेयर यह वीडियो नहीं खोल सका।",
   "client.player.audio": "ऑडियो",
   "client.player.speed": "स्पीड",
