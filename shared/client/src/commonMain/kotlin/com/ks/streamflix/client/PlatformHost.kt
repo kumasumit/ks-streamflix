@@ -147,6 +147,9 @@ interface PlatformHost {
     /** A DEV build: it uses [DiscoveryApi.DEV_PORT] and connects to DEV servers only. */
     val isDev: Boolean get() = false
 
+    /** The first field or button of a screen takes the keyboard focus by itself: a TV (remote) and a desktop window (SF-042: with no focus owner macOS accessibility and VoiceOver find nothing to read or type into). */
+    val focusesFirstField: Boolean get() = isTv
+
     /** Asks for the system's permission to use the home network where there is one (Android 17); false when refused. */
     suspend fun allowLocalNetwork(): Boolean = true
 

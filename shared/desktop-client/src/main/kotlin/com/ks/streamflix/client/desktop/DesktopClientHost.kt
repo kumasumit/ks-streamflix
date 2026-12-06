@@ -41,6 +41,7 @@ class DesktopClientHost(
     private val profile: () -> DeviceProfile = { desktopProfile(engine) },
 ) : PlatformHost {
     override val isTv = false
+    override val focusesFirstField = true
     override val transport: HttpTransport = server.transport
     override val preferredLanguages: List<String> = listOf(Locale.getDefault().toLanguageTag())
     override val isDev = DesktopVariant.current.dev

@@ -71,6 +71,7 @@ class PinEntryTest {
 
     private class Host(override val settings: SettingsStore, override val pairing: Counting, private val server: PinnedServer, language: String) : PlatformHost {
         override val isDev = true
+        override val focusesFirstField = true
         override val isTv = false
         override val transport: HttpTransport = server.transport
         override val preferredLanguages = listOf(language)
@@ -189,6 +190,15 @@ class PinEntryTest {
         idle()
         assertTrue(pairing.begun.get() <= 2, "no more than one connection per Enter: ${pairing.begun}")
         assertEquals(Screen.Pair, screen)
+    }
+
+    // issue: SF-042
+    @Test fun theKeyboardFocusIsInAFieldWhenTheScreenOpens() = run {
+        // Without a focus owner macOS accessibility (and VoiceOver) finds no focused element and nothing can be typed or read.
+        settle("the connect screen") { screen == Screen.Connect }
+        ui.waitUntil(timeoutMillis = 10_000) { ui.onAllNodes(hasSetTextAction() and androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty() }
+        toPinScreen()
+        ui.waitUntil(timeoutMillis = 10_000) { ui.onAllNodes(hasSetTextAction() and hasText(text.getValue("client.pair.pin")) and androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty() }
     }
 
     // ---- the PIN screen -------------------------------------------------------------------------------------------

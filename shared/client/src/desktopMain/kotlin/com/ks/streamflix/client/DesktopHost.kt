@@ -48,6 +48,7 @@ object DesktopJaiPlayer {
 /** The desktop app: no built-in player; videos open in KS JaiPlayer, else the browser. */
 class DesktopHost(override val appVersion: String, override val settings: SettingsStore = PrefsSettings()) : PlatformHost {
     override val isTv = false
+    override val focusesFirstField = true
     override val transport: HttpTransport = UrlConnectionTransport()
     override val preferredLanguages: List<String> = listOf(Locale.getDefault().toLanguageTag())
     override val hasPlayer = false

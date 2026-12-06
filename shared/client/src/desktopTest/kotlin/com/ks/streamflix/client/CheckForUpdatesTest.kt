@@ -18,6 +18,10 @@ import kotlin.test.assertEquals
 /** Owner rule, 2026-12-06: every app shows a "Check for updates" action in Settings, with its answer in English and Hindi, DEV builds included. */
 @OptIn(ExperimentalTestApi::class)
 class CheckForUpdatesTest {
+    // ProvideLanguage sets the JVM's default language: put it back, so other tests see their own.
+    private val before = java.util.Locale.getDefault()
+    @kotlin.test.AfterTest fun restoreLanguage() = java.util.Locale.setDefault(before)
+
     private class Updater(override val shownVersion: String?) : AppUpdater {
         override val currentVersion = "1.8.0"
         override val status = MutableStateFlow<UpdateStatus>(UpdateStatus.Idle)

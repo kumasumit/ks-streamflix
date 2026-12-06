@@ -313,7 +313,7 @@ internal fun ConnectScreen(vm: AppViewModel, state: UiState) {
             TextButton(onClick = { vm.back() }, modifier = Modifier.focusRing(PillShape)) { Text(stringResource(Res.string.common_back)) }
         }
     }
-    LaunchedEffect(state.found.isEmpty()) { if (vm.host.isTv) runCatching { first.requestFocus() } }
+    LaunchedEffect(state.found.isEmpty()) { if (vm.host.focusesFirstField) runCatching { first.requestFocus() } }
 }
 
 @Composable
@@ -342,7 +342,7 @@ private fun PairScreen(vm: AppViewModel, state: UiState) {
         if (vm.pairsByLink) PasteLink(vm)
         TextButton(onClick = vm::changeServer, modifier = Modifier.focusRing(PillShape)) { Text(stringResource(Res.string.client_settings_change_server)) }
     }
-    LaunchedEffect(Unit) { if (vm.host.isTv) runCatching { first.requestFocus() } }
+    LaunchedEffect(Unit) { if (vm.host.focusesFirstField) runCatching { first.requestFocus() } }
 }
 
 /** The field for a pairing link copied from the server's dashboard (phase 2, train B). */
@@ -446,7 +446,7 @@ private fun ProfilePin(vm: AppViewModel, state: UiState, profile: Profile) {
         )
         PrimaryButton(stringResource(Res.string.client_profiles_submit), busy = state.busy) { vm.enterPin(pin) }
     }
-    LaunchedEffect(profile.id) { if (vm.host.isTv) runCatching { first.requestFocus() } }
+    LaunchedEffect(profile.id) { if (vm.host.focusesFirstField) runCatching { first.requestFocus() } }
 }
 
 @Composable
@@ -472,7 +472,7 @@ private fun SignInScreen(vm: AppViewModel, state: UiState) {
         PrimaryButton(stringResource(Res.string.client_sign_in_submit), busy = state.busy) { vm.signIn(name, password) }
         TextButton(onClick = vm::changeServer, modifier = Modifier.focusRing(PillShape)) { Text(stringResource(Res.string.client_settings_change_server)) }
     }
-    LaunchedEffect(Unit) { if (vm.host.isTv) runCatching { first.requestFocus() } }
+    LaunchedEffect(Unit) { if (vm.host.focusesFirstField) runCatching { first.requestFocus() } }
 }
 
 // ---- Browsing -----------------------------------------------------------------------------------
