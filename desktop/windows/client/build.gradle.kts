@@ -52,6 +52,8 @@ compose.desktop {
                 menuGroup = "KS-Suite"
                 shortcut = true
                 dirChooser = true
+                // Per user, like KS JaiPlayer: no administrator prompt (the client has no earlier release to upgrade).
+                perUserInstall = true
                 // Not the default folder: before its rename the server app was installed in "KS StreamFlix".
                 installationPath = if (dev) "KS StreamFlix Client DEV" else "KS StreamFlix Client"
                 iconFile.set(project.file(if (dev) "packaging/icon-dev.ico" else "packaging/icon.ico"))

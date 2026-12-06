@@ -40,6 +40,7 @@
   "client.server.unableYours": "आपके सर्वर से कनेक्ट नहीं हो पा रहा। PIN से दोबारा पेयर करें।",
   "client.server.pairAgain": "PIN से दोबारा पेयर करें",
   "client.error.unreachable": "सर्वर तक नहीं पहुंच पा रहे। पता जांचें और देखें कि सर्वर चल रहा है।",
+  "client.error.serverAppOnly": "यह ऐप सर्वर है और केवल इसी कंप्यूटर तक पहुँचता है। यहाँ से देखने के लिए KS StreamFlix क्लाइंट इंस्टॉल करें और उसे सर्वर से जोड़ें।",
   "client.error.address": "सर्वर का पता दर्ज करें।",
   "client.error.version": "इस सर्वर के लिए ऐप का दूसरा वर्ज़न चाहिए।",
   "client.error.updateApp": "देखते रहने के लिए StreamFlix अपडेट करें।",

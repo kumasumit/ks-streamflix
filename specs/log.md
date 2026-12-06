@@ -1,4 +1,5 @@
 # 2026-12-06
+- [DEV test server](dev-test-server.md): which Windows or Mac app to test with (the client, built with `trains=A`); `issues.md`: SF-025.
 - [DEV test server](dev-test-server.md): new playbook for the seeded DEV test server (SF-024: `--seed`, fixed PIN, read-only on Media).
 - `issues.md`: SF-023 and SF-024 updated.
 

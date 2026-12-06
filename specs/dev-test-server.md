@@ -28,5 +28,8 @@ Rules:
 ## Connecting a client
 The log line `DEV TEST SERVER: enter address …` and the file `dev-test-server.json` in the data folder give the address (the Mac's LAN address and DEV port), the viewer name and the PIN. In a DEV client: **Connect to a server**, "Server address" (or "Find servers"), then pair with the PIN (the test viewer). The owner can also sign in on the Mac with the seed's owner name and password.
 
+## Which Windows or Mac app to test with
+A device test needs the **client** (it pairs by PIN). The DEV build's default desktop app is the **server** app, which opens on “Sign in to <this PC>” and reaches only its own computer (SF-025). Build the client with the DEV run input `trains=A` (`gh workflow run release.yml --ref dev -f version=X.Y.Z -f platform=windows -f trains=A`): it gives `KS StreamFlix Client DEV` (per-user install, no administrator prompt) next to the server app.
+
 ## Cleanup
 Test files added by AI live only in `Media/*/aiDevTest` and are deleted after the PROD release ([progress](progress.md#dev-test-server-sf-024-for-tomorrow)).

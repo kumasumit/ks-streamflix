@@ -40,6 +40,7 @@
   "client.server.unableYours": "Unable to connect to your server. Pair again with PIN.",
   "client.server.pairAgain": "Pair again with PIN",
   "client.error.unreachable": "Can’t reach the server. Check the address and that the server is running.",
+  "client.error.serverAppOnly": "This app is the server and reaches only this computer. To watch from here, install the KS StreamFlix client and connect it to the server.",
   "client.error.address": "Enter a server address.",
   "client.error.version": "This server needs a different version of the app.",
   "client.error.updateApp": "Update StreamFlix to keep watching.",

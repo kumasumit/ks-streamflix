@@ -73,7 +73,7 @@ class LocalNetworkQuestionTest {
         assertEquals(0, host.searches.get())
 
         // Typing an address still works: it is tried (and, refused, says why) instead of freezing the screen.
-        vm.connect("192.168.1.20:8742")
+        vm.connect("localhost:8742")
         waitFor("address tried") { !vm.state.value.busy && host.questions.get() >= 2 }
         assertEquals(Screen.Connect, vm.state.value.screen)
     }

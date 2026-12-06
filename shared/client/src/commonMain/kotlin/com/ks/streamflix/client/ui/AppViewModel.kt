@@ -51,6 +51,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 private const val LOCAL_NETWORK_REFUSED = "client.error.localNetwork"
+private const val SERVER_APP_ONLY = "client.error.serverAppOnly"
+
+/** Whether [server] (scheme://host:port) is this computer itself. */
+private fun isThisComputer(server: String): Boolean {
+    val host = server.substringAfter("://").substringBefore("/").substringBeforeLast(":").trim('[', ']').lowercase()
+    return host == "localhost" || host == "127.0.0.1" || host == "::1"
+}
 /** The key of the focused profile in [UiState.lastFocused]. */
 private const val PROFILES_FOCUS = "profiles"
 
@@ -672,6 +679,9 @@ class AppViewModel(
         val port = if (host.isDev) com.ks.streamflix.api.DiscoveryApi.DEV_PORT else com.ks.streamflix.api.DiscoveryApi.PORT
         val pairing = host.pairing
         val server = normaliseServer(address, port, if (pairing != null) "https" else "http") ?: return _state.update { it.copy(error = "client.error.address") }
+        // SF-025: the server app has no pairing and speaks plain HTTP, which a paired server never answers;
+        // it reaches only its own computer. Say so instead of "can't reach the server".
+        if (pairing == null && !host.isTv && !isThisComputer(server)) return _state.update { it.copy(error = SERVER_APP_ONLY) }
         val c = StreamflixClient(host.transport, server)
         work {
             requireLocalNetwork()

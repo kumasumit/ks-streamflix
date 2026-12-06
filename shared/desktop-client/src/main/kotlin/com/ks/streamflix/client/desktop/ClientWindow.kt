@@ -132,10 +132,17 @@ fun runDesktopClient(config: ClientConfig) {
             // The app's own icon (title bar, Windows taskbar), never the framework's default.
             icon = remember { ClientIcon(app.dev) },
             onPreviewKeyEvent = { e ->
-                // The player handles its own keys.
-                e.type == KeyEventType.KeyDown && e.key == Key.Escape && vm.state.value.screen !is Screen.Playing && vm.back()
+                if (com.ks.streamflix.client.WindowRules.isFullScreenKey(e)) {
+                    // F11 is full screen on every screen (SF-025).
+                    windowState.placement = com.ks.streamflix.client.WindowRules.toggled(windowState.placement)
+                    true
+                } else {
+                    // The player handles its own keys.
+                    e.type == KeyEventType.KeyDown && e.key == Key.Escape && vm.state.value.screen !is Screen.Playing && vm.back()
+                }
             },
         ) {
+            LaunchedEffect(Unit) { com.ks.streamflix.client.WindowRules.applyMinimumSize(window) }
             // Full screen is the player's: leaving it returns the window.
             LaunchedEffect(state.screen is Screen.Playing) { if (state.screen !is Screen.Playing) screen.fullScreen = false }
             LaunchedEffect(screen.fullScreen) {
