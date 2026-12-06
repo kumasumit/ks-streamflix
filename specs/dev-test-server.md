@@ -12,6 +12,7 @@ Device tests cannot use the owner's accounts or the production server (suite rul
 ## Seed files
 - `dev-seed.json` (in git): owner `dev-owner`, viewer `dev-viewer`, PIN, and a tiny fixture library in `dev-seed/fixture/` (four libraries; the video files are tiny stand-ins, so the lists show but nothing plays). Works anywhere, in CI and with emulators.
 - `dev-seed.local.json` (git-ignored, per computer): the same shape, with the owner's real folders as four libraries: Movies, TV Shows, Songs and Photos (`Media/Images`, which holds `aiDevTest/`).
+- **Mac, no folder prompt (owner, 2026-12-06):** macOS asks again for Downloads access for every new DEV binary, so the Mac server's test seed and data live outside the protected folders: `~/aiDevTest/streamflix/` holds `dev-seed.json` (git-ignored copy of the local seed, mode 600, with the PINs), `Media/` (a small set copied from the real libraries: the `aiDevTest` movies, two episodes, four songs, the images; never the whole real library) and `data/` (pass `--data ~/aiDevTest/streamflix/data --seed ~/aiDevTest/streamflix/dev-seed.json`). A fresh data folder is a new server identity: devices pair again from its `dev-test-server.json`.
 - Library `kind` is `movies`, `shows`, `songs` or `photos`. A folder may be absolute, `~/…`, or relative to the seed file. A library whose folder is missing is skipped with a log line.
 
 ## Run (headless, on the Mac)
