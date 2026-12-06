@@ -15,11 +15,13 @@ class DevSeedTest {
     private class Exited(val code: Int) : RuntimeException()
 
     private fun seedFile(media: Path): Path {
+        // Forward slashes: a Windows path's backslashes would be escapes in the JSON.
+        val folder = media.toString().replace('\\', '/')
         val file = Files.createTempDirectory("sf-seed").resolve("seed.json")
         Files.writeString(
             file,
             """{"owner":{"name":"dev-owner","password":"owner-pass-1"},"viewer":{"name":"dev-viewer","password":"viewer-pass-1"},"pin":"4821",
-               "libraries":[{"name":"Films","kind":"movies","folders":["$media"]},{"name":"Missing","kind":"songs","folders":["/no/such/folder"]}]}""",
+               "libraries":[{"name":"Films","kind":"movies","folders":["$folder"]},{"name":"Missing","kind":"songs","folders":["/no/such/folder"]}]}""",
         )
         return file
     }
