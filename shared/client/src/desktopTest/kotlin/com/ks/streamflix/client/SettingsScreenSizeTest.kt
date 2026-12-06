@@ -60,6 +60,7 @@ class SettingsScreenSizeTest {
         }
 
     // issue: SF-047
+    // issue: SF-054
     @Test fun theLastSectionOfSettingsCanBeScrolledIntoViewAtEverySizeAndScale() {
         for ((w, h, scale) in sizes) run(w, h, scale) {
             for (text in listOf("Settings", "Language", "Theme", "Sign out")) onNodeWithText(text, useUnmergedTree = true).performScrollTo().assertIsDisplayed()

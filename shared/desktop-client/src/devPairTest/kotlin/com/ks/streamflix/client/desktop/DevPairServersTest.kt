@@ -98,4 +98,28 @@ class DevPairServersTest {
         waitFor("the new server", vm) { !vm.state.value.busy && (vm.state.value.screen is Screen.Home || vm.state.value.screen is Screen.Profiles) && vm.state.value.error == null }
         assertTrue(list.all().any { it.serverId == fresh.server.identity.id }, "the new server is saved")
     } }
+
+    // issue: SF-053
+    // The laptop's case: the Mac server is saved, in use, and not answering (its address stays searched at the start). --dev-pair for the
+    // Windows server (another id, its own address) must save THAT address under the new entry, make it the one in use, and a restart open it.
+    @Test fun aServerPairedWhileTheOneInUseIsSearchedForIsSavedWithItsOwnAddressAndOpensAtTheNextStart() = TestServer(dev = true).use { fresh ->
+        fresh.ready()
+        val settings = MemorySettings()
+        val list = com.ks.streamflix.client.settings.SavedServers(settings)
+        val deadAddress = "https://127.0.0.1:1"
+        list.save("mac-server-id", deadAddress, "Kumars-Air DEV", "credential-of-the-mac")
+        val pinned = PinnedServer()
+        val vm = AppViewModel(Host(settings, PinPairing("Test computer", pinned), pinned), emptyList(), trainB = true, watchServer = true)
+        vm.devAutoPair(file(fresh))
+        waitFor("the new server", vm) { !vm.state.value.busy && (vm.state.value.screen is Screen.Home || vm.state.value.screen is Screen.Profiles) && vm.state.value.error == null }
+        val own = "https://127.0.0.1:${fresh.ports.network}"
+        val saved = list.byServerId(fresh.server.identity.id)
+        assertEquals(own, saved?.address, "the new entry holds its own address")
+        assertEquals(saved?.key, list.current, "and is the one in use")
+        assertEquals(listOf(deadAddress), list.byServerId("mac-server-id")?.addresses, "the other entry keeps its own address")
+        // A restart opens the server from the file, at its own address.
+        val pinned2 = PinnedServer()
+        val again = AppViewModel(Host(settings, PinPairing("Test computer", pinned2), pinned2), emptyList(), trainB = true)
+        waitFor("the restart", again) { !again.state.value.busy && again.state.value.server == own && again.state.value.screen !is Screen.Loading }
+    }
 }

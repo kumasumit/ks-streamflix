@@ -161,8 +161,14 @@ fun runDesktopClient(config: ClientConfig) {
                 window.addWindowFocusListener(listener)
                 onDispose { window.removeWindowFocusListener(listener) }
             }
-            UpdateMenuBar(vm, updates, com.ks.streamflix.client.settings.resolveLanguage(state.language, vm.host.preferredLanguages))
-            StreamflixApp(vm)
+            val language = com.ks.streamflix.client.settings.resolveLanguage(state.language, vm.host.preferredLanguages)
+            if (com.ks.streamflix.client.drawsOwnMenuBar) {
+                // Windows: the Help menu is part of the content (SF-049); no Swing menu bar.
+                StreamflixApp(vm, header = { com.ks.streamflix.client.ProvideLanguage(language) { com.ks.streamflix.client.WindowsHelpMenu(vm, updates, screen.fullScreen) } })
+            } else {
+                UpdateMenuBar(vm, updates, language)
+                StreamflixApp(vm)
+            }
         }
     }
 }

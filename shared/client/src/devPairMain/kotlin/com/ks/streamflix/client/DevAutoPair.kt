@@ -48,7 +48,7 @@ private suspend fun AppViewModel.devPairSteps(file: DevPairFile, profile: String
     // it ends. Reading it sooner took the screen of the server that was in use for the answer of the file's server.
     suspend fun settled() = withTimeoutOrNull(40_000) { _state.first { !it.busy } }
     devPairLog("start ${file.address}")
-    withTimeoutOrNull(20_000) { _state.first { it.screen != Screen.Loading && !it.busy } }
+    withTimeoutOrNull(5_000) { _state.first { it.screen != Screen.Loading && !it.busy } }
     _state.update { it.copy(error = null, identityChanged = false, link = com.ks.streamflix.client.ui.ServerLink.OK) }
     connect(file.address)
     var s = settled() ?: return fail("client.error.devPairStuck")

@@ -728,8 +728,11 @@ class AppViewModel(
      * SF-045: an input refused on the screen ends whatever an earlier attempt was still doing (a connection that waits for its
      * timeout would answer later and replace this message, or leave the spinner on), then says why.
      */
+    private var workRound = 0
+
     private fun refuse(code: String) {
         job?.cancel()
+        workRound++
         _state.update { it.copy(error = code, busy = false) }
     }
 
@@ -1653,6 +1656,8 @@ class AppViewModel(
     /** Runs [block] with the busy flag; a failure becomes the error shown on the current screen. */
     private fun work(block: suspend () -> Unit): Job {
         job?.cancel()
+        // SF-044: a cancelled earlier job ends later than this one starts; its `finally` must not clear this job's busy flag.
+        val round = ++workRound
         _state.update { it.copy(busy = true, error = null) }
         return viewModelScope.launch {
             var lost = false
@@ -1682,7 +1687,7 @@ class AppViewModel(
                 // SF-044: also an Error (not only an Exception): it would end this scope and leave the screen with no message.
                 _state.update { it.copy(error = UNREACHABLE) }
             } finally {
-                _state.update { it.copy(busy = false) }
+                if (round == workRound) _state.update { it.copy(busy = false) }
             }
             if (lost) lostServer()
         }.also { job = it }

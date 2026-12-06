@@ -167,6 +167,7 @@ import com.ks.streamflix.client.resources.client_server_offline
 import com.ks.streamflix.client.resources.client_server_offline_yours
 import com.ks.streamflix.client.resources.client_item_play_offline
 import com.ks.streamflix.client.resources.client_servers_in_use
+import com.ks.streamflix.client.resources.client_servers_use
 import com.ks.streamflix.client.resources.client_servers_remove_help
 import com.ks.streamflix.client.resources.client_servers_remove_question
 import com.ks.streamflix.client.resources.client_servers_signed_out
@@ -727,7 +728,7 @@ internal fun SettingsScreen(vm: AppViewModel, state: UiState) {
     val scroll = rememberScrollState()
     // SF-047: the menu's "Check for updates" shows App updates, the last section, whatever the window size; the result appears there a moment later.
     LaunchedEffect(state.settingsToUpdates) {
-        if (state.settingsToUpdates > 0) kotlinx.coroutines.withTimeoutOrNull(2_500) { snapshotFlow { scroll.maxValue }.collect { scroll.scrollTo(it) } }
+        if (state.settingsToUpdates > 0) kotlinx.coroutines.withTimeoutOrNull(20_000) { snapshotFlow { scroll.maxValue }.collect { scroll.scrollTo(it) } }
     }
     Column(Modifier.widthIn(max = 520.dp).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         BackRow(vm, stringResource(Res.string.common_settings))
@@ -803,6 +804,11 @@ private fun ServersScreen(vm: AppViewModel, state: UiState) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ListRow(server.name, listOfNotNull(server.address, status).joinToString(" · "), Modifier.weight(1f).focusRequester(row)) {
                         vm.switchServer(server.key)
+                    }
+                    if (!server.current) {
+                        OutlinedButton(onClick = { vm.switchServer(server.key) }, modifier = Modifier.focusRing(PillShape)) {
+                            Text(stringResource(Res.string.client_servers_use))
+                        }
                     }
                     OutlinedButton(onClick = { vm.askRemoveServer(server.key) }, modifier = Modifier.focusRequester(remove).focusRing(PillShape)) {
                         Text(stringResource(Res.string.common_remove))
@@ -981,7 +987,7 @@ private fun ServerSearch(vm: AppViewModel, state: UiState) {
         if (state.link == ServerLink.SEARCHING) {
             Muted(if (name.isNullOrBlank()) stringResource(Res.string.client_server_looking_yours) else stringResource(Res.string.client_server_looking, name))
         } else {
-            val text = if (state.identityChanged) stringResource(Res.string.client_server_identity_changed) else if (name.isNullOrBlank()) stringResource(Res.string.client_server_unable_yours) else stringResource(Res.string.client_server_unable, name)
+            val text = if (state.identityChanged) stringResource(Res.string.client_server_identity_changed) else if (name.isNullOrBlank()) stringResource(Res.string.client_server_unable_yours, state.server.orEmpty()) else stringResource(Res.string.client_server_unable, name, state.server.orEmpty())
             Text(text, color = MaterialTheme.colorScheme.error)
             val again = remember { FocusRequester() }
             OutlinedButton(onClick = vm::pairAgain, modifier = Modifier.focusRequester(again).focusRing(PillShape)) { Text(stringResource(Res.string.client_server_pair_again)) }

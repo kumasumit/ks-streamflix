@@ -1,6 +1,8 @@
 package com.ks.streamflix.client
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.window.FrameWindowScope
 import com.ks.streamflix.client.plugin.AppUpdater
 import com.ks.streamflix.client.resources.Res
@@ -27,6 +29,32 @@ fun FrameWindowScope.UpdateMenuBar(vm: AppViewModel, updater: AppUpdater?, langu
                     if (!vm.host.isDev) updater?.checkNow()
                 })
             }
+        }
+    }
+}
+
+
+/** True where the app draws its own Help menu in the window instead of a system menu bar (everything but macOS). */
+val drawsOwnMenuBar: Boolean get() = !System.getProperty("os.name").orEmpty().startsWith("Mac")
+
+/**
+ * SF-049: on Windows a Swing menu bar left the window's drawing and its click positions out of line once the window was maximised at 125%
+ * (the menu's height counted twice). The Help menu is drawn by Compose, inside the content, so nothing outside Compose moves it.
+ */
+@Composable
+fun WindowsHelpMenu(vm: AppViewModel, updater: AppUpdater?, fullScreen: Boolean) {
+    if (fullScreen) return
+    val help = stringResource(Res.string.client_menu_help)
+    val check = stringResource(Res.string.client_menu_check_updates)
+    var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.foundation.layout.Box {
+        androidx.compose.material3.TextButton(onClick = { open = true }) { androidx.compose.material3.Text(help) }
+        androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            androidx.compose.material3.DropdownMenuItem(text = { androidx.compose.material3.Text(check) }, onClick = {
+                open = false
+                vm.openSettingsAtUpdates()
+                if (!vm.host.isDev) updater?.checkNow()
+            })
         }
     }
 }

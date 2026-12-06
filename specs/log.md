@@ -1,4 +1,5 @@
 # 2026-12-06
+- `issues.md`: SF-049 (Help menu drawn by Compose off macOS), SF-051 (Servers: Use button, unreachable text), SF-052 (search gives up in about 15 s), SF-053 (a cancelled request no longer clears a new one's busy flag: --dev-pair), SF-054 (update result line in view), from the laptop.
 - `issues.md`: SF-044 hardened: an Error in a connection step leaves a message; a DEV step log (`ks-streamflix-dev-pair.log` in the temp folder) for the laptop run.
 - `issues.md`: SF-047 (Check for updates scrolls to App updates), SF-048 (server tray item), SF-049 (maximized Settings clipped on Windows, open), SF-050 (the lock time is in the message).
 - `issues.md`: SF-044 (`--dev-pair` pairs with the file's server, never spins, enters profile PINs; `--dev-profile`), SF-045 (a refused input ends the earlier slow attempt), SF-046 (TV Settings D-pad: not a fault, the focus starts on the chosen language).

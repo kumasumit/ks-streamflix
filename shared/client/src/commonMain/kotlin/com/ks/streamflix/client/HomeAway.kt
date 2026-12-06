@@ -46,8 +46,8 @@ internal object Search {
     /** A saved address without a signed list: it may be a slow way (a VPN), so it gets longer. */
     const val SAVED_CONNECT_MILLIS = 3_000
     const val FIRST_PAUSE_MILLIS = 2_000L
-    /** How often a lost server is looked for before the app gives up (owner, 2026-12-01). */
-    const val ATTEMPTS = 5
+    /** How often a lost server is looked for before the app gives up: about 15 s in all (owner, 2026-12-06; was 5 tries, over 30 s). */
+    const val ATTEMPTS = 3
     /** How often a shown server is checked, and how long that check waits (SF-038). */
     const val WATCH_MILLIS = 4_000L
     const val WATCH_CONNECT_MILLIS = 1_500
