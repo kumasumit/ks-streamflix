@@ -42,6 +42,7 @@
   "client.server.lookingYours": "आपका सर्वर खोजा जा रहा है…",
   "client.server.unable": "{name} से कनेक्ट नहीं हो पा रहा। PIN से दोबारा पेयर करें।",
   "client.server.unableYours": "आपके सर्वर से कनेक्ट नहीं हो पा रहा। PIN से दोबारा पेयर करें।",
+  "client.server.identityChanged": "इस सर्वर की पहचान बदल गई है। PIN से दोबारा पेयर करें।",
   "client.server.pairAgain": "PIN से दोबारा पेयर करें",
   "client.error.unreachable": "सर्वर तक नहीं पहुंच पा रहे। पता जांचें और देखें कि सर्वर चल रहा है।",
   "client.appUpdate.devBuild": "यह DEV बिल्ड है। यह प्रोडक्शन वर्ज़न नहीं खोजता; नए टेस्ट बिल्ड टीम से मिलते हैं।",

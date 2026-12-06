@@ -42,6 +42,7 @@
   "client.server.lookingYours": "Looking for your server…",
   "client.server.unable": "Unable to connect to {name}. Pair again with PIN.",
   "client.server.unableYours": "Unable to connect to your server. Pair again with PIN.",
+  "client.server.identityChanged": "This server’s identity changed. Pair again with PIN.",
   "client.server.pairAgain": "Pair again with PIN",
   "client.error.unreachable": "Can’t reach the server. Check the address and that the server is running.",
   "client.appUpdate.devBuild": "This is a DEV build. It does not look for production versions; new test builds come from the team.",

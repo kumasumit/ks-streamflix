@@ -127,6 +127,23 @@ class ProfilesTest {
     private fun Device.watch(item: Long, positionMs: Long) =
         assertEquals(200, send(WatchStateApi.item(item), "PUT", ProgressUpdate(positionMs, 100_000).json()).statusCode())
 
+    // issue: SF-035
+    @Test fun aSeededTestServerOffersEveryProfileToEveryDevice() {
+        TestServer(plugins = plugins(true)).use { s ->
+            val home = s.home()
+            val device = s.device(home.kid)
+            val before = device.profiles().map { it.name }
+            assertEquals(1, before.size, "by default a device has only the profile it was paired for")
+            System.setProperty(Profiles.SEED_ALL_PROFILES, "true")
+            try {
+                assertTrue(device.profiles().size > 1, "the seeded test server offers all: ${device.profiles()}")
+            } finally {
+                System.clearProperty(Profiles.SEED_ALL_PROFILES)
+            }
+            assertEquals(before, device.profiles().map { it.name })
+        }
+    }
+
     @Test fun usersBecomeProfilesAndTheDataOpensWithAndWithoutThem() {
         val data = Files.createTempDirectory("sf-data")
         val file = data.resolve("plugins/users/profiles.json")

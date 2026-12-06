@@ -95,6 +95,8 @@ class SavedServers(private val settings: SettingsStore, private val credentials:
      */
     fun save(serverId: String, address: String, name: String?, credential: String, others: List<String> = emptyList()): SavedServer {
         val key = byServerId(serverId)?.key ?: add(serverId, address)
+        // SF-037: an entry of another ID at this address is the same server before its key changed (a new data folder, a reinstall): it goes, so the list never shows it twice.
+        all().filter { it.key != key && address in it.addresses }.forEach { remove(it.key) }
         putAddresses(key, listOf(address) + others)
         settings.putString(field(key, NAME), name)
         // A new pairing is a new device there.

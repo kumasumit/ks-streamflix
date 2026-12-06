@@ -160,6 +160,19 @@ class ChangedAddressTest {
         assertEquals(credential, settings.getString(SettingKeys.TOKEN))
     }
 
+    // issue: SF-036
+    @Test fun aServerWhoseIdentityChangedIsToldAtOnceNotAfterFiftySeconds() = world {
+        // The saved server's ID is not the one answering at its address now (a new data folder): the key cannot match.
+        settings.putString(SettingKeys.SERVER, address)
+        settings.putString(SettingKeys.SERVER_ID, "e".repeat(64))
+        network += FoundServer("Study", address, id)
+        val vm = app()
+        vm.waitFor("told") { vm.state.value.link == ServerLink.LOST && !vm.state.value.busy }
+        assertTrue(vm.state.value.identityChanged)
+        assertTrue(clock.pauses.isEmpty(), "no waiting between tries: ${clock.pauses}")
+        assertTrue(pairing.asked.size <= 1, "one try only: ${pairing.asked}")
+    }
+
     @Test fun aServerThatAppearsDuringTheTriesIsConnected() = world {
         var asks = 0
         discovering = { if (++asks < 3) emptyList() else listOf(FoundServer("Study", address, id)) }

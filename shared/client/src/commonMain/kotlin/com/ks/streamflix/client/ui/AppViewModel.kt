@@ -157,6 +157,8 @@ data class UiState(
     val serverFocus: String? = null,
     val focusRemove: Boolean = false,
     val link: ServerLink = ServerLink.OK,
+    /** The saved server answers at its address with another ID: it must be paired again (SF-036). */
+    val identityChanged: Boolean = false,
 )
 
 /** The apps' state and navigation: one-way data flow, the screens only read [state] and call these functions. */
@@ -354,7 +356,15 @@ class AppViewModel(
                 }
                 // The address may have changed: the server is asked for by its ID on the home network.
                 if (found == null && atHome) {
-                    val answered = runCatching { host.discover() }.getOrDefault(emptyList()).filter { it.serverId == serverId }
+                    val listed = runCatching { host.discover() }.getOrDefault(emptyList())
+                    val answered = listed.filter { it.serverId == serverId }
+                    // SF-036: a server answers at an address kept for this one, but with another ID: its key changed (a new data
+                    // folder, a reinstall). The pinned connection can never trust it, so waiting gains nothing: say so at once.
+                    val kept = known.map { hostAndPort(it.address) }.toSet()
+                    if (answered.isEmpty() && listed.any { it.serverId.isNotEmpty() && it.serverId != serverId && hostAndPort(it.address) in kept }) {
+                        if (search == searches) _state.update { it.copy(link = ServerLink.LOST, identityChanged = true) }
+                        throw ApiException(0, GAVE_UP)
+                    }
                     for (server in answered) {
                         found = attempt(c, serverId, Candidate(server.address, home = true), Search.REMOTE_CONNECT_MILLIS, Search.REMOTE_READ_MILLIS)
                         if (found != null) break
@@ -390,6 +400,8 @@ class AppViewModel(
             if (search == searches) _state.update { if (it.link == ServerLink.SEARCHING) it.copy(link = ServerLink.OK) else it }
         }
     }
+
+    private fun hostAndPort(address: String) = address.substringAfter("://").trimEnd('/')
 
     /** One try of [candidate]: the server's answer, or null when it is not there. */
     private suspend fun attempt(c: StreamflixClient, serverId: String, candidate: Candidate, connectMillis: Int, readMillis: Int): Pair<Candidate, ServerInfo>? {
@@ -469,7 +481,7 @@ class AppViewModel(
             leaveShown()
             kept = null
             client = StreamflixClient(host.transport, address)
-            _state.update { it.copy(server = address, rows = emptyList(), libraryItems = emptyList(), link = ServerLink.OK) }
+            _state.update { it.copy(server = address, rows = emptyList(), libraryItems = emptyList(), link = ServerLink.OK, identityChanged = false) }
             show(Screen.Pair, root = true)
         }
     }

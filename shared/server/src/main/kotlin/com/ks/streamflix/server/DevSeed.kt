@@ -89,6 +89,8 @@ object DevSeeds {
      */
     fun apply(server: StreamflixServer, seed: DevSeed, log: (String) -> Unit) = runBlocking {
         val auth = server.auth
+        // The viewing profiles of a seeded server are all offered to every test device (SF-035).
+        if (seed.profiles.isNotEmpty()) System.setProperty("streamflix.seed.allProfiles", "true")
         if (auth.setupNeeded()) auth.createOwner(seed.owner.name, seed.owner.password)
         val viewer = auth.users().firstOrNull { it.name.equals(seed.viewer.name.trim(), ignoreCase = true) } ?: auth.addUser(seed.viewer.name, seed.viewer.password)
         for (p in seed.profiles) if (auth.users().none { it.name.equals(p.name.trim(), ignoreCase = true) }) auth.addUser(p.name, p.password)

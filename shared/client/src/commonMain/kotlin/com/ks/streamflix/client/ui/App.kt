@@ -180,6 +180,7 @@ import com.ks.streamflix.client.resources.common_language_system
 import com.ks.streamflix.client.resources.client_server_looking
 import com.ks.streamflix.client.resources.client_server_looking_yours
 import com.ks.streamflix.client.resources.client_server_pair_again
+import com.ks.streamflix.client.resources.client_server_identity_changed
 import com.ks.streamflix.client.resources.client_server_unable
 import com.ks.streamflix.client.resources.client_server_unable_yours
 import com.ks.streamflix.client.resources.common_retry
@@ -957,7 +958,7 @@ private fun ServerSearch(vm: AppViewModel, state: UiState) {
         if (state.link == ServerLink.SEARCHING) {
             Muted(if (name.isNullOrBlank()) stringResource(Res.string.client_server_looking_yours) else stringResource(Res.string.client_server_looking, name))
         } else {
-            val text = if (name.isNullOrBlank()) stringResource(Res.string.client_server_unable_yours) else stringResource(Res.string.client_server_unable, name)
+            val text = if (state.identityChanged) stringResource(Res.string.client_server_identity_changed) else if (name.isNullOrBlank()) stringResource(Res.string.client_server_unable_yours) else stringResource(Res.string.client_server_unable, name)
             Text(text, color = MaterialTheme.colorScheme.error)
             val again = remember { FocusRequester() }
             OutlinedButton(onClick = vm::pairAgain, modifier = Modifier.focusRequester(again).focusRing(PillShape)) { Text(stringResource(Res.string.client_server_pair_again)) }

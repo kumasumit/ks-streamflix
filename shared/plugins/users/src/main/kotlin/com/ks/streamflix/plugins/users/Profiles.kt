@@ -41,6 +41,8 @@ internal class Profiles(
     private val iterations: Int,
 ) : DeviceViewers {
     companion object {
+        /** Set by the seeded DEV test server (`DevSeed.apply`): every device may use every profile. */
+        const val SEED_ALL_PROFILES = "streamflix.seed.allProfiles"
         /** A profile session ends after this long without a request, and in any case after [LIFETIME_MILLIS]. */
         const val IDLE_MILLIS = 30L * 60 * 1000
         const val LIFETIME_MILLIS = 24L * 60 * 60 * 1000
@@ -133,7 +135,9 @@ internal class Profiles(
 
     private suspend fun allowed(device: Device): List<User> {
         val grant = grant(device)?.profiles.orEmpty()
-        return core.auth.users().filter { it.id == device.userId || grant[it.id]?.let { at -> at == core.auth.userCreatedAt(it.id) } == true }
+        // The seeded DEV test server (--seed, DEV builds only) lets every device use every seeded profile, so a test sees them all (SF-035).
+        val all = System.getProperty(SEED_ALL_PROFILES) == "true"
+        return core.auth.users().filter { all || it.id == device.userId || grant[it.id]?.let { at -> at == core.auth.userCreatedAt(it.id) } == true }
     }
 
     suspend fun profile(user: User) = Profile(user.id, user.name, pinOf(user.id) != null)
