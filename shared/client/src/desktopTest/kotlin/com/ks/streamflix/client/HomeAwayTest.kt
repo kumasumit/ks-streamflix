@@ -366,12 +366,12 @@ class HomeAwayTest {
         assertFalse(vm.playbackFailed(item, 30_000, PlaybackProblem.NETWORK))
     }
 
-    @Test fun theSearchGivesUpAfterFiveTriesAndLooksAgainOnReturn() = world {
+    @Test fun theSearchGivesUpAfterThreeTriesAndLooksAgainOnReturn() = world {
         val vm = startedAtHome()
         pairing.unreachable += listOf(homePort, remotePort)
         vm.onForeground()
         waitFor("given up", { vm.seen() }) { vm.state.value.link == ServerLink.LOST && !vm.state.value.busy }
-        assertEquals(listOf(2L, 4, 8, 16).map { it * 1_000 }, clock.pauses.toList())
+        assertEquals(listOf(2L, 4).map { it * 1_000 }, clock.pauses.toList())
         assertEquals("client.server.unable", vm.state.value.error)
         // Nothing goes on by itself, and the pairing stays.
         val tried = pairing.probes.size

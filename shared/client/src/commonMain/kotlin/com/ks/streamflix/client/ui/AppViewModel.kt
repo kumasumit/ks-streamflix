@@ -793,6 +793,8 @@ class AppViewModel(
         val c = client ?: return
         val pairing = host.pairing ?: return
         if (!pin.matches(Regex("[0-9]{4}"))) return refuse("client.error.pin")
+        // A PIN sent twice in a row (Enter twice) is one pairing: the second finds the first still running.
+        if (_state.value.busy) return
         work {
             requireLocalNetwork()
             pairing.begin(c.server)

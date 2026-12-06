@@ -138,16 +138,16 @@ class ChangedAddressTest {
     }
 
     // issue: SF-018
-    @Test fun afterFiveTriesItStopsAndOffersToPairAgain() = world {
+    @Test fun afterThreeTriesItStopsAndOffersToPairAgain() = world {
         val vm = app()
         vm.waitFor("given up") { vm.state.value.link == ServerLink.LOST && !vm.state.value.busy }
-        assertEquals(listOf(2L, 4, 8, 16).map { it * 1_000 }, clock.pauses.toList())
-        assertEquals(5, pairing.asked.size)
+        assertEquals(listOf(2L, 4).map { it * 1_000 }, clock.pauses.toList())
+        assertEquals(3, pairing.asked.size)
         assertEquals("Study", vm.state.value.serverName)
         assertEquals(Screen.Home, vm.state.value.screen)
         assertEquals("client.server.unable", vm.state.value.error)
         Thread.sleep(300)
-        assertEquals(5, pairing.asked.size)
+        assertEquals(3, pairing.asked.size)
 
         // The server answers again by now: the PIN screen is for it, there, with no credential.
         network += FoundServer("Study", address, id)
