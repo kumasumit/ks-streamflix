@@ -69,3 +69,14 @@ compose.desktop {
 // The release check reads the app folder beside the installer (ks-utility's release-version), which
 // packaging the installer alone does not write.
 tasks.matching { it.name == "packageReleaseMsi" }.configureEach { dependsOn("createReleaseDistributable") }
+
+// SF-039: DEV builds of one version install over each other (scripts/msi-dev-upgrade.ps1). Never for a production .msi.
+val allowDevUpgrade = tasks.register<Exec>("allowDevUpgradeInMsi") {
+    description = "DEV .msi: a build of the same version replaces the older one, instead of error 1638."
+    onlyIf { dev && org.gradle.internal.os.OperatingSystem.current().isWindows }
+    val script = rootProject.file("scripts/msi-dev-upgrade.ps1").absolutePath
+    val binaries = layout.buildDirectory.dir("compose/binaries")
+    commandLine("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
+        "\$ErrorActionPreference='Stop'; Get-ChildItem -Recurse '${binaries.get().asFile}' -Filter *.msi | ForEach-Object { & '$script' -Msi \$_.FullName; & '$script' -Msi \$_.FullName -Check; if (\$LASTEXITCODE -ne 0) { exit 1 } }")
+}
+tasks.matching { it.name == "packageReleaseMsi" || it.name == "packageMsi" }.configureEach { finalizedBy(allowDevUpgrade) }
