@@ -125,7 +125,8 @@ val addFirewallRules = tasks.register<Exec>("addFirewallRulesToMsi") {
 // SF-039: DEV builds of one version install over each other (scripts/msi-dev-upgrade.ps1). Never for a production .msi.
 val allowDevUpgrade = tasks.register<Exec>("allowDevUpgradeInMsi") {
     description = "DEV .msi: a build of the same version replaces the older one, instead of error 1638."
-    onlyIf { dev && org.gradle.internal.os.OperatingSystem.current().isWindows }
+    val devBuild = dev   // a plain value: the task must not hold a reference to the script (configuration cache)
+    onlyIf { devBuild && org.gradle.internal.os.OperatingSystem.current().isWindows }
     val script = rootProject.file("scripts/msi-dev-upgrade.ps1").absolutePath
     val binaries = layout.buildDirectory.dir("compose/binaries")
     commandLine("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",

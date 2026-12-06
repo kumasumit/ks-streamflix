@@ -29,7 +29,7 @@ class MsiDevUpgradeTest {
         for (module in listOf("desktop/windows/build.gradle.kts", "desktop/windows/client/build.gradle.kts")) {
             val gradle = File(root, module).readText()
             assertContains(gradle, "scripts/msi-dev-upgrade.ps1")
-            assertContains(gradle, "onlyIf { dev && ")
+            assertContains(gradle, "onlyIf { devBuild && ")
             assertContains(gradle, "allowDevUpgrade")
         }
         assertFalse("-bor 256" in File(root, "scripts/msi-firewall.ps1").readText())
