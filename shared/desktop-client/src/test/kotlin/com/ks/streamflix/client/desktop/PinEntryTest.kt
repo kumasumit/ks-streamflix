@@ -220,6 +220,7 @@ class PinEntryTest {
         "symbols" to "48-1",
     )
 
+    // issue: SF-043
     @Test fun aPinThatIsNotFourDigitsIsRefusedOnTheScreenAndNeverSent() {
         for (language in listOf("en", "hi")) for ((name, input) in refusedPins) for (viaEnter in listOf(true, false)) run(language) {
             val case = "$language, $name, ${if (viaEnter) "Enter" else "button"}"

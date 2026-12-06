@@ -26,7 +26,7 @@ class DevPairFile(
             val o = try { Json.parseToJsonElement(text).jsonObject } catch (_: Exception) { return null }
             fun str(key: String) = (o[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
             val address = ((o["addresses"] as? JsonArray)?.firstOrNull() as? JsonPrimitive)?.contentOrNull ?: str("localAddress") ?: return null
-            val pin = str("pin")?.takeIf { it.matches(Regex("\\d{4}")) } ?: return null
+            val pin = str("pin")?.takeIf { it.matches(Regex("[0-9]{4}")) } ?: return null
             return DevPairFile(address, pin, str("viewer"), str("serverId"))
         }
     }

@@ -333,7 +333,7 @@ private fun PairScreen(vm: AppViewModel, state: UiState) {
             modifier = Modifier.fillMaxWidth().leaveWithUpDown(),
         )
         OutlinedTextField(
-            pin, { v -> pin = v.filter(Char::isDigit).take(4) }, label = { Text(stringResource(Res.string.client_pair_pin)) }, singleLine = true,
+            pin, { v -> pin = v.filter { it in '0'..'9' }.take(4) }, label = { Text(stringResource(Res.string.client_pair_pin)) }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Go),
             keyboardActions = KeyboardActions(onGo = { vm.pair(pin, name) }),
             modifier = Modifier.fillMaxWidth().focusRequester(first).leaveWithUpDown(),

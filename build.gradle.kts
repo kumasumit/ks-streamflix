@@ -102,6 +102,8 @@ subprojects {
                 versionCode = (rootProject.extra["appVersionCode"] as Int) + if (tv) TV_CODE_OFFSET else 0
                 versionName = rootProject.extra["appReportedVersion.${if (tv) "google-tv" else "android"}"] as String
                 if (devVariant) applicationIdSuffix = ".dev"
+                // The input tests that run on the phone and the TV (shared/android-test): connectedAndroidTest, DEV build only.
+                testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
                 // The pairing link's scheme (phase 2, train B; PairingLink.scheme in :shared:api).
                 manifestPlaceholders["pairScheme"] = if (devVariant) "ksstreamflix-dev-pair" else "ksstreamflix-pair"
                 manifestPlaceholders["appLabel"] = if (devVariant) "KS StreamFlix DEV" else "KS StreamFlix"
@@ -111,6 +113,8 @@ subprojects {
             }
             // The DEV icon colours and TV banner; app resources win over :shared:client's.
             if (devVariant) sourceSets.getByName("main").res.srcDir(rootProject.file("shared/android-dev/res"))
+            // The same input tests on the phone and the TV (the screens are the same code).
+            sourceSets.getByName("androidTest").kotlin.srcDir(rootProject.file("shared/android-test/kotlin"))
             signingValue("SIGNING_STORE_FILE", "storeFile")?.let { storePath ->
                 signingConfigs.create("release") {
                     storeFile = file(storePath)
@@ -151,6 +155,9 @@ subprojects {
             }
         }
         dependencies.add("implementation", project(":shared:client"))
+        // Test code only: Compose's UI test on the device, and the test runner.
+        listOf("androidx.compose.ui:ui-test-junit4:1.9.4", "androidx.test.ext:junit:1.3.0", "androidx.test:runner:1.7.0", "androidx.test.espresso:espresso-core:3.7.0", "org.jetbrains.compose.components:components-resources:1.12.2", "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2").forEach { dependencies.add("androidTestImplementation", it) }
+        dependencies.add("debugImplementation", "androidx.compose.ui:ui-test-manifest:1.9.4")
     }
 }
 

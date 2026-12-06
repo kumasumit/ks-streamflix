@@ -778,7 +778,7 @@ class AppViewModel(
     fun pair(pin: String, name: String = deviceName) {
         val c = client ?: return
         val pairing = host.pairing ?: return
-        if (!pin.matches(Regex("\\d{4}"))) return _state.update { it.copy(error = "client.error.pin") }
+        if (!pin.matches(Regex("[0-9]{4}"))) return _state.update { it.copy(error = "client.error.pin") }
         work {
             requireLocalNetwork()
             pairing.begin(c.server)
