@@ -111,6 +111,8 @@ data class UiState(
     val user: String? = null,
     val found: List<FoundServer> = emptyList(),
     val searching: Boolean = false,
+    /** SF-023: the search for servers waits for the user's tap, because the system would ask for the local network first. */
+    val searchNeedsAsking: Boolean = false,
     val busy: Boolean = false,
     /** A language-file key: a server error code or `client.*`. */
     val error: String? = null,
@@ -618,8 +620,17 @@ class AppViewModel(
 
     // ---- Connecting and signing in ----------------------------------------------------------------
 
-    fun discover() {
-        _state.update { it.copy(searching = true) }
+    /**
+     * Looks for servers. SF-023: started by itself ([userAsked] false) it never raises the system's
+     * local network question: where that is not yet allowed it explains and waits for "Find servers",
+     * so the Connect screen and "enter address" stay usable.
+     */
+    fun discover(userAsked: Boolean = false) {
+        if (!userAsked && !host.localNetworkAllowed()) {
+            _state.update { it.copy(searching = false, searchNeedsAsking = true, found = emptyList()) }
+            return
+        }
+        _state.update { it.copy(searching = true, searchNeedsAsking = false) }
         viewModelScope.launch {
             if (!host.allowLocalNetwork()) {
                 _state.update { it.copy(searching = false, error = LOCAL_NETWORK_REFUSED) }

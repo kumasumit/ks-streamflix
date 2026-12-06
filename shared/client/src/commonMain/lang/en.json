@@ -4,6 +4,8 @@
   "client.connect.searching": "Looking for servers…",
   "client.connect.none": "No server found on this network. Type its address below.",
   "client.connect.searchAgain": "Search again",
+  "client.connect.needsLocalNetwork": "To look for servers on this network, StreamFlix first needs your permission to find nearby devices. Tap “Find servers”, or type the server’s address below.",
+  "client.connect.findServers": "Find servers",
   "client.connect.address": "Server address",
   "client.connect.addressHint": "For example {example}",
   "client.connect.submit": "Connect",

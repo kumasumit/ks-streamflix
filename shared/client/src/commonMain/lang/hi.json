@@ -4,6 +4,8 @@
   "client.connect.searching": "सर्वर खोजे जा रहे हैं…",
   "client.connect.none": "इस नेटवर्क पर कोई सर्वर नहीं मिला। नीचे उसका पता दर्ज करें।",
   "client.connect.searchAgain": "फिर से खोजें",
+  "client.connect.needsLocalNetwork": "इस नेटवर्क पर सर्वर खोजने के लिए StreamFlix को पहले आस-पास के डिवाइस खोजने की आपकी इजाज़त चाहिए। ‘सर्वर खोजें’ दबाएँ, या नीचे सर्वर का पता दर्ज करें।",
+  "client.connect.findServers": "सर्वर खोजें",
   "client.connect.address": "सर्वर का पता",
   "client.connect.addressHint": "जैसे {example}",
   "client.connect.submit": "कनेक्ट करें",

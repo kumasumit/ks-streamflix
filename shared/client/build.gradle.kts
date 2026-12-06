@@ -68,6 +68,9 @@ kotlin {
         }
         val desktopTest = getByName("desktopTest") {
             dependencies {
+                // Size tests of the screens (specs/responsive-ui.md): Compose's own UI test, test code only.
+                @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
+                implementation(compose.uiTest)
                 implementation(libs.kotlinx.coroutines.test)
                 implementation(project.dependencies.testFixtures(project(":shared:secrets")))
                 implementation(project(":shared:plugins:watch-state"))

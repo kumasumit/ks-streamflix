@@ -130,6 +130,8 @@ class AndroidHost(
 
     override suspend fun allowLocalNetwork() = LocalNetworkPermission.ensure(context.applicationContext)
 
+    override fun localNetworkAllowed() = LocalNetworkPermission.granted(context.applicationContext)
+
     override suspend fun discover() = discoverServers(port = if (isDev) DiscoveryApi.DEV_PORT else DiscoveryApi.PORT)
 
     @Composable

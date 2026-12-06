@@ -150,6 +150,9 @@ interface PlatformHost {
     /** Asks for the system's permission to use the home network where there is one (Android 17); false when refused. */
     suspend fun allowLocalNetwork(): Boolean = true
 
+    /** Whether the home network may be used now, without asking (SF-023: the search starts by itself only when it may). */
+    fun localNetworkAllowed(): Boolean = true
+
     /** Servers answering on the home network within a moment. */
     suspend fun discover(): List<FoundServer>
 

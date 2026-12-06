@@ -113,6 +113,8 @@ import com.ks.streamflix.client.resources.client_connect_heading
 import com.ks.streamflix.client.resources.client_connect_none
 import com.ks.streamflix.client.resources.client_connect_search_again
 import com.ks.streamflix.client.resources.client_connect_searching
+import com.ks.streamflix.client.resources.client_connect_needs_local_network
+import com.ks.streamflix.client.resources.client_connect_find_servers
 import com.ks.streamflix.client.resources.client_connect_submit
 import com.ks.streamflix.client.resources.client_field_name
 import com.ks.streamflix.client.resources.client_field_password
@@ -264,24 +266,25 @@ fun StreamflixApp(vm: AppViewModel, header: @Composable () -> Unit = {}) {
 // ---- Connect and sign in ------------------------------------------------------------------------
 
 @Composable
-private fun ConnectScreen(vm: AppViewModel, state: UiState) {
+internal fun ConnectScreen(vm: AppViewModel, state: UiState) {
     var address by rememberSaveable { mutableStateOf("") }
     val first = remember { FocusRequester() }
-    // With a field for a pairing link below, a low screen scrolls to reach it.
+    // Always scrolls (specs/responsive-ui.md): a low window, a large font or the explanation of the
+    // local network question must never push the address field or Connect out of reach.
     val scroll = rememberScrollState()
-    val room = if (vm.pairsByLink || vm.keepsSeveralServers) Modifier.verticalScroll(scroll) else Modifier
-    Column(Modifier.widthIn(max = 520.dp).then(room), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Heading(stringResource(Res.string.client_connect_heading))
         Muted(stringResource(Res.string.client_connect_found))
         when {
             state.searching -> Muted(stringResource(Res.string.client_connect_searching))
+            state.searchNeedsAsking -> Muted(stringResource(Res.string.client_connect_needs_local_network))
             state.found.isEmpty() -> Muted(stringResource(Res.string.client_connect_none))
         }
         state.found.forEachIndexed { i, server ->
             ListRow(server.name, server.address, Modifier.then(if (i == 0) Modifier.focusRequester(first) else Modifier)) { vm.connect(server.address) }
         }
-        OutlinedButton(onClick = vm::discover, modifier = Modifier.focusRing(PillShape), enabled = !state.searching) {
-            Text(stringResource(Res.string.client_connect_search_again))
+        OutlinedButton(onClick = { vm.discover(userAsked = true) }, modifier = Modifier.focusRing(PillShape), enabled = !state.searching) {
+            Text(stringResource(if (state.searchNeedsAsking) Res.string.client_connect_find_servers else Res.string.client_connect_search_again))
         }
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
