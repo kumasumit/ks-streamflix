@@ -1,0 +1,127 @@
+name: MSI uninstall diagnostic
+
+# Diagnostic only (not a release step): why did the production server .msi end with 1603 on uninstall in Verify Windows?
+# Runs three cases on a clean Windows runner with the MSI built for the v1.8.0 release run (artifact "windows"):
+#   a) install, uninstall without starting;
+#   b) install, start 20 s, taskkill /T /F, wait until no process is left from the install folder, uninstall;
+#   c) the same as b with the verifier's original short gap (1.5 s) instead of the wait.
+# Every case writes msiexec /l*v logs and a process list. Triggered by a push to this file on dev; delete after use.
+on:
+  push:
+    branches: [dev]
+    paths: [".github/workflows/msi-uninstall-diagnostic.yml"]
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+env:
+  SOURCE_RUN: "47683173582"
+
+jobs:
+  diagnose:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Download the production .msi files
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download $env:SOURCE_RUN --repo $env:GITHUB_REPOSITORY -n windows -D msi
+          Get-ChildItem msi -Recurse -Filter *.msi | ForEach-Object { "$($_.FullName)  $($_.Length)" }
+          New-Item -ItemType Directory -Force logs | Out-Null
+
+      - name: Helper functions
+        shell: pwsh
+        run: |
+          @'
+          $ErrorActionPreference = 'Continue'
+          $msi = (Get-ChildItem msi -Recurse -Filter *server*.msi | Select-Object -First 1).FullName
+          function Install-Msi($tag) {
+            $p = Start-Process msiexec -ArgumentList '/i', "`"$msi`"", '/qn', '/norestart', '/l*v', "`"$PWD\logs\$tag-install.log`"" -Wait -PassThru
+            "$tag install exit $($p.ExitCode)"
+            $dir = Get-ChildItem $env:ProgramFiles -Directory -Filter 'KS StreamFlix*' | Select-Object -First 1
+            "$tag install folder: $($dir.FullName)"
+            return $dir
+          }
+          function Snapshot($tag, $dir) {
+            $all = Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, Name, ExecutablePath, CommandLine
+            $all | Where-Object { $_.ExecutablePath -like "$($dir.FullName)*" -or $_.Name -match 'StreamFlix|java|ffmpeg|ffprobe' } | Format-List | Out-File "logs\$tag-processes.txt" -Width 400
+          }
+          function Uninstall-Msi($tag) {
+            $p = Start-Process msiexec -ArgumentList '/x', "`"$msi`"", '/qn', '/norestart', '/l*v', "`"$PWD\logs\$tag-uninstall.log`"" -Wait -PassThru
+            "$tag uninstall exit $($p.ExitCode)"
+            return $p.ExitCode
+          }
+          function Clean-Up($dir) {
+            Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$($dir.FullName)*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+            Start-Sleep -Seconds 3
+            Start-Process msiexec -ArgumentList '/x', "`"$msi`"", '/qn', '/norestart' -Wait | Out-Null
+          }
+          function Run-Case($tag, $start, $gapMs, $waitForExit) {
+            $dir = Install-Msi $tag
+            if ($start) {
+              $exe = Get-ChildItem $dir.FullName -Filter *.exe | Where-Object { $_.Name -notmatch '^unins' } | Select-Object -First 1
+              "$tag starting $($exe.FullName)"
+              $proc = Start-Process $exe.FullName -PassThru
+              Start-Sleep -Seconds 20
+              "$tag still running: $(-not $proc.HasExited)"
+              Snapshot "$tag-before-kill" $dir
+              & taskkill /PID $proc.Id /T /F | Out-Null
+              if ($waitForExit) {
+                $until = (Get-Date).AddSeconds(60)
+                do { $left = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$($dir.FullName)*" }); if ($left.Count -eq 0) { break }; Start-Sleep -Milliseconds 500 } while ((Get-Date) -lt $until)
+                "$tag processes left after wait: $($left.Count)"
+              } else { Start-Sleep -Milliseconds $gapMs }
+              Snapshot "$tag-after-kill" $dir
+            }
+            $code = Uninstall-Msi $tag
+            if ($code -ne 0 -and $code -ne 3010) { Snapshot "$tag-after-failed-uninstall" $dir; Clean-Up $dir }
+            "$tag RESULT uninstall exit $code"
+          }
+          '@ | Set-Content helpers.ps1
+
+      - name: a) install and uninstall without starting
+        shell: pwsh
+        run: |
+          . ./helpers.ps1
+          Run-Case 'a-no-start' $false 0 $false
+
+      - name: b) start, kill the tree, wait until nothing is left, uninstall
+        if: always()
+        shell: pwsh
+        run: |
+          . ./helpers.ps1
+          Run-Case 'b-start-wait' $true 0 $true
+
+      - name: c) start, kill the tree, 1.5 s gap, uninstall
+        if: always()
+        shell: pwsh
+        run: |
+          . ./helpers.ps1
+          Run-Case 'c-start-1500ms' $true 1500 $false
+
+      - name: c2) the same again, to see how often it happens
+        if: always()
+        shell: pwsh
+        run: |
+          . ./helpers.ps1
+          Run-Case 'c2-start-1500ms' $true 1500 $false
+          Run-Case 'c3-start-1500ms' $true 1500 $false
+
+      - name: Summary of the 1603 lines
+        if: always()
+        shell: pwsh
+        run: |
+          Get-ChildItem logs -Filter *-uninstall.log | ForEach-Object {
+            "=== $($_.Name)"
+            Select-String -Path $_.FullName -Pattern 'Return value 3', 'Error 1', 'Error 2', 'in use', 'Custom Action', 'returned actual error', 'Product: .* -- Removal' | Select-Object -First 25 | ForEach-Object { $_.Line.Trim() }
+          }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: msi-uninstall-diagnostic
+          path: logs
