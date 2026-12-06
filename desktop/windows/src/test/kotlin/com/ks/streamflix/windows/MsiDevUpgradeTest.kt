@@ -4,6 +4,7 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /**
  * SF-039: a DEV .msi over an older build of the same version stopped with error 1638. scripts/msi-dev-upgrade.ps1
@@ -17,7 +18,9 @@ class MsiDevUpgradeTest {
     @Test fun theScriptSetsTheSameVersionFlagOnTheUpgradeRows() {
         val script = File(root, "scripts/msi-dev-upgrade.ps1").readText()
         assertContains(script, "-bor 256")
-        assertContains(script, "UPDATE ``Upgrade``")
+        assertContains(script, "DELETE FROM ``Upgrade``")
+        assertContains(script, "INSERT INTO ``Upgrade``")
+        assertTrue("UPDATE ``Upgrade``" !in script, "Attributes is part of the primary key: delete and insert, never update")
         assertContains(script, "-Check")
     }
 

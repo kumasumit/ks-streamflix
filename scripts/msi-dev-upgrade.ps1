@@ -24,8 +24,9 @@ function Rows($sql, $columns) {
     }
     Invoke $view 'Close' 'InvokeMethod' $null | Out-Null
 }
-$select = "SELECT ``UpgradeCode``,``VersionMin``,``VersionMax``,``Attributes``,``ActionProperty`` FROM ``Upgrade``"
-$rows = @(Rows $select 5)
+# Attributes is part of the table's primary key, so a row cannot be updated in place: it is deleted and inserted again.
+$select = "SELECT ``UpgradeCode``,``VersionMin``,``VersionMax``,``Attributes``,``ActionProperty``,``Language``,``Remove`` FROM ``Upgrade``"
+$rows = @(Rows $select 7)
 # The rows that find an older build to replace: not the ones that only detect a newer one (OnlyDetect = 2).
 $upgrading = @($rows | Where-Object { (([int]$_[3]) -band 2) -eq 0 })
 if ($upgrading.Count -eq 0) { throw "The .msi has no upgrade row to change: $($rows | ForEach-Object { $_ -join '|' })" }
@@ -35,11 +36,18 @@ if ($Check) {
     Write-Host "DEV upgrade: a build of the same version replaces the older one ($($upgrading.Count) row)"
     exit 0
 }
-foreach ($row in $upgrading) {
-    $attributes = ([int]$row[3]) -bor 256
-    $view = Invoke $db 'OpenView' 'InvokeMethod' @("UPDATE ``Upgrade`` SET ``Attributes``=$attributes WHERE ``UpgradeCode``='$($row[0])' AND ``ActionProperty``='$($row[4])'")
+function Sql($text) {
+    $view = Invoke $db 'OpenView' 'InvokeMethod' @($text)
     Invoke $view 'Execute' 'InvokeMethod' $null | Out-Null
     Invoke $view 'Close' 'InvokeMethod' $null | Out-Null
+}
+function Text($v) { if ([string]::IsNullOrEmpty($v)) { 'NULL' } else { "'" + $v.Replace("'", "''") + "'" } }
+foreach ($row in $upgrading) {
+    $attributes = ([int]$row[3]) -bor 256
+    $match = "``UpgradeCode``=$(Text $row[0]) AND ``ActionProperty``=$(Text $row[4]) AND ``Attributes``=$([int]$row[3])"
+    Sql "DELETE FROM ``Upgrade`` WHERE $match"
+    Sql ("INSERT INTO ``Upgrade`` (``UpgradeCode``,``VersionMin``,``VersionMax``,``Language``,``Attributes``,``Remove``,``ActionProperty``) VALUES (" +
+        "$(Text $row[0]),$(Text $row[1]),$(Text $row[2]),$(Text $row[5]),$attributes,$(Text $row[6]),$(Text $row[4]))")
 }
 Invoke $db 'Commit' 'InvokeMethod' $null | Out-Null
 Write-Host "Same-version DEV upgrade enabled in $Msi"
