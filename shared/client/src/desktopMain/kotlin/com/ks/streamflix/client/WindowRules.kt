@@ -20,8 +20,10 @@ object WindowRules {
 
     /** Set once when the window opens, never from inside a redraw. */
     fun applyMinimumSize(window: Window) {
-        window.minimumSize = Dimension(MIN_WIDTH_DP, MIN_HEIGHT_DP)
+        window.minimumSize = minimumSize()
     }
+
+    fun minimumSize() = Dimension(MIN_WIDTH_DP, MIN_HEIGHT_DP)
 
     fun isFullScreenKey(e: KeyEvent) = isFullScreenKey(e.key, e.type)
 
