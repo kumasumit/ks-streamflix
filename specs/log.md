@@ -1,4 +1,5 @@
 # 2026-12-06
+- `issues.md`: SF-057 (Help, Check for updates does not run the check in a DEV build: known, next round). Release 1.8.0 candidate d2a65d4 moves to ks-utility v0.26.0 (tag on the tested commit `ed7c2cd`) with the release workflow back on `@main`.
 - `issues.md`: SF-056 (Help opens on one click, `--dev-profile` alone says it needs a file, `--dev-pair` drops a stale same-name entry; 96 dp of room under Settings for SF-049).
 - `issues.md`: SF-055 (two devices pairing at once with the fixed DEV PIN: the second no longer loses its run).
 - [DEV test server](dev-test-server.md): the Mac server's seed, test media and data live in `~/aiDevTest/streamflix/`, outside the folders macOS protects.
