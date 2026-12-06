@@ -49,7 +49,7 @@ There are two kinds of app. Set up the **server** once, then connect each **clie
 - **PIN:** on the server computer open the dashboard, choose **Pair a device**, and enter the 4-digit PIN in the client. This works on every client.
 - **QR code:** where this is turned on, the dashboard shows a QR code. Scan it with the phone, or paste its pairing link in a Mac or Windows client. The code names your server, so the client only ever trusts that server.
 
-**Step 4: several servers.** A client remembers every server it has paired with (for example one at home and one at a relative's). Choose **Servers** in **Settings** to add one, rename it or switch; the other stays saved. If a server is switched off, the client shows it as offline and you can switch to another; it connects again when the server is back.
+**Step 4: several servers.** A client remembers every server it has paired with (for example one at home and one at a relative's). Choose **Servers** in **Settings** to add one, rename it, switch (the **Use** button) or remove it; the other stays saved. If a server is switched off, the client shows it as offline and you can switch to another; it connects again when the server is back.
 
 **Step 5: profiles.** A profile is one person's own place in the app (their own watch history and "Continue watching"). After pairing, choose which profile this device uses. The owner can protect a profile with a PIN and limit which libraries and which devices a profile may use.
 
@@ -78,6 +78,7 @@ KS StreamFlix is local first. Your media and watch history stay on your server; 
 ## 8. Troubleshooting
 
 - **The client finds no servers.** The phone, TV and server must be on the same Wi-Fi or network. On Android 17 and later, allow **Nearby devices** when asked (choose **Find servers** if you said no). Or type the server's address (shown in the server window) by hand.
+- **"Can't reach <server> at <address>."** The client tried three times (about 15 seconds). Check that the server is on and on the same network, then choose **Servers** to try another one or pair again. The same message appears for a wrong address; a wrong or incomplete address or PIN always gives a message, never an endless wait.
 - **On Windows the client cannot reach the server.** On the server PC open **Windows Security → Firewall & network protection → Allow an app through firewall** and make sure KS StreamFlix Server is ticked for **Private**. Make sure the network is set to Private, not Public.
 - **"This server speaks only to this computer."** You are in the server app. Use the client app to connect to another computer's server.
 - **The PIN is refused.** The PIN is shown in the dashboard under **Pair a device** and may change after use; read the current one.
