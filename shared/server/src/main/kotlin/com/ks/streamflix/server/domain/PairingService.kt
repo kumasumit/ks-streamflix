@@ -116,8 +116,9 @@ class PairingService(
             callers?.failed(caller)
             throw DomainException("pair.error.wrongPin", DomainException.Kind.UNAUTHORIZED)
         }
-        // One success per window: it closes now.
-        close()
+        // One success per window: it closes now. The DEV test server's fixed window reopens at once and must not drop the
+        // other devices that are in the middle of pairing with it (SF-055).
+        if (fixed != null) window = fixed else close()
         callers?.succeeded(caller)
         val (deviceId, credential) = auth.addDevice(run.userId, run.deviceName)
         return PairDone(serverId, serverName(), deviceId, Pairing.confirm(key, Pairing.SERVER, request.pairingId), Pairing.seal(key, credential.toByteArray(), random))

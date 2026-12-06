@@ -1,4 +1,5 @@
 # 2026-12-06
+- `issues.md`: SF-055 (two devices pairing at once with the fixed DEV PIN: the second no longer loses its run).
 - [DEV test server](dev-test-server.md): the Mac server's seed, test media and data live in `~/aiDevTest/streamflix/`, outside the folders macOS protects.
 - `issues.md`: SF-049 (Help menu drawn by Compose off macOS), SF-051 (Servers: Use button, unreachable text), SF-052 (search gives up in about 15 s), SF-053 (a cancelled request no longer clears a new one's busy flag: --dev-pair), SF-054 (update result line in view), from the laptop.
 - `issues.md`: SF-044 hardened: an Error in a connection step leaves a message; a DEV step log (`ks-streamflix-dev-pair.log` in the temp folder) for the laptop run.
