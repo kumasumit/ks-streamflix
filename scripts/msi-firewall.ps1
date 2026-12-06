@@ -31,6 +31,7 @@ function Rows($db, $sql, $columns) {
     }
     Invoke $view 'Close' 'InvokeMethod' $null | Out-Null
 }
+function Lit($v) { if ("$v".Contains("'")) { throw "A single quote cannot be written into an .msi SQL value: $v" }; "'$v'" }
 function New-Record($values) {
     $rec = Invoke $installer 'CreateRecord' 'InvokeMethod' @($values.Count)
     for ($i = 0; $i -lt $values.Count; $i++) {
@@ -77,8 +78,9 @@ foreach ($a in $actions) {
     if (Rows $db "SELECT ``Action`` FROM ``CustomAction`` WHERE ``Action``='$($a[0])'" 1) { continue }
     # 3106 = run an .exe by command line (34) + deferred (1024) + no impersonation, so elevated (2048); a failed delete (+64) never blocks removing the app.
     $type = if ($a[0] -like '*Del') { 3106 + 64 } else { 3106 }
-    Run $db "INSERT INTO ``CustomAction`` (``Action``,``Type``,``Source``,``Target``) VALUES (?,?,?,?)" (New-Record @($a[0], $type, 'TARGETDIR', $a[1])) | Out-Null
-    Run $db "INSERT INTO ``InstallExecuteSequence`` (``Action``,``Condition``,``Sequence``) VALUES (?,?,?)" (New-Record @($a[0], $a[2], $a[3])) | Out-Null
+    # Literal values, not a parameter record: a record from New-Record cannot be passed through InvokeMember ("Execute,Params").
+    Run $db "INSERT INTO ``CustomAction`` (``Action``,``Type``,``Source``,``Target``) VALUES ($(Lit $a[0]),$type,'TARGETDIR',$(Lit $a[1]))" $null | Out-Null
+    Run $db "INSERT INTO ``InstallExecuteSequence`` (``Action``,``Condition``,``Sequence``) VALUES ($(Lit $a[0]),$(Lit $a[2]),$($a[3]))" $null | Out-Null
 }
 Invoke $db 'Commit' 'InvokeMethod' $null | Out-Null
 Write-Host "Firewall rules added to $Msi ($product)"

@@ -120,7 +120,7 @@ val addFirewallRules = tasks.register<Exec>("addFirewallRulesToMsi") {
     val script = rootProject.file("scripts/msi-firewall.ps1").absolutePath
     val binaries = layout.buildDirectory.dir("compose/binaries")
     commandLine("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
-        "\$ErrorActionPreference='Stop'; Get-ChildItem -Recurse '${binaries.get().asFile}' -Filter *.msi | ForEach-Object { & '$script' -Msi \$_.FullName; & '$script' -Msi \$_.FullName -Check; if (\$LASTEXITCODE -ne 0) { exit 1 } }")
+        "\$ErrorActionPreference='Stop'; Get-ChildItem -Recurse '${binaries.get().asFile}' -Filter *.msi | ForEach-Object { powershell -NoProfile -ExecutionPolicy Bypass -File '$script' -Msi \$_.FullName; if (\$LASTEXITCODE -ne 0) { exit 1 }; powershell -NoProfile -ExecutionPolicy Bypass -File '$script' -Msi \$_.FullName -Check; if (\$LASTEXITCODE -ne 0) { exit 1 } }")
 }
 // SF-039: DEV builds of one version install over each other (scripts/msi-dev-upgrade.ps1). Never for a production .msi.
 val allowDevUpgrade = tasks.register<Exec>("allowDevUpgradeInMsi") {
@@ -129,7 +129,7 @@ val allowDevUpgrade = tasks.register<Exec>("allowDevUpgradeInMsi") {
     val script = rootProject.file("scripts/msi-dev-upgrade.ps1").absolutePath
     val binaries = layout.buildDirectory.dir("compose/binaries")
     commandLine("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
-        "\$ErrorActionPreference='Stop'; Get-ChildItem -Recurse '${binaries.get().asFile}' -Filter *.msi | ForEach-Object { & '$script' -Msi \$_.FullName; & '$script' -Msi \$_.FullName -Check; if (\$LASTEXITCODE -ne 0) { exit 1 } }")
+        "\$ErrorActionPreference='Stop'; Get-ChildItem -Recurse '${binaries.get().asFile}' -Filter *.msi | ForEach-Object { powershell -NoProfile -ExecutionPolicy Bypass -File '$script' -Msi \$_.FullName; if (\$LASTEXITCODE -ne 0) { exit 1 }; powershell -NoProfile -ExecutionPolicy Bypass -File '$script' -Msi \$_.FullName -Check; if (\$LASTEXITCODE -ne 0) { exit 1 } }")
 }
 tasks.matching { it.name == "packageReleaseMsi" || it.name == "packageMsi" }.configureEach { finalizedBy(addFirewallRules, allowDevUpgrade) }
 // Both patch the same file: one after the other.
