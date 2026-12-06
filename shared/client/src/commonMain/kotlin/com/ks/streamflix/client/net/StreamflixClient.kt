@@ -75,7 +75,7 @@ interface HttpTransport {
 }
 
 /** An answer the server refused. [code] is a key of the server's language files, or `client.error.*`. */
-class ApiException(val status: Int, val code: String) : Exception("$status $code")
+class ApiException(val status: Int, val code: String, cause: Throwable? = null) : Exception("$status $code", cause)
 
 /** A server address, normalised: `scheme://host:port` with no slash at the end ([scheme] when none is typed). */
 fun normaliseServer(input: String, defaultPort: Int = DiscoveryApi.PORT, scheme: String = "http"): String? {
@@ -102,6 +102,8 @@ internal fun percentEncode(text: String): String = buildString {
 }
 
 /** The StreamFlix API, for the apps. */
+internal const val IMAGE_RETRY_MILLIS = 300L
+
 class StreamflixClient(
     transport: HttpTransport,
     server: String,
@@ -188,13 +190,20 @@ class StreamflixClient(
     // Details and images (the core merges what metadata plugins know).
     suspend fun details(id: Long): ItemDetails = get(DetailsApi.details(id))
     /** The image bytes, or null when the item has none. */
-    suspend fun image(id: Long, kind: ImageKind, width: Int): ByteArray? =
-        try {
-            bytes("GET", DetailsApi.image(id, kind, width))
-        } catch (e: ApiException) {
-            // Only "not found" means there is no picture; anything else may work the next time.
-            if (e.status == 404) null else throw e
+    suspend fun image(id: Long, kind: ImageKind, width: Int): ByteArray? {
+        // SF-060: one try again after a failed connection or a slow answer (a home server that is slow to wake, or a stale
+        // kept-alive connection); only "not found" means there is no picture.
+        var attempt = 0
+        while (true) {
+            try {
+                return bytes("GET", DetailsApi.image(id, kind, width))
+            } catch (e: ApiException) {
+                if (e.status == 404) return null
+                if (e.status != 0 || ++attempt > 1) throw e
+                kotlinx.coroutines.delay(IMAGE_RETRY_MILLIS)
+            }
         }
+    }
 
     // Plugins `media-info` and `subtitles` on the server.
     suspend fun mediaInfo(id: Long): MediaInfo = get(MediaInfoApi.item(id))
@@ -253,7 +262,8 @@ class StreamflixClient(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            throw ApiException(0, "client.error.unreachable")
+            // SF-060: the real cause stays on the exception (a log or a test shows it), not only the code.
+            throw ApiException(0, "client.error.unreachable", e)
         }
         if (response.status !in 200..299) {
             val code = runCatching { ApiV1.json.decodeFromString<ApiError>(response.body).code }.getOrNull() ?: "common.error.generic"

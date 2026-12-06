@@ -1,3 +1,6 @@
+# 2026-12-07
+- `issues.md`: SF-060 (a card poster fetch failed twice on the macOS release runner with “unreachable” and no cause: the error now keeps its cause and an image request that cannot connect is tried once more).
+
 # 2026-12-06
 - `issues.md`: SF-059 (a PIN sent as soon as the Pair screen showed could be dropped; the double-Enter guard now looks at the pairing job, not the busy flag).
 - `issues.md`: SF-058 (a tag built without trains A and B: `gradle.properties` now has `streamflix.trains=A,B` and `release.yml` builds both desktop apps on a tag and on a manual run with no trains; [desktop client](desktop-client.md) note below).
