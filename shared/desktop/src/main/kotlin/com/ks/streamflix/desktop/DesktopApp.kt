@@ -40,6 +40,7 @@ import com.ks.streamflix.client.DesktopSystemPlugin
 import com.ks.streamflix.client.DesktopVariant
 import com.ks.streamflix.client.ProvideLanguage
 import com.ks.streamflix.client.resources.client_desktop_name
+import com.ks.streamflix.client.resources.client_menu_check_updates
 import com.ks.streamflix.client.resources.client_desktop_name_help
 import com.ks.streamflix.client.resources.client_desktop_rename
 import com.ks.streamflix.client.resources.client_desktop_tray_open
@@ -209,6 +210,12 @@ fun runDesktopApp(args: Array<String>, dataDir: Path, serverPlugins: List<Server
                         Item(stringResource(if (Trains.A) Res.string.client_desktop_server_open else Res.string.client_desktop_tray_open)) { visible = true }
                         // Administration in the browser, with a single-use token (specs/plan-phase1-security.md).
                         Item(stringResource(Res.string.client_desktop_tray_dashboard)) { openDashboard(desktop, server.dashboardLink()) }
+                        // SF-048: the tray also offers "Check for updates" (suite rule), as the window's Help menu does.
+                        Item(stringResource(Res.string.client_menu_check_updates)) {
+                            visible = true
+                            vm.openSettingsAtUpdates()
+                            if (!vm.host.isDev) updates?.checkNow()
+                        }
                         if (remote != null) {
                             // Off the window's thread: closing the port takes a moment.
                             Item(stopRemote, enabled = remoteOn) {

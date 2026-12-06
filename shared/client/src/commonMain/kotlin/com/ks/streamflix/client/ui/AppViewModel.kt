@@ -136,6 +136,8 @@ data class UiState(
     val language: LanguageChoice = LanguageChoice.System,
     /** The theme choice; System default follows the OS. */
     val theme: ThemeMode = ThemeMode.SYSTEM,
+    /** SF-047: counts the "Check for updates" menu items; Settings then scrolls to its last section (App updates), at any window size. */
+    val settingsToUpdates: Int = 0,
     /** The item that had focus on each screen, so going back restores it (D-pad). */
     val lastFocused: Map<String, Long> = emptyMap(),
     /** Bumped when the home screen is refreshed, so plugin sections reload. */
@@ -1188,6 +1190,12 @@ class AppViewModel(
     }
 
     fun openSettings() = show(Screen.Settings)
+
+    /** The menu's "Check for updates": Settings, scrolled to App updates so that the result is seen. */
+    fun openSettingsAtUpdates() {
+        show(Screen.Settings)
+        _state.update { it.copy(settingsToUpdates = it.settingsToUpdates + 1) }
+    }
 
     /** The server of this window was renamed here: its new name is shown at once. */
     fun serverRenamed(name: String) = _state.update { it.copy(serverName = name) }

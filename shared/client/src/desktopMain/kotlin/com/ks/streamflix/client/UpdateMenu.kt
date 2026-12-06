@@ -23,7 +23,7 @@ fun FrameWindowScope.UpdateMenuBar(vm: AppViewModel, updater: AppUpdater?, langu
         MenuBar {
             Menu(help) {
                 Item(check, onClick = {
-                    vm.openSettings()
+                    vm.openSettingsAtUpdates()
                     if (!vm.host.isDev) updater?.checkNow()
                 })
             }

@@ -66,6 +66,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.Image
@@ -719,11 +720,16 @@ private fun EpisodeStep(label: String, episode: Item?, open: (Item) -> Unit) {
 }
 
 @Composable
-private fun SettingsScreen(vm: AppViewModel, state: UiState) {
+internal fun SettingsScreen(vm: AppViewModel, state: UiState) {
     // The D-pad focus starts on the chosen language. Choosing one rebuilds the screen in the new
     // language (ProvideLanguage), so this also keeps the focus on the button just pressed.
     val chosen = remember { FocusRequester() }
-    Column(Modifier.widthIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val scroll = rememberScrollState()
+    // SF-047: the menu's "Check for updates" shows App updates, the last section, whatever the window size; the result appears there a moment later.
+    LaunchedEffect(state.settingsToUpdates) {
+        if (state.settingsToUpdates > 0) kotlinx.coroutines.withTimeoutOrNull(2_500) { snapshotFlow { scroll.maxValue }.collect { scroll.scrollTo(it) } }
+    }
+    Column(Modifier.widthIn(max = 520.dp).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         BackRow(vm, stringResource(Res.string.common_settings))
         Text(stringResource(Res.string.common_language), style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
