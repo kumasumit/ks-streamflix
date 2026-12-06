@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.ks.streamflix.client.resources.Res
+import com.ks.streamflix.client.resources.client_app_update_quarantine_remains
 import com.ks.streamflix.client.resources.common_app_update_allow_install
 import com.ks.streamflix.client.resources.common_app_update_allow_install_button
 import com.ks.streamflix.client.resources.common_app_update_auto
@@ -49,7 +50,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /** Where a verified update was handed over, for the sentence shown. */
 /** Where an update went; [MacInstalling]: the app replaces itself and opens again. */
-enum class OpenedOn { Mac, Windows, Android, MacInstalling }
+enum class OpenedOn { Mac, Windows, Android, MacInstalling, MacQuarantined }
 
 enum class UpdateFailure { Check, Unreadable, Download, Damaged, Open, Install, Refused }
 
@@ -119,6 +120,7 @@ private fun Section(u: AppUpdater) {
                 OpenedOn.Windows -> stringResource(Res.string.common_app_update_opened_windows)
                 OpenedOn.Android -> stringResource(Res.string.common_app_update_opened_android)
                 OpenedOn.MacInstalling -> stringResource(Res.string.common_app_update_installing, "KS StreamFlix")
+                OpenedOn.MacQuarantined -> stringResource(Res.string.client_app_update_quarantine_remains, "KS StreamFlix")
             }
             is UpdateStatus.Failed -> when (s.failure) {
                 UpdateFailure.Check -> stringResource(Res.string.common_app_update_check_failed, s.detail)

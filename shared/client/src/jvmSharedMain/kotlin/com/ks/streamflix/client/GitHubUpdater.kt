@@ -89,8 +89,15 @@ class GitHubUpdater(
     private var foundIn: Release? = null
     private var job: Job? = null
 
+    /**
+     * Deletes the installers of this version and older from the download folder (ks-utility KU-037,
+     * SF-026): the last one stays on disk otherwise. A newer one (handed over, not yet run) stays.
+     */
+    fun cleanUp(): Int = runCatching { AppUpdate.removeInstalledDownloads(installer.downloadDir(), currentVersion) }.getOrDefault(0)
+
     fun start() {
         scope.launch {
+            cleanUp()
             delay(AppUpdate.STARTUP_DELAY_MS)
             while (isActive) {
                 checkIfDue()

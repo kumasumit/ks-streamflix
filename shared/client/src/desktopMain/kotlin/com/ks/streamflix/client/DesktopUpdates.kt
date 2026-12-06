@@ -31,11 +31,15 @@ class DesktopUpdateInstaller(
     override fun install(file: File, signed: SignedSums): OpenedOn = try {
         when (val result = installer.install(file, signed.sums, signed.signature, DesktopInstaller.Trust(bundleId, version))) {
             DesktopInstaller.Installation.Installing -> OpenedOn.MacInstalling
-            is DesktopInstaller.Installation.Handed -> openedOn(result.how)
+            is DesktopInstaller.Installation.Handed -> handedOn(result.how, result.why)
         }
     } catch (e: DesktopInstaller.RefusedException) {
         throw UpdateRefused(e.reason.name)
     }
+
+    /** KU-038: an update that could not be cleared of macOS's quarantine mark says so, with what to do. */
+    internal fun handedOn(how: DesktopInstaller.Opened, why: DesktopInstaller.Why) =
+        if (why == DesktopInstaller.Why.QUARANTINE_REMAINS) OpenedOn.MacQuarantined else openedOn(how)
 
     private fun openedOn(how: DesktopInstaller.Opened) = when (how) {
         DesktopInstaller.Opened.MAC -> OpenedOn.Mac
