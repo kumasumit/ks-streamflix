@@ -1,0 +1,107 @@
+---
+type: Plan
+title: KS HomeHub - the new name, a Documents library and protected offline downloads
+description: "After StreamFlix 1.8.0: rename the app to KS HomeHub (display name only), add a Documents library that every client can list, read and download, and let the phone, Mac and Windows clients keep up to 5 encrypted offline downloads per category."
+tags: [plan, homehub, streamflix, documents, downloads, offline, security, rename]
+---
+
+# KS HomeHub: the new name, Documents, and offline downloads
+
+**Status:** approved by the owner, 2026-12-06 ("Approve"; gate 1). Owner's request 2026-12-06; choices so far: the name "KS HomeHub"; the release after 1.8.0; the limit message without "free"; no downloads on Google TV (defaults the owner accepted with "Yes, draft the spec"). Made by Claude Opus 5.5 · medium, 2026-12-06, in the KS-Suite orchestrator session. It lives in ks-streamflix `specs/plan-homehub.md` and is built by the StreamFlix session.
+
+## Starts when
+
+StreamFlix 1.8.0 (trains A and B) is released with KS JaiPlayer and KS Download Manager. This is the next MINOR release, 1.9.0, built behind a new build flag `H` and tested on the same 2-server × 4-client matrix.
+
+## 1. The new name: KS HomeHub
+
+| | Today | After |
+|---|---|---|
+| Client app (phone, Google TV, Mac, Windows) | KS StreamFlix | **KS HomeHub** |
+| Server app (Mac, Windows) | KS StreamFlix Server | **KS HomeHub Server** |
+| Hindi | — | केएस होमहब, केएस होमहब सर्वर (checked against the Hindi style guide) |
+
+- **Only the visible name changes:** window and menu titles, launcher and TV labels, installers, Start menu, Dock, release file names and landing page. The new icons say HomeHub.
+- **Never changes** (suite rule: production identities never change): Android application IDs, macOS bundle IDs, Windows UpgradeCodes, package `com.ks.streamflix`, data folders, settings keys, the server ID and pairing. An existing install updates in place and keeps everything.
+- **Release files** change to `ks-homehub-…`. The updater must keep finding updates from releases named `ks-streamflix-…`, with a test like DM's "-beta" one.
+- **The repository** stays `ks-streamflix` for now (GitHub redirects if renamed later); the issue prefix stays `SF`.
+- **One-time notice** after the update: "KS StreamFlix is now KS HomeHub. Everything you had is still here."
+
+## 2. The Documents library
+
+The server indexes a **Documents** folder chosen on the server computer, like the other libraries. Library kinds become: Movies, TV Shows, Songs, Photos, **Documents**.
+
+| Format | On every client (phone, TV, Mac, Windows) |
+|---|---|
+| PDF | the OS's own renderer: Android `PdfRenderer`, macOS PDFKit, Windows `Windows.Data.Pdf`; zoom, page jump, search where the OS offers it |
+| TXT, MD | text; Markdown formatted (headings, lists, tables, links shown but not followed to the internet without a tap) |
+| CSV, XLSX | a table with headers, scrolling, sheet tabs for XLSX; read-only |
+| DOCX | formatted text (headings, lists, tables, images) |
+| DOC, XLS (old binary Office) | listed, with "This format can't be previewed. Save it as .docx or .xlsx on the server computer." Download still allowed (protected, below) |
+
+- **Server:** indexes name, size, type, modified date and a first-page or text thumbnail. It never changes the folder's files (read-only, as for Media). Search by name and, for TXT, MD, CSV and DOCX, by content. Size limit for preview: 200 MB per document.
+- **Parsing safety:** documents are untrusted input. Parsers run with size and time limits, XLSX and DOCX zip-bomb limits, no macros, no external links or embedded objects followed. Malformed files show "Can't open this document" and never crash the app (tests with broken and hostile files).
+- **Profiles and permissions:** Documents follows train 2B's per-profile library access. A profile not allowed the library doesn't see it.
+- **Adding files:** by putting them in the server's Documents folder. Uploading from clients needs write access to the server and is left for later.
+- **Dependencies:** PDF uses OS renderers (no PDF library). XLSX, DOCX and Markdown use one small reader each, checked under the suite's dependency rule (`specs/dependencies.md`), or a small own parser where enough. No LibreOffice, Office or browser engine.
+
+## 3. Protected offline downloads
+
+**Where:** the phone, Mac and Windows clients. Not on Google TV.
+
+**The limit:**
+- **At most 5 downloads per category,** per profile, per device: Movies, TV Shows (one episode counts as one), Songs, Photos (one photo counts as one), Documents.
+- The app checks free space first; it never fills the device (keeps at least 1 GB or 10% free, whichever is smaller).
+- **A 6th download is refused** with a red banner that stays until dismissed: **"You've reached the limit of 5 downloads in Movies. Delete a download to save a new one."** (Hindi from the catalogue.) Its button opens that category's downloads.
+- A **Downloads** screen lists all downloads by category, with size, the server they came from, and Delete.
+
+**Protection (only the HomeHub client can use them):**
+- **Encryption:**
+  - Each file is encrypted with AES-256-GCM in chunks, so seeking works.
+  - It uses a per-download key, wrapped by a device key in the OS's secure store: Android Keystore, macOS Keychain, Windows DPAPI.
+  - Files sit in the app's private folder under neutral names.
+- **Decryption:** only inside the client, while playing or viewing. Nothing decrypted is written to disk. Thumbnails of downloads are encrypted too.
+- **Check with the server:**
+  - Each download records the server and device it came from.
+  - The client re-checks with that server at least every **30 days**. Unreachable for longer, the downloads lock with "Connect to <server> to keep using your downloads."
+  - A device unpaired on the server loses its downloads at the next check.
+  - Removing the app, or a profile, deletes its downloads and keys.
+- **Honest limit:** this stops copying files out of the app. It can't stop screen recording or a rooted, jailbroken device. That's the right level for a home server; the release notes say so plainly.
+
+**Offline:**
+- With no network, the Downloads screen and the five per category work fully: play with seek and resume, view photos, read documents.
+- Watch progress syncs to the server next time it's reachable.
+
+**Download quality (videos):** choose Original or a smaller copy the server makes (the existing transcode, for example 720p), with the size shown before saving.
+
+## 4. Shared code (ks-utility)
+
+- **The playback engine** (`kotlin/playback-engine`) needs an encrypted data source:
+  - ExoPlayer/Media3 on Android and Google TV
+  - libVLC on desktop, a custom input that decrypts chunks
+- **Generic helpers:** chunked AES-GCM file encryption with the key in the OS secure store, and the Markdown, CSV and XLSX readers if they are generic.
+- These go to ks-utility first, by tag, as the suite rule says. HomeHub uses them.
+
+## 5. Tests and acceptance
+
+**Accepted when:**
+- All five categories download on the phone, Mac and Windows clients from both servers. Each plays or opens with no network.
+- The 6th download in each category shows the red message. Deleting one allows a new one.
+- A downloaded file copied out of the app folder can't be played or opened anywhere else (test: copy and try with VLC, a PDF reader, an image viewer).
+- Unpairing the device on the server locks its downloads at the next check. The 30-day lock works (clock moved in a test).
+- All document formats in the table open correctly, and broken or hostile files fail safely.
+- Profiles without Documents access don't see it.
+- The rename shows everywhere. An existing 1.8.0 install updates to 1.9.0 in place with all data and pairings kept, on every platform.
+- The English and Hindi user guides (`specs/user-docs.md`) cover Documents, downloads and the new name.
+
+**Test files:**
+- They go in `aiDevTest` folders: sample PDFs, DOCX, XLSX, CSV, MD, TXT, an old DOC and XLS, a broken PDF, and a zip bomb.
+- They're added to both seeded DEV servers' Documents libraries.
+
+## 6. Not in this plan
+
+Uploading from clients; editing documents; sharing downloads between devices; downloads on Google TV; more than 5 per category; any cloud or relay.
+
+## For the owner to approve
+
+The name and what changes with it; the Documents formats and how each is shown; the limit of 5 per category with the red message; the protection design and its honest limit; the 30-day check; no TV downloads; the ks-utility parts; the release after 1.8.0 behind flag H.
