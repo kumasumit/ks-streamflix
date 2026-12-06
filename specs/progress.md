@@ -7,7 +7,19 @@ tags: [plan, progress, tracker]
 
 # Progress
 
-Updated 2026-12-05. How it is kept: KS-Suite [working method](https://github.com/kumasumit/ks-suite/blob/dev/specs/working-method.md#checkpoints).
+Updated 2026-12-07. How it is kept: KS-Suite [working method](https://github.com/kumasumit/ks-suite/blob/dev/specs/working-method.md#checkpoints).
+
+## Checkpoint, 2026-12-07: v1.8.1 not published; the production server MSI cannot be uninstalled (diagnosed, not fixed)
+
+**State:** `main` and tag `v1.8.1` are on `5258925` (owner approved PR #6). Release run [47695434925](https://github.com/kumasumit/ks-streamflix/actions/runs/47695434925): every job green except Verify Windows (`ks-streamflix-v1.8.1-server-windows-x64.msi: does not uninstall`, msiexec 1603); the draft was deleted, **nothing is published**. A rerun (attempt 2) was started by mistake and cancelled before the Approve step. `v1.8.0` (on 4469b3f) also never published, same failure first. Nobody has 1.8.x; the owner's laptop still has 1.7.0.
+
+**Cause (diagnostic run [47698476740](https://github.com/kumasumit/ks-streamflix/actions/runs/47698476740), workflow `.github/workflows/msi-uninstall-diagnostic.yml`, commit b46d756, windows-latest, the server MSI from run 47683173582):** not a flake and not the verifier's timing. Uninstall returned 1603 in all five cases (no start; start, kill tree, wait until no process is left; start, kill, 1.5 s gap, three times). Every `*-uninstall.log` has the same lines: `Error 2762: Unable to schedule operation. The action must be scheduled between InstallInitialize and InstallFinalize.`, then `Action ended: KsFirewallTcpDel. Return value 3.` and `INSTALL. Return value 3.` `scripts/msi-firewall.ps1` (lines 62-63) puts the two deferred delete actions at sequence 1400 and 1401; InstallInitialize is at 1500, so Windows refuses them, and the "continue" flag (3106+64) does not help. The rows came with SF-033 after 1.7.0, so 1.7.0 passed; **every server MSI from 1.8.0 on cannot be uninstalled** (Settings or `msiexec /x`). Logs: the artifact `msi-uninstall-diagnostic` of that run.
+
+**Fix route: an app fix, v1.8.2 (not ks-utility's verifier).** Move the Del actions to a sequence after InstallInitialize and before RemoveFiles (for example 3400 and 3401; the Add rows at 6590 and 6591 are fine), update `MsiFirewallRowsTest`/the `-Check` in the script so it asserts the order, and add a regression test with an SF ID plus a CI uninstall check that fails on 1603. The ks-utility `release-verify` item (wait for the process tree, `/l*v`, upload the log on failure) stays useful but is not the cause.
+
+**Unexplained:** the DEV server MSI and CI's install-and-uninstall check passed with the same rows; find out why before trusting CI again (does the DEV build sequence differently, or does CI uninstall a different way).
+
+**Next steps (nothing done yet):** (1) owner agrees to v1.8.2; (2) fix and tests above on `dev`, `scripts/prepush.sh`, rehearsal `-f version=1.8.2 -f platform=all`, with a check that the server MSI uninstalls; (3) new release PR dev to main, the owner approves, fast-forward `main`, tag `v1.8.2` (never move v1.8.0 or v1.8.1); (4) delete the diagnostic workflow; (5) log the laptop findings A-D, F and the ku-release item from the notes file as SF-061 onward; (6) hand-over notes still owed (skills list, `responsive-compose-desktop` lessons).
 
 ## Checkpoint, 2026-12-05: theme choice on `dev` (next MINOR, 1.7.0)
 
