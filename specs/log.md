@@ -1,4 +1,6 @@
 # 2026-12-06
+- [KS HomeHub plan](plan-homehub.md): approved by the owner, for 1.9.0 behind flag H; not started. README.md and README.hi.md: the English and Hindi user guides for 1.8.0.
+- `issues.md`: SF-027 (full screen and minimum size at every Windows scale), SF-028 (Hindi library titles, DEV build does not check for updates), SF-029 (sideways photo, open).
 - [Device test checklist for train 2B](test-train-2b.md): new playbook; [DEV test server](dev-test-server.md): profiles and PINs in the seed, the Windows server seed.
 - `issues.md`: SF-026 (old installers removed at start, quarantined update message); ks-utility pinned to `ed7c2cd` on its `dev` for the DEV builds, release caller at `@dev`.
 - [DEV test server](dev-test-server.md): which Windows or Mac app to test with (the client, built with `trains=A`); `issues.md`: SF-025.

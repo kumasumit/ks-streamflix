@@ -225,7 +225,7 @@ class SongsLibraryPage(val library: Library) : SongsPageBase() {
     @Composable
     override fun Content(vm: AppViewModel, state: UiState) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            BackRow(vm, library.name)
+            BackRow(vm, com.ks.streamflix.client.ui.libraryTitle(library))
             // The remote starts on the chosen tab; on return it goes to the row last opened.
             val chosen = remember { FocusRequester() }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

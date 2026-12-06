@@ -134,7 +134,7 @@ fun runDesktopClient(config: ClientConfig) {
             onPreviewKeyEvent = { e ->
                 if (com.ks.streamflix.client.WindowRules.isFullScreenKey(e)) {
                     // F11 is full screen on every screen (SF-025).
-                    windowState.placement = com.ks.streamflix.client.WindowRules.toggled(windowState.placement)
+                    screen.fullScreen = !screen.fullScreen
                     true
                 } else {
                     // The player handles its own keys.
@@ -142,14 +142,9 @@ fun runDesktopClient(config: ClientConfig) {
                 }
             },
         ) {
-            LaunchedEffect(Unit) { com.ks.streamflix.client.WindowRules.applyMinimumSize(window) }
+            com.ks.streamflix.client.WindowFrameEffects(window, windowState, screen.fullScreen) { screen.fullScreen = it }
             // Full screen is the player's: leaving it returns the window.
             LaunchedEffect(state.screen is Screen.Playing) { if (state.screen !is Screen.Playing) screen.fullScreen = false }
-            LaunchedEffect(screen.fullScreen) {
-                windowState.placement = if (screen.fullScreen) WindowPlacement.Fullscreen else WindowPlacement.Floating
-            }
-            // The system's own full-screen button.
-            LaunchedEffect(Unit) { snapshotFlow { windowState.placement }.collect { screen.fullScreen = it == WindowPlacement.Fullscreen } }
             // Back in front: what is on screen is loaded again.
             androidx.compose.runtime.DisposableEffect(Unit) {
                 val listener = object : WindowFocusListener {

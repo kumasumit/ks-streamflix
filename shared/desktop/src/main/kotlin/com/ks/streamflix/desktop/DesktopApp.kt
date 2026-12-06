@@ -220,6 +220,7 @@ fun runDesktopApp(args: Array<String>, dataDir: Path, serverPlugins: List<Server
                 )
             }
             val windowState = rememberWindowState(size = DpSize(1100.dp, 760.dp))
+            var fullScreen by remember { mutableStateOf(false) }
             Window(
                 visible = visible,
                 onCloseRequest = {
@@ -241,12 +242,12 @@ fun runDesktopApp(args: Array<String>, dataDir: Path, serverPlugins: List<Server
                 onPreviewKeyEvent = { e ->
                     // F11 is full screen on every screen (SF-025).
                     if (com.ks.streamflix.client.WindowRules.isFullScreenKey(e)) {
-                        windowState.placement = com.ks.streamflix.client.WindowRules.toggled(windowState.placement)
+                        fullScreen = !fullScreen
                         true
                     } else e.type == KeyEventType.KeyDown && e.key == Key.Escape && vm.back()
                 },
             ) {
-                androidx.compose.runtime.LaunchedEffect(Unit) { com.ks.streamflix.client.WindowRules.applyMinimumSize(window) }
+                com.ks.streamflix.client.WindowFrameEffects(window, windowState, fullScreen) { fullScreen = it }
                 StreamflixApp(vm, header = header@{
                     // The settings screens get the whole window: below the card their last button was cut off.
                     if (state.screen == Screen.Settings || state.screen == Screen.Servers) return@header

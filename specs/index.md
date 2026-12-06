@@ -6,6 +6,7 @@ okf_version: "0.2"
 
 * [Overview](overview.md) - What KS StreamFlix is for, the platforms it runs on and its tech stack.
 * [DEV builds side by side with production](dev-variant.md) - How a DEV build of KS StreamFlix (-PksVariant=dev) installs and runs next to the production app on every platform without touching it.
+* [KS HomeHub: Documents and offline downloads](plan-homehub.md) - Plan for after 1.8.0: the new display name KS HomeHub, a Documents library every client can read, and at most 5 protected offline downloads per category.
 * [DEV test server](dev-test-server.md) - How to start the seeded DEV test server (SF-024) so device clients can be tested past pairing and sign-in.
 * [Device test checklist for train 2B](test-train-2b.md) - What the device testers check for profiles, pairing, several servers, secure storage and home-network administration, against the seeded test servers.
 * [Desktop client for macOS and Windows](desktop-client.md) - Phase 2, build flag A: the desktop app becomes KS StreamFlix Server, and a new KS StreamFlix client pairs by PIN and plays through ks-utility's playback engine on a pinned connection.

@@ -40,4 +40,15 @@ class PhotosPluginTest {
         val turned = ImageIO.read(plugin.upright(sideways, dir.resolve("data"))!!.toFile())
         assertEquals(20 to 40, turned.width to turned.height)
     }
+
+    // issue: SF-029
+    @Test fun aRealPhoneStylePhotoSavedOnItsSideIsServedUprightAtGridAndViewerSizes() = runBlocking {
+        val dir = Files.createTempDirectory("sf-photos")
+        val file = dir.resolve("test-11-exif-rotated.jpg")
+        Files.write(file, PhotosPluginTest::class.java.getResourceAsStream("/exif-rotated-6.jpg")!!.readBytes())
+        val plugin = PhotosPlugin()
+        assertEquals(6, plugin.orientation(file))
+        val upright = plugin.upright(file, dir.resolve("data"))!!
+        ImageIO.read(upright.toFile()).let { assertEquals(1200 to 1600, it.width to it.height, "stored 1600x1200, shown upright 1200x1600") }
+    }
 }

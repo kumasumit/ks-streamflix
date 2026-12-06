@@ -192,7 +192,7 @@ class PhotoLibraryPage(val library: Library, private val pageSize: Int) : Plugin
     @Composable
     override fun Content(vm: AppViewModel, state: UiState) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            BackRow(vm, library.name)
+            BackRow(vm, com.ks.streamflix.client.ui.libraryTitle(library))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for ((one, label) in listOf(
                     PhotoTab.Timeline to Res.string.client_photos_tab_timeline,

@@ -79,6 +79,8 @@ class GitHubUpdater(
     private val fetchFile: (url: String, to: File, maxBytes: Long) -> Unit = GitHubUpdater::download,
 ) : AppUpdater {
     private val repo = requireNotNull(GitHubRepo.parse(repo)) { "Not owner/name: $repo" }
+    /** A DEV build (`X.Y.Z-dev+commit`) or a build from source: it never looks for production versions (SF-028). */
+    private val devBuild = AppUpdate.isDevBuild(currentVersion)
     override val shownVersion = currentVersion.takeUnless { AppUpdate.isDevVersion(it) }
     private val _status = MutableStateFlow<UpdateStatus>(UpdateStatus.Idle)
     override val status: StateFlow<UpdateStatus> = _status
@@ -113,7 +115,7 @@ class GitHubUpdater(
 
     private fun checkIfDue() {
         val last = settings.getString(LAST_CHECK)?.toLongOrNull()
-        if (job?.isActive != true && AppUpdate.isCheckDue(_auto.value, currentVersion, last, System.currentTimeMillis())) check(silent = true)
+        if (!devBuild && job?.isActive != true && AppUpdate.isCheckDue(_auto.value, currentVersion, last, System.currentTimeMillis())) check(silent = true)
     }
 
     override fun setAutoCheck(enabled: Boolean) {
@@ -122,7 +124,7 @@ class GitHubUpdater(
     }
 
     override fun checkNow() {
-        if (job?.isActive == true) return
+        if (devBuild || job?.isActive == true) return
         job = scope.launch { check(silent = false) }
     }
 

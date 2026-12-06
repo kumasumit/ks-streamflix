@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.ks.streamflix.client.resources.Res
+import com.ks.streamflix.client.resources.client_app_update_dev_build
 import com.ks.streamflix.client.resources.client_app_update_quarantine_remains
 import com.ks.streamflix.client.resources.common_app_update_allow_install
 import com.ks.streamflix.client.resources.common_app_update_allow_install_button
@@ -97,7 +98,13 @@ private fun Section(u: AppUpdater) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(Res.string.common_app_update_section), style = MaterialTheme.typography.titleMedium)
         val version = u.shownVersion
-        Text(if (version == null) stringResource(Res.string.common_app_update_dev) else stringResource(Res.string.common_app_update_current, version), color = muted)
+        if (version == null || "-dev" in version) {
+            // A DEV build (`X.Y.Z-dev+commit`) or a build from source never looks for production versions (SF-028).
+            if (version != null) Text(stringResource(Res.string.common_app_update_current, version), color = muted)
+            Text(stringResource(Res.string.client_app_update_dev_build), color = muted)
+            return@Column
+        }
+        Text(stringResource(Res.string.common_app_update_current, version), color = muted)
         // A switch, the whole line pressable (OK on a remote).
         Row(
             Modifier.focusRing(PillShape).toggleable(value = auto, role = Role.Switch) { u.setAutoCheck(it) }.padding(horizontal = 12.dp, vertical = 4.dp),

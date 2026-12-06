@@ -102,6 +102,7 @@ import androidx.compose.ui.unit.dp
 import com.ks.streamflix.api.Item
 import com.ks.streamflix.client.breakableName
 import com.ks.streamflix.api.ItemKind
+import com.ks.streamflix.api.Library
 import com.ks.streamflix.api.LibraryKind
 import com.ks.streamflix.client.ProvideLanguage
 import com.ks.streamflix.client.resources.Res
@@ -120,6 +121,10 @@ import com.ks.streamflix.client.resources.client_field_name
 import com.ks.streamflix.client.resources.client_field_password
 import com.ks.streamflix.client.resources.client_home_empty
 import com.ks.streamflix.client.resources.client_home_see_all
+import com.ks.streamflix.client.resources.client_library_kind_movies
+import com.ks.streamflix.client.resources.client_library_kind_photos
+import com.ks.streamflix.client.resources.client_library_kind_shows
+import com.ks.streamflix.client.resources.client_library_kind_songs
 import com.ks.streamflix.client.resources.client_item_episode
 import com.ks.streamflix.client.resources.client_item_play
 import com.ks.streamflix.client.resources.client_item_resume
@@ -545,7 +550,7 @@ private fun HomeScreen(vm: AppViewModel, state: UiState) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val rowKey = LIBRARY_ROWS + row.library.id
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(row.library.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    Text(libraryTitle(row.library), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                     val seeAll = remember { FocusRequester() }
                     if (restoreIn(rowKey) == SEE_ALL) LaunchedEffect(Unit) { runCatching { seeAll.requestFocus() } }
                     TextButton(
@@ -598,7 +603,7 @@ fun ItemRow(items: List<Item>, restoreId: Long?, onFocused: () -> Unit = {}, ope
 private fun LibraryScreen(vm: AppViewModel, state: UiState, screen: Screen.LibraryPage) {
     val key = "library-${screen.library.id}"
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        BackRow(vm, screen.library.name)
+        BackRow(vm, libraryTitle(screen.library))
         if (state.libraryItems.isEmpty() && !state.busy) Muted(stringResource(Res.string.client_library_empty))
         LazyVerticalGrid(GridCells.Adaptive(CARD_WIDTH), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(2.dp)) {
             if (screen.library.kind == LibraryKind.SHOWS) {
@@ -998,4 +1003,21 @@ internal fun formatSize(bytes: Long): String = when {
     bytes >= 1L shl 30 -> "${(bytes * 10 / (1L shl 30)) / 10.0} GB"
     bytes >= 1L shl 20 -> "${bytes / (1L shl 20)} MB"
     else -> "${bytes / 1024} KB"
+}
+
+
+/**
+ * A library's title on the screen (SF-028): a library still called by the kind's plain English name ("Movies", "TV Shows",
+ * "Songs", "Photos", as the server names it first) shows in the app's language; a name the owner typed is shown as typed.
+ */
+@Composable
+internal fun libraryTitle(library: Library): String {
+    val name = library.name.trim()
+    val translated = when (library.kind) {
+        LibraryKind.MOVIES -> if (name.equals("Movies", true)) Res.string.client_library_kind_movies else null
+        LibraryKind.SHOWS -> if (name.equals("TV Shows", true) || name.equals("Shows", true)) Res.string.client_library_kind_shows else null
+        LibraryKind.SONGS -> if (name.equals("Songs", true) || name.equals("Music", true)) Res.string.client_library_kind_songs else null
+        LibraryKind.PHOTOS -> if (name.equals("Photos", true)) Res.string.client_library_kind_photos else null
+    }
+    return translated?.let { stringResource(it) } ?: library.name
 }

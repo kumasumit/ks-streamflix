@@ -82,6 +82,17 @@ class GitHubUpdaterTest {
         assertIs<UpdateStatus.UpToDate>(u.status.value)
     }
 
+    // issue: SF-028
+    @Test fun aDevBuildNeverChecksByItselfNorOnRequest() {
+        val asked = java.util.concurrent.atomic.AtomicInteger()
+        val u = GitHubUpdater(GitHubUpdater.REPO, "1.8.0-dev+4ffa447", UpdatePlatform.WINDOWS_X64, MemorySettings(), installer, fetch = { asked.incrementAndGet(); release("9.0.0") })
+        u.checkNow()
+        u.start()
+        Thread.sleep(300)
+        assertEquals(0, asked.get(), "no GitHub request from a DEV build")
+        assertEquals(UpdateStatus.Idle, u.status.value)
+    }
+
     @Test fun productionAndDevBuildsShowTheirVersion() {
         for (version in listOf("1.4.1", "1.4.1-dev+abc1234")) {
             for (platform in listOf(UpdatePlatform.ANDROID, UpdatePlatform.MACOS_ARM64)) {
