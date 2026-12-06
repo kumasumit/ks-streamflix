@@ -291,6 +291,8 @@ class AppFlowTest {
         assertEquals(false, vm.back())
     } }
 
+    // A PIN sent as soon as the Pair screen shows was dropped while the connection's busy flag settled.
+    // issue: SF-059
     @Test fun pairingUsesTheNameTypedForTheDevice() = TestServer().use { s ->
         s.setupOwner()
         // Each pairing gets its own credential: signing out ends the one before.

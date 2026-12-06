@@ -739,6 +739,7 @@ class AppViewModel(
      * timeout would answer later and replace this message, or leave the spinner on), then says why.
      */
     private var workRound = 0
+    private var pairJob: Job? = null
 
     private fun refuse(code: String) {
         job?.cancel()
@@ -803,9 +804,10 @@ class AppViewModel(
         val c = client ?: return
         val pairing = host.pairing ?: return
         if (!pin.matches(Regex("[0-9]{4}"))) return refuse("client.error.pin")
-        // A PIN sent twice in a row (Enter twice) is one pairing: the second finds the first still running.
-        if (_state.value.busy) return
-        work {
+        // A PIN sent twice in a row (Enter twice) is one pairing: the second finds the first still running. Not the general
+        // busy flag: a PIN sent just after the connection answered must not be dropped while that flag settles.
+        if (pairJob?.isActive == true) return
+        pairJob = work {
             requireLocalNetwork()
             pairing.begin(c.server)
             val chosen = name.trim().take(64).ifEmpty { pairing.deviceName }

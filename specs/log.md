@@ -1,4 +1,5 @@
 # 2026-12-06
+- `issues.md`: SF-059 (a PIN sent as soon as the Pair screen showed could be dropped; the double-Enter guard now looks at the pairing job, not the busy flag).
 - `issues.md`: SF-058 (a tag built without trains A and B: `gradle.properties` now has `streamflix.trains=A,B` and `release.yml` builds both desktop apps on a tag and on a manual run with no trains; [desktop client](desktop-client.md) note below).
 - README.md and README.hi.md: the Servers page's Use button and remove, and the “can’t reach” message (three tries, about 15 s) in Troubleshooting (docs only; auto-pair is DEV-only and not in the user guide).
 - `issues.md`: SF-057 (Help, Check for updates does not run the check in a DEV build: known, next round). Release 1.8.0 candidate d2a65d4 moves to ks-utility v0.26.0 (tag on the tested commit `ed7c2cd`) with the release workflow back on `@main`.
