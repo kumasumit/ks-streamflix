@@ -1,0 +1,32 @@
+---
+type: Playbook
+title: DEV test server (seeded, for device tests)
+description: How to start the seeded DEV test server (SF-024) so the Pixel, Google TV, Mac and Windows clients can be tested past pairing and sign-in.
+tags: [dev, testing, seed, devices, sf-024]
+---
+
+# DEV test server
+
+Device tests cannot use the owner's accounts or the production server (suite rule), so a DEV build of the server can start from a **seed**: a test owner, a test viewer, a fixed pairing PIN and libraries. It exists only in DEV builds.
+
+## Seed files
+- `dev-seed.json` (in git): owner `dev-owner`, viewer `dev-viewer`, PIN, and a tiny fixture library in `dev-seed/fixture/` (four libraries; the video files are tiny stand-ins, so the lists show but nothing plays). Works anywhere, in CI and with emulators.
+- `dev-seed.local.json` (git-ignored, per computer): the same shape, with the owner's real folders as four libraries: Movies, TV Shows, Songs and Photos (`Media/Images`, which holds `aiDevTest/`).
+- Library `kind` is `movies`, `shows`, `songs` or `photos`. A folder may be absolute, `~/…`, or relative to the seed file. A library whose folder is missing is skipped with a log line.
+
+## Run (headless, on the Mac)
+```bash
+./gradlew -PksVariant=dev :desktop:mac:run --args="--headless --seed dev-seed.local.json --data <throwaway folder> --bind <LAN address>"
+```
+The DEV app (or `:desktop:mac:run` with `-PksVariant=dev`) takes the same flags.
+
+Rules:
+- `--seed` works in DEV builds only (a production server stops with an error) and needs `--data`, a throwaway folder: never under `Media/`.
+- Read-only on the media: files are only read. Thumbnails, metadata and the database go into `--data`. Test: `DevSeedTest` (file list, sizes and modification times unchanged after a scan).
+- The PIN is fixed for the viewer, never expires and reopens after each use. It exists only while the server runs with the seed.
+
+## Connecting a client
+The log line `DEV TEST SERVER: enter address …` and the file `dev-test-server.json` in the data folder give the address (the Mac's LAN address and DEV port), the viewer name and the PIN. In a DEV client: **Connect to a server**, "Server address" (or "Find servers"), then pair with the PIN (the test viewer). The owner can also sign in on the Mac with the seed's owner name and password.
+
+## Cleanup
+Test files added by AI live only in `Media/*/aiDevTest` and are deleted after the PROD release ([progress](progress.md#dev-test-server-sf-024-for-tomorrow)).

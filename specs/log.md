@@ -1,3 +1,7 @@
+# 2026-12-06
+- [DEV test server](dev-test-server.md): new playbook for the seeded DEV test server (SF-024: `--seed`, fixed PIN, read-only on Media).
+- `issues.md`: SF-023 and SF-024 updated.
+
 # 2026-12-05
 - `issues.md`: SF-023 (Nearby devices question covers the first launch on Android 17) and SF-024 (no seeded test account for automated device tests) logged for the next batch.
 

@@ -42,6 +42,8 @@ class PairingService(
     private class Run(val participant: Pairing.Participant, val deviceName: String, val userId: Long, val started: Long)
 
     @Volatile private var window: Window? = null
+    /** The DEV test server's window (SF-024): fixed PIN, for one user, never expires and reopens after use. */
+    @Volatile private var fixed: Window? = null
     private val runs = ConcurrentHashMap<String, Run>()
     private val failures = CopyOnWriteArrayList<Long>()
     private val callers = if (hardened) AttemptLimit(clock, CALLER_ATTEMPTS, LOCKOUT_MILLIS, LONGEST_LOCKOUT_MILLIS) else null
@@ -60,8 +62,15 @@ class PairingService(
     /** The open window, if any (null after it expires, closes or pairs). */
     fun current(): Window? = window?.takeIf { it.expires > clock() }
 
+    /** DEV test server only (the caller checks): [pin] pairs devices as [userId], every time, until [clearFixed]. */
+    fun openFixed(userId: Long, pin: String) {
+        fixed = Window(pin, userId, Long.MAX_VALUE)
+        window = fixed
+        runs.clear()
+    }
+
     fun close() {
-        window = null
+        window = fixed
         runs.clear()
     }
 
@@ -117,7 +126,7 @@ class PairingService(
     private fun failed(w: Window) {
         failures += clock()
         val next = w.copy(failures = w.failures + 1)
-        window = if (next.failures >= ATTEMPTS) null.also { runs.clear() } else next
+        window = if (next.failures >= ATTEMPTS) fixed.also { runs.clear() } else next
     }
 
     private fun checkBudget() {

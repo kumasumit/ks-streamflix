@@ -165,6 +165,16 @@ class StreamflixServer(private val config: ServerConfig, plugins: List<ServerPlu
     /** A session for the owner, for the app's own window (it runs on this computer). */
     fun ownerSession(): String? = runBlocking { auth.ownerSession() }
 
+    /** DEV test server (SF-024): a pairing window with a fixed PIN for [userId]. Refused outside a DEV build. */
+    fun seedPairing(userId: Long, pin: String) {
+        check(config.dev) { "A seeded pairing PIN exists only in a DEV build" }
+        core.pairing.openFixed(userId, pin)
+    }
+
+    /** The pairing window now open, PIN included: for tests of the seeded DEV server. */
+    internal fun pairingWindow() = core.pairing.current()
+    internal fun seedPairingClose() = core.pairing.close()
+
     /** Adds the library [name] unless it exists. For the command line and tests. */
     suspend fun ensureLibrary(name: String, kind: LibraryKind, folder: String) =
         libraries.libraries().firstOrNull { it.name.equals(name, ignoreCase = true) }

@@ -50,3 +50,6 @@ desktop.ini
 # ---- graphify: generated output ----
 graphify-out/
 reference/
+
+# ---- DEV test server: the owner's local seed (SF-024), never committed ----
+dev-seed.local.json
