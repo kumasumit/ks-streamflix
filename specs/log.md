@@ -1,5 +1,5 @@
 # 2026-12-06
-- `issues.md`: SF-035 (every seeded profile offered), SF-036 (a changed server identity fails at once), SF-037 (no duplicate saved server), found on the Windows laptop.
+- `issues.md`: SF-035 (every seeded profile offered), SF-036 (a changed server identity fails at once), SF-037 (no duplicate saved server), SF-038 (a server that stops answering is shown offline within seconds, Play off), found on the Windows laptop.
 - [DEV test server](dev-test-server.md): automatic pairing for DEV clients (`--es dev_pair`, `--dev-pair`), so tests need no typed PIN; `issues.md`: SF-034.
 - [Windows firewall rule](windows-firewall.md): the server's `.msi` opens it to the local network on every profile (TCP and UDP, LocalSubnet), the owner's decision; `issues.md`: SF-033.
 - `issues.md`: SF-030 (Home header squeezed on a phone: also at font scale 2), SF-031 (a stale Gradle test server, not a product fault), SF-032 (a film's title shown twice); every DEV build now runs an automated screen crawl on each device (skill `device-screen-crawl` in ks-suite-private).

@@ -1,7 +1,9 @@
 package com.ks.streamflix.client
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import com.ks.streamflix.api.Item
 import com.ks.streamflix.api.ItemKind
@@ -34,5 +36,14 @@ class DetailTitleTest {
         val vm = AppViewModel(LocalNetworkHost(), emptyList())
         setContent { StreamflixTheme(isTv = false) { DetailScreen(vm, UiState(), item) } }
         assertEquals(1, onAllNodesWithText("Adarsha Kutumbam House No 47-AK47", substring = true).fetchSemanticsNodes().size)
+    }
+
+    // issue: SF-038
+    @Test fun playIsOffWithAReasonWhileTheServerIsOffline() = runDesktopComposeUiTest(360, 640) {
+        val item = Item(1, 1, ItemKind.MOVIE, "Alpha", size = 1_000, container = "mp4")
+        val vm = AppViewModel(LocalNetworkHost(), emptyList())
+        setContent { StreamflixTheme(isTv = false) { DetailScreen(vm, UiState(offline = true), item) } }
+        onNodeWithText("Play").assertIsNotEnabled()
+        onNodeWithText("Play is not available while the server is offline.").assertExists()
     }
 }

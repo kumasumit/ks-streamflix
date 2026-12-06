@@ -162,6 +162,9 @@ import com.ks.streamflix.client.resources.common_cancel
 import com.ks.streamflix.client.resources.common_remove
 import com.ks.streamflix.client.resources.client_servers_add
 import com.ks.streamflix.client.resources.client_servers_heading
+import com.ks.streamflix.client.resources.client_server_offline
+import com.ks.streamflix.client.resources.client_server_offline_yours
+import com.ks.streamflix.client.resources.client_item_play_offline
 import com.ks.streamflix.client.resources.client_servers_in_use
 import com.ks.streamflix.client.resources.client_servers_remove_help
 import com.ks.streamflix.client.resources.client_servers_remove_question
@@ -683,11 +686,12 @@ internal fun DetailScreen(vm: AppViewModel, state: UiState, item: Item) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val resume = state.resumeMs
             if (resume != null) {
-                PrimaryButton(stringResource(Res.string.client_item_resume, formatTime(resume)), Modifier.focusRequester(play)) { vm.play(item, resume) }
-                OutlinedButton(onClick = { vm.play(item, 0) }, modifier = Modifier.focusRing(PillShape)) { Text(stringResource(Res.string.client_item_start_over)) }
+                PrimaryButton(stringResource(Res.string.client_item_resume, formatTime(resume)), Modifier.focusRequester(play), enabled = !state.offline) { vm.play(item, resume) }
+                OutlinedButton(onClick = { vm.play(item, 0) }, enabled = !state.offline, modifier = Modifier.focusRing(PillShape)) { Text(stringResource(Res.string.client_item_start_over)) }
             } else {
-                PrimaryButton(stringResource(Res.string.client_item_play), Modifier.focusRequester(play)) { vm.play(item, 0) }
+                PrimaryButton(stringResource(Res.string.client_item_play), Modifier.focusRequester(play), enabled = !state.offline) { vm.play(item, 0) }
             }
+            if (state.offline) Muted(stringResource(Res.string.client_item_play_offline))
             if (item.kind == ItemKind.EPISODE) {
                 EpisodeStep(stringResource(Res.string.client_item_previous_episode), state.previousEpisode) { stepping = true; vm.openEpisode(it) }
                 EpisodeStep(stringResource(Res.string.client_item_next_episode), state.nextEpisode) { stepping = true; vm.openEpisode(it) }
@@ -940,8 +944,8 @@ private fun Heading(text: String, modifier: Modifier = Modifier, maxLines: Int =
 internal fun Muted(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
-private fun PrimaryButton(text: String, modifier: Modifier = Modifier, busy: Boolean = false, onClick: () -> Unit) {
-    Button(onClick = onClick, enabled = !busy, modifier = modifier.focusRing(PillShape), colors = ButtonDefaults.buttonColors()) {
+private fun PrimaryButton(text: String, modifier: Modifier = Modifier, busy: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+    Button(onClick = onClick, enabled = enabled && !busy, modifier = modifier.focusRing(PillShape), colors = ButtonDefaults.buttonColors()) {
         if (busy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Text(text)
     }
 }
@@ -952,6 +956,19 @@ private fun PrimaryButton(text: String, modifier: Modifier = Modifier, busy: Boo
  */
 @Composable
 private fun ServerSearch(vm: AppViewModel, state: UiState) {
+    if (state.link == ServerLink.OK && state.offline) {
+        Column(Modifier.widthIn(max = 520.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val name = state.serverName
+            Text(
+                if (name.isNullOrBlank()) stringResource(Res.string.client_server_offline_yours) else stringResource(Res.string.client_server_offline, name),
+                color = MaterialTheme.colorScheme.error,
+            )
+            OutlinedButton(onClick = vm::changeServer, modifier = Modifier.focusRing(PillShape)) {
+                Text(stringResource(if (vm.keepsSeveralServers) Res.string.client_servers_heading else Res.string.client_settings_change_server))
+            }
+        }
+        return
+    }
     if (state.link == ServerLink.OK) return
     Column(Modifier.widthIn(max = 520.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val name = state.serverName

@@ -48,6 +48,10 @@ internal object Search {
     const val FIRST_PAUSE_MILLIS = 2_000L
     /** How often a lost server is looked for before the app gives up (owner, 2026-12-01). */
     const val ATTEMPTS = 5
+    /** How often a shown server is checked, and how long that check waits (SF-038). */
+    const val WATCH_MILLIS = 4_000L
+    const val WATCH_CONNECT_MILLIS = 1_500
+    const val WATCH_READ_MILLIS = 2_500
     /** After a search, a failing request does not start the next one by itself for this long. */
     const val REST_MILLIS = 30_000L
 }

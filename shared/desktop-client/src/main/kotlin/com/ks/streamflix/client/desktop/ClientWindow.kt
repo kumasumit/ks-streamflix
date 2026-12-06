@@ -99,7 +99,7 @@ fun runDesktopClient(config: ClientConfig) {
         GitHubUpdater(GitHubUpdater.REPO, version, platform, settings, installer, file = desktopReleaseFile(platform, server = false)).also { it.start() }
     }
     val host = DesktopClientHost(version, settings, engine, config.deviceName, screen)
-    val vm = AppViewModel(host, clientPlugins() + listOfNotNull(updates?.let(::AppUpdatePlugin)))
+    val vm = AppViewModel(host, clientPlugins() + listOfNotNull(updates?.let(::AppUpdatePlugin)), watchServer = true)
     config.devPairFile?.takeIf { host.isDev && java.nio.file.Files.isRegularFile(it) }?.let { vm.devAutoPair(java.nio.file.Files.readString(it)) }
 
     application {

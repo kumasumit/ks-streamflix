@@ -95,7 +95,7 @@ class ChangedAddressTest {
         val clock = TestClock()
         val network = CopyOnWriteArrayList<FoundServer>()
         var discovering: () -> List<FoundServer> = { network.toList() }
-        fun app(trainB: Boolean = false) = apps.keep(AppViewModel(Host(settings, pairing) { discovering() }, emptyList(), trainB = trainB, clock = clock))
+        fun app(trainB: Boolean = false, watch: Boolean = false) = apps.keep(AppViewModel(Host(settings, pairing) { discovering() }, emptyList(), trainB = trainB, clock = clock, watchServer = watch))
     }
 
     private fun world(block: World.() -> Unit) = TestServer().use { server ->
@@ -171,6 +171,20 @@ class ChangedAddressTest {
         assertTrue(vm.state.value.identityChanged)
         assertTrue(clock.pauses.isEmpty(), "no waiting between tries: ${clock.pauses}")
         assertTrue(pairing.asked.size <= 1, "one try only: ${pairing.asked}")
+    }
+
+    // issue: SF-038
+    @Test fun aServerThatStopsAnsweringIsShownOfflineAtOnceAndOnlineAgain() = world {
+        settings.putString(SettingKeys.SERVER, address)
+        val vm = app(watch = true)
+        vm.home()
+        assertEquals(false, vm.state.value.offline)
+        val client = vm.client!!
+        client.server = old // the server is closed: nothing answers
+        vm.waitFor("offline") { vm.state.value.offline }
+        assertEquals(ServerLink.OK, vm.state.value.link) // no fifty-second search
+        client.server = address
+        vm.waitFor("online again") { !vm.state.value.offline }
     }
 
     @Test fun aServerThatAppearsDuringTheTriesIsConnected() = world {

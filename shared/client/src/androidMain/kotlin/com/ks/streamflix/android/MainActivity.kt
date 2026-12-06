@@ -145,6 +145,7 @@ class MainActivity : ComponentActivity(), InUse {
                         AppUpdatePlugin(updates),
                         if (tv) WatchNextPlugin(TvWatchNextRow(app)) else null,
                     ),
+                    watchServer = true,
                 )
             }
         })[AppViewModel::class.java]

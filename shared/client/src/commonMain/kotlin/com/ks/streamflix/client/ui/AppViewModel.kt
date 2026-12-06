@@ -159,6 +159,8 @@ data class UiState(
     val link: ServerLink = ServerLink.OK,
     /** The saved server answers at its address with another ID: it must be paired again (SF-036). */
     val identityChanged: Boolean = false,
+    /** The server did not answer a quick check (SF-038): shown at once, Play off, until it answers again. */
+    val offline: Boolean = false,
 )
 
 /** The apps' state and navigation: one-way data flow, the screens only read [state] and call these functions. */
@@ -176,6 +178,8 @@ class AppViewModel(
     private val clock: AppClock = SystemClock,
     /** Pairing by QR code or link (needs train B): off unless a build asks for it. */
     private val qr: Boolean = Flags.QR,
+    /** Checks every few seconds that the server answers, and says so when it does not (SF-038). */
+    private val watchServer: Boolean = false,
 ) : ViewModel() {
     val plugins = InstalledPlugins.install(plugins, host)
     private val settings = host.settings
@@ -225,6 +229,12 @@ class AppViewModel(
     private val sectionJobs = mutableListOf<Job>()
 
     init {
+        if (watchServer) viewModelScope.launch {
+            while (true) {
+                clock.pause(Search.WATCH_MILLIS)
+                runCatching { watchOnce() }
+            }
+        }
         servers?.let { list ->
             list.sync()
             list.current?.let { key -> this.plugins.serverListeners.forEach { runCatching { it.adopted(key) } } }
@@ -398,6 +408,29 @@ class AppViewModel(
         } finally {
             // Cancelled, or refused by the server: no search goes on.
             if (search == searches) _state.update { if (it.link == ServerLink.SEARCHING) it.copy(link = ServerLink.OK) else it }
+        }
+    }
+
+    /**
+     * SF-038: one quick look at the server on a screen that shows its content. No answer within
+     * seconds is shown as offline (the cached home stays); an answer clears it and loads again.
+     */
+    private suspend fun watchOnce() {
+        val c = client ?: return
+        val serverId = pairedId(c) ?: return
+        val now = _state.value
+        if (now.link != ServerLink.OK || now.busy || now.screen is Screen.Playing) return
+        if (now.screen in listOf(Screen.Connect, Screen.Pair, Screen.SignIn, Screen.Loading)) return
+        val up = try {
+            attempt(c, serverId, Candidate(c.server, home = true), Search.WATCH_CONNECT_MILLIS, Search.WATCH_READ_MILLIS) != null
+        } catch (_: ApiException) {
+            true // it answered, though not with a welcome
+        }
+        if (client !== c) return
+        if (!up && !now.offline) _state.update { it.copy(offline = true) }
+        if (up && now.offline) {
+            _state.update { it.copy(offline = false) }
+            reconnect()
         }
     }
 
@@ -1412,6 +1445,7 @@ class AppViewModel(
 
     fun play(item: Item, startMs: Long = 0) {
         val c = client ?: return
+        if (_state.value.offline) return
         unattended = 0
         heard = startMs to 0L
         if (host.hasPlayer) {
