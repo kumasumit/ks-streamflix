@@ -16,28 +16,33 @@ $Msi = (Resolve-Path $Msi).Path
 $installer = New-Object -ComObject WindowsInstaller.Installer
 function Invoke($obj, $name, $kind, $args_) { $obj.GetType().InvokeMember($name, $kind, $null, $obj, $args_) }
 $db = Invoke $installer 'OpenDatabase' 'InvokeMethod' @($Msi, $(if ($Check) { 0 } else { 1 }))
+# The whole list of rows (each an array of strings), also for one row or none: assign it directly, test .Count.
 function Rows($sql, $columns) {
     $view = Invoke $db 'OpenView' 'InvokeMethod' @($sql)
     Invoke $view 'Execute' 'InvokeMethod' $null | Out-Null
+    $out = New-Object System.Collections.ArrayList
     while ($true) {
         $rec = Invoke $view 'Fetch' 'InvokeMethod' $null
         if (-not $rec) { break }
-        , @(for ($c = 1; $c -le $columns; $c++) { Invoke $rec 'StringData' 'GetProperty' @([int]$c) })
+        $row = New-Object 'string[]' $columns
+        for ($c = 1; $c -le $columns; $c++) { $row[$c - 1] = [string](Invoke $rec 'StringData' 'GetProperty' @([int]$c)) }
+        [void]$out.Add($row)
     }
     Invoke $view 'Close' 'InvokeMethod' $null | Out-Null
+    return ,$out
 }
 # Attributes is part of the table's primary key, so a row cannot be updated in place: it is deleted and inserted again.
 $select = "SELECT ``UpgradeCode``,``VersionMin``,``VersionMax``,``Attributes``,``ActionProperty``,``Language``,``Remove`` FROM ``Upgrade``"
-$rows = @(Rows $select 7)
+$rows = Rows $select 7
 # The rows that find an older build to replace: not the ones that only detect a newer one (OnlyDetect = 2).
 $upgrading = @($rows | Where-Object { (([int]$_[3]) -band 2) -eq 0 })
 if ($upgrading.Count -eq 0) { throw "The .msi has no upgrade row to change: $($rows | ForEach-Object { $_ -join '|' })" }
 if ($Check) {
     $bad = @($upgrading | Where-Object { (([int]$_[3]) -band 256) -eq 0 })
     if ($bad) { $bad | ForEach-Object { Write-Error "Upgrade row without the same-version flag: $($_ -join '|')" }; exit 1 }
-    $code = @(Rows "SELECT ``Value`` FROM ``Property`` WHERE ``Property``='ProductCode'" 1)
-    $marker = @(Rows "SELECT ``Value`` FROM ``Property`` WHERE ``Property``='KsDevBuild'" 1)
-    if (-not $marker -or $marker[0][0] -ne $code[0][0]) { Write-Error "The ProductCode is not this DEV build's own (KsDevBuild)"; exit 1 }
+    $code = Rows "SELECT ``Value`` FROM ``Property`` WHERE ``Property``='ProductCode'" 1)
+    $marker = Rows "SELECT ``Value`` FROM ``Property`` WHERE ``Property``='KsDevBuild'" 1)
+    if ($marker.Count -eq 0 -or $marker[0][0] -ne $code[0][0]) { Write-Error "The ProductCode is not this DEV build's own (KsDevBuild)"; exit 1 }
     Write-Host "DEV upgrade: a build of the same version replaces the older one ($($upgrading.Count) row), own ProductCode $($code[0][0])"
     exit 0
 }
@@ -55,7 +60,7 @@ foreach ($row in $upgrading) {
         "$(Text $row[0]),$(Text $row[1]),$(Text $row[2]),$(Text $row[5]),$attributes,$(Text $row[6]),$(Text $row[4]))")
 }
 # A fresh ProductCode for this build (once: running again keeps it) and a new PackageCode.
-if (-not @(Rows "SELECT ``Value`` FROM ``Property`` WHERE ``Property``='KsDevBuild'" 1)) {
+if ((Rows "SELECT ``Value`` FROM ``Property`` WHERE ``Property``='KsDevBuild'" 1).Count -eq 0) {
     $guid = '{' + [guid]::NewGuid().ToString().ToUpper() + '}'
     Sql "UPDATE ``Property`` SET ``Value``='$guid' WHERE ``Property``='ProductCode'"
     Sql "INSERT INTO ``Property`` (``Property``,``Value``) VALUES ('KsDevBuild','$guid')"

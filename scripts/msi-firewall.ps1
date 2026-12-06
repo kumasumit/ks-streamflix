@@ -22,14 +22,20 @@ function Run($db, $sql, $record) {
     if ($record) { Invoke $view 'Execute' 'InvokeMethod' @($record) | Out-Null } else { Invoke $view 'Execute' 'InvokeMethod' $null | Out-Null }
     $view
 }
+# Always returns the whole list of rows (each an array of strings), also for one row or none: callers assign it directly and
+# test .Count. (`, @(...)` in a loop made a single row come back flattened, so $row[0][1] was one character.)
 function Rows($db, $sql, $columns) {
     $view = Run $db $sql $null
+    $out = New-Object System.Collections.ArrayList
     while ($true) {
         $rec = Invoke $view 'Fetch' 'InvokeMethod' $null
         if (-not $rec) { break }
-        , @(for ($c = 1; $c -le $columns; $c++) { Invoke $rec 'StringData' 'GetProperty' @([int]$c) })
+        $row = New-Object 'string[]' $columns
+        for ($c = 1; $c -le $columns; $c++) { $row[$c - 1] = [string](Invoke $rec 'StringData' 'GetProperty' @([int]$c)) }
+        [void]$out.Add($row)
     }
     Invoke $view 'Close' 'InvokeMethod' $null | Out-Null
+    return ,$out
 }
 function Lit($v) { if ("$v".Contains("'")) { throw "A single quote cannot be written into an .msi SQL value: $v" }; "'$v'" }
 function New-Record($values) {
@@ -45,7 +51,7 @@ $db = Open-Db 1   # transact
 $product = (Rows $db "SELECT ``Value`` FROM ``Property`` WHERE ``Property``='ProductName'" 1)[0][0]
 if (-not $product) { throw "The .msi has no ProductName" }
 $dir = Rows $db "SELECT ``Directory`` FROM ``Directory`` WHERE ``Directory``='INSTALLDIR'" 1
-if (-not $dir) { throw "The .msi has no INSTALLDIR directory: the firewall rules cannot name the program" }
+if ($dir.Count -eq 0) { throw "The .msi has no INSTALLDIR directory: the firewall rules cannot name the program" }
 
 $program = "[INSTALLDIR]$product.exe"
 $netsh = '"[SystemFolder]netsh.exe" advfirewall firewall'
@@ -61,9 +67,9 @@ if ($Check) {
     $missing = @()
     foreach ($a in $actions) {
         $row = Rows $db "SELECT ``Type``,``Target`` FROM ``CustomAction`` WHERE ``Action``='$($a[0])'" 2
-        if (-not $row) { $missing += "CustomAction $($a[0])"; continue }
+        if ($row.Count -eq 0) { $missing += "CustomAction $($a[0])"; continue }
         if ($row[0][1] -ne $a[1]) { $missing += "CustomAction $($a[0]) has another command: $($row[0][1])" }
-        if (-not (Rows $db "SELECT ``Action`` FROM ``InstallExecuteSequence`` WHERE ``Action``='$($a[0])'" 1)) { $missing += "InstallExecuteSequence $($a[0])" }
+        if ((Rows $db "SELECT ``Action`` FROM ``InstallExecuteSequence`` WHERE ``Action``='$($a[0])'" 1).Count -eq 0) { $missing += "InstallExecuteSequence $($a[0])" }
     }
     foreach ($t in @(@('KsFirewallTcpAdd', 'protocol=TCP'), @('KsFirewallUdpAdd', 'protocol=UDP'))) {
         $cmd = ($actions | Where-Object { $_[0] -eq $t[0] })[1]
@@ -75,7 +81,7 @@ if ($Check) {
 }
 
 foreach ($a in $actions) {
-    if (Rows $db "SELECT ``Action`` FROM ``CustomAction`` WHERE ``Action``='$($a[0])'" 1) { continue }
+    if ((Rows $db "SELECT ``Action`` FROM ``CustomAction`` WHERE ``Action``='$($a[0])'" 1).Count -gt 0) { continue }
     # 3106 = run an .exe by command line (34) + deferred (1024) + no impersonation, so elevated (2048); a failed delete (+64) never blocks removing the app.
     $type = if ($a[0] -like '*Del') { 3106 + 64 } else { 3106 }
     # Literal values, not a parameter record: a record from New-Record cannot be passed through InvokeMember ("Execute,Params").
