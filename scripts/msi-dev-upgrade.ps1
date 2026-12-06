@@ -20,7 +20,7 @@ function Rows($sql, $columns) {
     while ($true) {
         $rec = Invoke $view 'Fetch' 'InvokeMethod' $null
         if (-not $rec) { break }
-        , @(1..$columns | ForEach-Object { Invoke $rec 'StringData' 'GetProperty' @($_) })
+        , @(for ($c = 1; $c -le $columns; $c++) { Invoke $rec 'StringData' 'GetProperty' @([int]$c) })
     }
     Invoke $view 'Close' 'InvokeMethod' $null | Out-Null
 }

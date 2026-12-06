@@ -57,7 +57,7 @@ class HomeHeaderSizeTest {
 
     // issue: SF-030
     @Test fun theServerNameAndTheThreeButtonsFitAtPhoneAndLargerWidths() {
-        for (width in listOf(360, 412, 600)) for (scale in listOf(1f, 2f)) {
+        for (width in listOf(360, 412, 600, 720, 900)) for (scale in listOf(1f, 2f)) {
             check("en", "Profile: dev-viewer", "Search", "Settings", width, scale)
             check("hi", "प्रोफ़ाइल: dev-viewer", "खोजें", "सेटिंग्स", width, scale)
         }

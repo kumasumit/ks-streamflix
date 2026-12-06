@@ -523,7 +523,7 @@ internal fun HomeScreen(vm: AppViewModel, state: UiState) {
             // A narrow screen (a phone) puts the buttons under the name: beside it the name was squeezed to one letter per line (SF-030).
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
                 // Large text needs the room too: at font scale 2 the buttons alone fill 600 dp.
-                val narrow = maxWidth < 600.dp * maxOf(1f, androidx.compose.ui.platform.LocalDensity.current.fontScale)
+                val narrow = maxWidth < 720.dp * maxOf(1f, androidx.compose.ui.platform.LocalDensity.current.fontScale)
                 val buttons: @Composable () -> Unit = {
                     state.profile?.let { name ->
                         OutlinedButton(onClick = vm::switchProfile, modifier = Modifier.padding(end = 8.dp).focusRing(PillShape)) {
@@ -542,7 +542,7 @@ internal fun HomeScreen(vm: AppViewModel, state: UiState) {
                     }
                 } else {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Heading(state.serverName ?: "KS StreamFlix", Modifier.weight(1f))
+                        Heading(state.serverName ?: "KS StreamFlix", Modifier.weight(1f), maxLines = 1)
                         buttons()
                     }
                 }
