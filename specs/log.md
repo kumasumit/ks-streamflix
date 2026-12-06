@@ -1,4 +1,5 @@
 # 2026-12-06
+- [KS HomeHub plan](plan-homehub.md): the five fixed libraries (Movies, Series, Songs, Photos, Documents), only these kinds, hidden when empty in clients; built in 1.9.0 (owner decisions).
 - [DEV test server](dev-test-server.md): automatic pairing is compiled only into DEV builds (source sets `devPairMain` / `prodPairMain`; `scripts/check-no-dev-pairing.sh` inspects the production APKs and jars); SF-041: visible Check for updates in Settings and the desktop Help menu.
 - `issues.md`: SF-035 (every seeded profile offered), SF-036 (a changed server identity fails at once), SF-037 (no duplicate saved server), SF-038 (a server that stops answering is shown offline within seconds, Play off), SF-039 (DEV installers replace an older DEV build of the same version), found on the Windows laptop.
 - [DEV test server](dev-test-server.md): automatic pairing for DEV clients (`--es dev_pair`, `--dev-pair`), so tests need no typed PIN; `issues.md`: SF-034.

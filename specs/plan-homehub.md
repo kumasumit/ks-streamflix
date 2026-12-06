@@ -29,7 +29,16 @@ StreamFlix 1.8.0 (trains A and B) is released with KS JaiPlayer and KS Download 
 
 ## 2. The Documents library
 
-The server indexes a **Documents** folder chosen on the server computer, like the other libraries. Library kinds become: Movies, TV Shows, Songs, Photos, **Documents**.
+### The five libraries (owner decisions, 2026-12-06)
+
+- A server has **only five libraries**: **Movies, Series, Songs, Photos, Documents**. No other library kind can be created on the Mac or Windows server: not in the dashboard, not through the API (it refuses an unknown kind), not in the seed. Folders are what vary per library: each holds one or more folders, or none.
+- "Series" replaces "TV Shows" everywhere (dashboard, clients, Hindi सीरीज़, docs). It is only the display name: the internal kind ID stays, so data and pairing are unchanged.
+- The server dashboard always shows all five, each with **Add folder**. A library is emptied by removing its folders; the library itself is never removed (today's "Remove" removes a folder). A library with no folder says "Not used on this server. Add a folder to use it." (English and Hindi).
+- **Clients show a library only when it has at least one file to show on the current server** (approved): a library with no folder, or only empty folders, is hidden in the client and appears after its first scanned file.
+- Existing servers migrate their current libraries into the matching kind, with nothing lost.
+- Built in 1.9.0 (flag H), with Documents. Not in 1.8.0: renaming the kinds and fixing the dashboard layout touches the server's data model and every client's home, which the 1.8.0 test round has not covered; the display name "Series" alone could ship earlier but would split the wording between the two releases.
+
+The server indexes a **Documents** folder chosen on the server computer, like the other libraries.
 
 | Format | On every client (phone, TV, Mac, Windows) |
 |---|---|
@@ -83,6 +92,8 @@ The server indexes a **Documents** folder chosen on the server computer, like th
 - These go to ks-utility first, by tag, as the suite rule says. HomeHub uses them.
 
 ## 5. Tests and acceptance
+
+- Library layout: both servers list exactly the five kinds; the API refuses any other kind (also in the seed); adding and removing folders per kind leaves the library; an unused library says "Not used on this server" in English and Hindi; clients hide a library with no files and show it after its first scanned file; the migration from 1.8.0 keeps every library and its watch history.
 
 **Accepted when:**
 - All five categories download on the phone, Mac and Windows clients from both servers. Each plays or opens with no network.
