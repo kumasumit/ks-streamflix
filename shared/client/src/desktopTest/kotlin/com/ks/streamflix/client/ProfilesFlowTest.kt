@@ -27,6 +27,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import com.ks.streamflix.client.plugin.WatchStatePlugin as WatchStateClient
 
 /** The apps' profile picker, as a paired device against the real server (phase 2, train B switched on or off by the test). */
@@ -136,6 +137,34 @@ class ProfilesFlowTest {
         val again = app(setup.settings)
         waitFor("the picker") { again.screen() == Screen.Profiles }
         assertEquals(setup.kid, again.lastProfile)
+    }
+
+    /** The owner's input cases for a profile's PIN: refused before sending, wrong, and too many wrong ones. */
+    @Test fun aProfilePinThatIsEmptyShortWrongOrTriedTooOftenOpensNothing() = withServer { setup ->
+        val vm = app(setup.settings)
+        waitFor("the picker") { vm.screen() == Screen.Profiles && !vm.state.value.busy }
+        vm.choose("owner")
+        for (input in listOf("", "12", "   ")) {
+            vm.enterPin(input)
+            assertEquals("profiles.error.pinFormat", vm.state.value.error, "\"$input\" is refused before it is sent")
+            assertEquals("owner", vm.state.value.pinFor?.name)
+        }
+        // Wrong ones: each is answered, none opens the profile; after too many the profile is locked, and then even the right PIN waits.
+        var locked = false
+        repeat(8) { n ->
+            vm.enterPin("%04d".format(n + 1))
+            waitFor("answer ${n + 1}") { !vm.state.value.busy && vm.state.value.error != null && vm.state.value.error != "profiles.error.pinFormat" }
+            val error = vm.state.value.error!!
+            assertTrue(error == "profiles.error.wrongPin" || error == "profiles.error.locked", "attempt ${n + 1}: $error")
+            assertNull(vm.state.value.profile, "nothing opened")
+            if (error == "profiles.error.locked") locked = true
+            // The picker may be shown again after a refusal: ask for the same profile again.
+            if (vm.state.value.pinFor == null) vm.choose("owner")
+        }
+        assertTrue(locked, "the profile is locked after repeated wrong PINs")
+        vm.enterPin("2468")
+        waitFor("the locked answer") { !vm.state.value.busy && vm.state.value.error == "profiles.error.locked" }
+        assertNull(vm.state.value.profile)
     }
 
     @Test fun anEndedProfileSessionAsksAgainAndARevokedDevicePairsAgain() = withServer { setup ->
