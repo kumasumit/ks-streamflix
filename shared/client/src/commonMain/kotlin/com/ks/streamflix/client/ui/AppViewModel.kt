@@ -1677,8 +1677,9 @@ class AppViewModel(
                 lost = e.status == 0 && code == UNREACHABLE
             } catch (e: kotlin.coroutines.cancellation.CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 // SF-040: an address that is not one (999.1.1.1, a bad port) must say so, not end the app or leave nothing on screen.
+                // SF-044: also an Error (not only an Exception): it would end this scope and leave the screen with no message.
                 _state.update { it.copy(error = UNREACHABLE) }
             } finally {
                 _state.update { it.copy(busy = false) }

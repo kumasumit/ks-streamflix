@@ -173,4 +173,18 @@ class DevAutoPairTest {
         assertEquals("client.error.address", vm.state.value.error, "the late answer of the first attempt did not replace the message")
         assertTrue(!vm.state.value.busy)
     }
+
+    // issue: SF-044
+    // an Error (not an Exception) from the connection must end the step with a message, not a spinner or silence.
+    @Test fun anErrorFromTheConnectionStillLeavesAMessageAndNoSpinner() {
+        val failing = object : HttpTransport {
+            override suspend fun request(method: String, url: String, headers: Map<String, String>, body: String?): HttpResponse =
+                throw NoSuchMethodError("test")
+        }
+        val host = object : PlatformHost by Host(MemorySettings(), Pairing(), true) { override val transport: HttpTransport = failing }
+        val vm = AppViewModel(host, emptyList(), trainB = false)
+        vm.connect("127.0.0.1:1")
+        waitFor("a message") { vm.state.value.error != null && !vm.state.value.busy }
+        assertEquals("client.error.unreachable", vm.state.value.error)
+    }
 }

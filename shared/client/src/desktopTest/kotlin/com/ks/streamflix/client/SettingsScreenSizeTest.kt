@@ -20,6 +20,15 @@ import java.util.concurrent.Executors
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import kotlin.test.assertTrue
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 
 /**
  * Settings at every window size the desktop apps get (specs/responsive-ui.md), maximized included, at 100, 125 and 150% scale:
@@ -62,5 +71,35 @@ class SettingsScreenSizeTest {
         for ((w, h, scale) in sizes) run(w, h, scale, toUpdates = 1) {
             waitUntil(timeoutMillis = 5_000) { runCatching { onNodeWithText("Sign out", useUnmergedTree = true).assertIsDisplayed() }.isSuccess }
         }
+    }
+
+    // issue: SF-049
+    // The laptop maximized an open Settings (1382x903 px client, then 1920x991 px at 125%) and could no longer scroll it. Here the window's content
+    // area changes while Settings is open: the scroll container must follow, and the wheel and the scroll-to must still reach the end.
+    @Test fun settingsStillScrollsAfterTheWindowIsMaximizedWhileItIsOpen() = runDesktopComposeUiTest(1920, 1020) {
+        val scale = 1.25f
+        val vm = AppViewModel(LocalNetworkHost(), emptyList())
+        val state = UiState(serverName = "Test server", server = "https://192.168.1.3:8752")
+        var widthPx by androidx.compose.runtime.mutableStateOf(1382)
+        var heightPx by androidx.compose.runtime.mutableStateOf(903)
+        setContent {
+            CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides Density(scale, fontScale = 1f)) {
+                StreamflixTheme(isTv = false) {
+                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.size((widthPx / scale).dp, (heightPx / scale).dp)) {
+                        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().padding(16.dp)) { SettingsScreen(vm, state) }
+                    }
+                }
+            }
+        }
+        onNodeWithText("Sign out", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        // Maximize: the content area becomes 1920x991 px.
+        runOnUiThread { widthPx = 1920; heightPx = 991 }
+        waitForIdle()
+        val before = onNodeWithText("Settings", useUnmergedTree = true).getBoundsInRoot().top
+        onNodeWithText("Language", useUnmergedTree = true).performMouseInput { scroll(-400f) }
+        waitForIdle()
+        onNodeWithText("Sign out", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        onNodeWithText("Theme", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        onNodeWithText("Settings", useUnmergedTree = true).getBoundsInRoot().top.let { after -> assertTrue(after <= before) }
     }
 }

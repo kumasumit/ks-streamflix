@@ -76,4 +76,26 @@ class DevPairServersTest {
         assertNull(vm.state.value.error, "no message")
         assertTrue(vm.keepsSeveralServers)
     } }
+
+    // issue: SF-044
+    // The laptop's second case: the client had paired with an earlier server (another serverId) that stood at the very address of the new one,
+    // so at the start the saved server in use answers with another identity. --dev-pair must still pair with the new server and reach a screen.
+    @Test fun aSavedServerOfAnotherIdAtTheSameAddressIsReplacedAndThePairingGoesThrough() = TestServer(dev = true).use { old -> TestServer(dev = true).use { fresh ->
+        old.ready(); fresh.ready()
+        val settings = MemorySettings()
+        val pinned = PinnedServer()
+        // The first run pairs with the old server.
+        val first = AppViewModel(Host(settings, PinPairing("Test computer", pinned), pinned), emptyList(), trainB = true)
+        first.devAutoPair(file(old))
+        waitFor("the old server", first) { !first.state.value.busy && (first.state.value.screen is Screen.Home || first.state.value.screen is Screen.Profiles) }
+        // The old entry now stands at the new server's address (a new data folder on the same computer).
+        val list = com.ks.streamflix.client.settings.SavedServers(settings)
+        list.save(old.server.identity.id, "https://127.0.0.1:${fresh.ports.network}", "old", "credential-of-the-old-server")
+        // The next launch: the start opens the saved server and finds another identity; then the file's pairing runs.
+        val pinned2 = PinnedServer()
+        val vm = AppViewModel(Host(settings, PinPairing("Test computer", pinned2), pinned2), emptyList(), trainB = true, watchServer = true)
+        vm.devAutoPair(file(fresh))
+        waitFor("the new server", vm) { !vm.state.value.busy && (vm.state.value.screen is Screen.Home || vm.state.value.screen is Screen.Profiles) && vm.state.value.error == null }
+        assertTrue(list.all().any { it.serverId == fresh.server.identity.id }, "the new server is saved")
+    } }
 }
