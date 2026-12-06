@@ -2,6 +2,7 @@ package com.ks.streamflix.client.windows
 
 import com.ks.streamflix.client.desktop.ClientApp
 import com.ks.streamflix.client.desktop.ClientConfig
+import com.ks.streamflix.client.desktop.devPairFile
 import com.ks.streamflix.client.desktop.runDesktopClient
 import com.ks.utility.playbackengine.vlc.BundledVlc
 import java.nio.file.Paths
@@ -20,6 +21,7 @@ fun main(args: Array<String>) {
             // Only the bundled copy: an installed VLC is never used.
             vlcLocations = listOfNotNull(BundledVlc.location()),
             keepAwake = awake::set,
+            devPairFile = devPairFile(args),
         ),
     )
 }
