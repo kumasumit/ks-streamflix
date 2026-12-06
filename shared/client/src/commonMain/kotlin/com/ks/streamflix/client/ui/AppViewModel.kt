@@ -1683,6 +1683,11 @@ class AppViewModel(
                 val c = client
                 if (trainB && c != null && code == ProfilesApi.SELECT_ERROR) profileEnded(c) else _state.update { it.copy(error = code) }
                 lost = e.status == 0 && code == UNREACHABLE
+            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // SF-040: an address that is not one (999.1.1.1, a bad port) must say so, not end the app or leave nothing on screen.
+                _state.update { it.copy(error = UNREACHABLE) }
             } finally {
                 _state.update { it.copy(busy = false) }
             }

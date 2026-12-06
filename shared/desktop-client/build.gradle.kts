@@ -36,6 +36,8 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     // Drawing the screens off screen needs Compose's native graphics for this OS.
     testImplementation(compose.desktop.currentOs)
+    @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
+    testImplementation(compose.uiTest)
     testImplementation(testFixtures(project(":shared:server")))
     testImplementation(testFixtures(project(":shared:secrets")))
     testImplementation(project(":shared:plugins:watch-state"))
