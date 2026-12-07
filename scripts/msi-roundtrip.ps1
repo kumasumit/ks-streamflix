@@ -31,3 +31,4 @@ if ($left.Count -ne 0) { Write-Error "${base}: uninstalling left $($left.Count) 
 $entry = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like $Name }
 if ($entry) { Write-Error "${base}: Windows still lists $($entry.DisplayName) after the uninstall"; exit 1 }
 Write-Host "${base}: installed and uninstalled, firewall rules gone, nothing left in the program list"
+exit 0
