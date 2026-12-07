@@ -143,9 +143,26 @@ jobs:
           reg delete "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v "KS StreamFlix" /f
           if (-not $ok) { Write-Error "The app in the background did not answer"; exit 1 }
           if (-not $login) { Write-Error "Start at login was not turned on"; exit 1 }
-          $p = Start-Process msiexec -ArgumentList "/x `"$($msi.FullName)`" /qn" -Wait -PassThru
-          if ($p.ExitCode -ne 0) { exit 1 }
-          if (@(Get-NetFirewallRule -DisplayName "KS StreamFlix*" -ErrorAction SilentlyContinue).Count -ne 0) { Write-Error "Uninstalling left the firewall rules"; exit 1 }
+          # SF-061: the uninstall prints the installer log's explanation when it fails (it used to stop with a bare exit 1).
+          & ./scripts/msi-roundtrip.ps1 -Msi $msi.FullName -UninstallOnly
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: DEV .msi built (SF-061)
+        env:
+          STREAMFLIX_FFMPEG_CACHE: ${{ runner.temp }}/ffmpeg-cache
+        run: |
+          ./gradlew --no-daemon -PksVariant=dev :desktop:windows:packageMsi
+          echo "DEV_MSI=$(find desktop/windows/build/compose/binaries/main/msi -name '*.msi' | head -1)" >> "$GITHUB_ENV"
+      - name: DEV .msi installs and uninstalls (SF-061)
+        shell: pwsh
+        run: |
+          if (-not $env:DEV_MSI) { Write-Error "The DEV .msi was not built"; exit 1 }
+          & ./scripts/msi-roundtrip.ps1 -Msi (Resolve-Path $env:DEV_MSI).Path
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: msi-roundtrip-logs
+          path: ${{ runner.temp }}/msi-roundtrip/*.log
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-msi-unsigned

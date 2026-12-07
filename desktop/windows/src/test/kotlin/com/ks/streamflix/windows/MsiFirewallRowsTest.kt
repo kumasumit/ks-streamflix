@@ -41,6 +41,28 @@ class MsiFirewallRowsTest {
         assertTrue(deleteRules.all { it.groupValues[4].toInt() < 3500 })
     }
 
+    // The standard sequence numbers: InstallInitialize 1500, RemoveFiles 3500, InstallFinalize 6600.
+    // issue: SF-061
+    @Test fun everyDeferredFirewallActionSitsBetweenInstallInitializeAndInstallFinalize() {
+        val all = addRules + deleteRules
+        assertEquals(4, all.size)
+        for (rule in all) {
+            val sequence = rule.groupValues[4].toInt()
+            assertTrue(sequence > 1500 && sequence < 6600, "KsFirewall${rule.groupValues[1]} at $sequence: outside InstallInitialize (1500) and InstallFinalize (6600), the installer stops with error 2762 and the .msi cannot be uninstalled (1603)")
+        }
+        assertTrue(deleteRules.all { it.groupValues[4].toInt() < 3500 }, "the delete rows go before RemoveFiles (3500)")
+    }
+
+    // The script's own -Check reads the sequence from the finished .msi; the build and CI must keep calling it.
+    // issue: SF-061
+    @Test fun theMsiCheckAssertsTheOrder() {
+        assertContains(script, "outside InstallInitialize")
+        assertContains(script, "InstallFinalize")
+        val ci = File(root, ".github/workflows/ci.yml").readText()
+        assertContains(ci, "msi-roundtrip.ps1 -Msi")   // the production .msi's uninstall, with the installer log
+        assertContains(ci, "-PksVariant=dev :desktop:windows:packageMsi")   // and the DEV .msi's round trip
+    }
+
     // issue: SF-033
     @Test fun gradlePatchesEveryMsiItBuilds() {
         val gradle = File(root, "desktop/windows/build.gradle.kts").readText()

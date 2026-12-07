@@ -57,10 +57,12 @@ $program = "[INSTALLDIR]$product.exe"
 $netsh = '"[SystemFolder]netsh.exe" advfirewall firewall'
 $actions = @(
     # name, command, condition, sequence
+    # SF-061: a deferred action must sit between InstallInitialize (1500) and InstallFinalize (6600), or the installer stops with
+    # error 2762 and the .msi cannot be uninstalled (1603). The delete rows go before RemoveFiles (3500).
     @("KsFirewallTcpAdd", "$netsh add rule name=""$product (TCP)"" dir=in action=allow program=""$program"" enable=yes profile=any remoteip=LocalSubnet protocol=TCP", 'NOT (REMOVE="ALL")', 6590),
     @("KsFirewallUdpAdd", "$netsh add rule name=""$product (UDP)"" dir=in action=allow program=""$program"" enable=yes profile=any remoteip=LocalSubnet protocol=UDP", 'NOT (REMOVE="ALL")', 6591),
-    @("KsFirewallTcpDel", "$netsh delete rule name=""$product (TCP)""", 'REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE', 1400),
-    @("KsFirewallUdpDel", "$netsh delete rule name=""$product (UDP)""", 'REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE', 1401)
+    @("KsFirewallTcpDel", "$netsh delete rule name=""$product (TCP)""", 'REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE', 3400),
+    @("KsFirewallUdpDel", "$netsh delete rule name=""$product (UDP)""", 'REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE', 3401)
 )
 
 if ($Check) {
@@ -69,7 +71,16 @@ if ($Check) {
         $row = Rows $db "SELECT ``Type``,``Target`` FROM ``CustomAction`` WHERE ``Action``='$($a[0])'" 2
         if ($row.Count -eq 0) { $missing += "CustomAction $($a[0])"; continue }
         if ($row[0][1] -ne $a[1]) { $missing += "CustomAction $($a[0]) has another command: $($row[0][1])" }
-        if ((Rows $db "SELECT ``Action`` FROM ``InstallExecuteSequence`` WHERE ``Action``='$($a[0])'" 1).Count -eq 0) { $missing += "InstallExecuteSequence $($a[0])" }
+        $seq = Rows $db "SELECT ``Sequence`` FROM ``InstallExecuteSequence`` WHERE ``Action``='$($a[0])'" 1
+        if ($seq.Count -eq 0) { $missing += "InstallExecuteSequence $($a[0])" }
+        elseif ($seq[0][0] -ne $a[3]) { $missing += "InstallExecuteSequence $($a[0]) is at $($seq[0][0]), expected $($a[3])" }
+    }
+    # SF-061: every one of the four sits strictly between InstallInitialize and InstallFinalize (error 2762 otherwise).
+    $first = [int](Rows $db "SELECT ``Sequence`` FROM ``InstallExecuteSequence`` WHERE ``Action``='InstallInitialize'" 1)[0][0]
+    $last = [int](Rows $db "SELECT ``Sequence`` FROM ``InstallExecuteSequence`` WHERE ``Action``='InstallFinalize'" 1)[0][0]
+    foreach ($a in $actions) {
+        $n = [int]$a[3]
+        if ($n -le $first -or $n -ge $last) { $missing += "$($a[0]) is at $n, outside InstallInitialize ($first) and InstallFinalize ($last): error 2762 on uninstall" }
     }
     foreach ($t in @(@('KsFirewallTcpAdd', 'protocol=TCP'), @('KsFirewallUdpAdd', 'protocol=UDP'))) {
         $cmd = ($actions | Where-Object { $_[0] -eq $t[0] })[1]
