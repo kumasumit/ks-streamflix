@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 env:
-  SOURCE_RUN: "47683173582"
+  SOURCE_RUN: "47690346035"
 
 jobs:
   diagnose:
@@ -29,7 +29,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download $env:SOURCE_RUN --repo $env:GITHUB_REPOSITORY -n windows -D msi
+          gh run download $env:SOURCE_RUN --repo $env:GITHUB_REPOSITORY -n dev-windows -D msi
           Get-ChildItem msi -Recurse -Filter *.msi | ForEach-Object { "$($_.FullName)  $($_.Length)" }
           New-Item -ItemType Directory -Force logs | Out-Null
 
@@ -123,5 +123,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: msi-uninstall-diagnostic
+          name: msi-uninstall-diagnostic-dev
           path: logs
