@@ -1,4 +1,5 @@
 # 2026-12-07
+- 1.8.2 released on every platform (`progress.md`); `issues.md`: SF-068 (`anAddressSentTwiceInARowConnectsOnce` timed out once in CI on macOS, passed on rerun).
 - `issues.md`: SF-061 (the server `.msi` could not be uninstalled: the firewall delete rows were scheduled before InstallInitialize, error 2762, msiexec 1603; 1.8.0 and 1.8.1 were never published; the rows moved to 3400/3401, `-Check` asserts the order, CI round-trips the production and the DEV `.msi`), and SF-062 to SF-067 (laptop findings A–D, the Mac pair file's stale address, and the ks-utility `release-verify` log item).
 - `issues.md`: SF-060 (a card poster fetch failed twice on the macOS release runner with “unreachable” and no cause: the error now keeps its cause and an image request that cannot connect is tried once more).
 
