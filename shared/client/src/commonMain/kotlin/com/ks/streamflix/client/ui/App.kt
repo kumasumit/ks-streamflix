@@ -664,7 +664,7 @@ private fun LibraryScreen(vm: AppViewModel, state: UiState, screen: Screen.Libra
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         BackRow(vm, libraryTitle(screen.library))
         if (state.libraryItems.isEmpty() && !state.busy) Muted(stringResource(Res.string.client_library_empty))
-        LazyVerticalGrid(GridCells.Adaptive(EPISODE_CARD_WIDTH), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(2.dp)) {
+        LazyVerticalGrid(GridCells.Adaptive(CARD_WIDTH), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(2.dp)) {
             if (screen.library.kind == LibraryKind.SHOWS) {
                 items(groupSeries(state.libraryItems), key = { it.episodes.first().id }) { series ->
                     val id = series.episodes.first().id

@@ -79,7 +79,9 @@ object DevSeeds {
         "shows" -> LibraryKind.SHOWS
         "photos" -> LibraryKind.PHOTOS
         "songs" -> LibraryKind.SONGS
-        else -> throw IllegalArgumentException("Seed library kind must be movies, shows, photos or songs, not $name")
+        "musicVideos" -> LibraryKind.MUSIC_VIDEOS
+        "documents" -> LibraryKind.DOCUMENTS
+        else -> throw IllegalArgumentException("Seed library kind must be movies, shows, photos, songs, musicVideos or documents, not $name")
     }
 
     /**
