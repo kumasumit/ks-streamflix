@@ -39,6 +39,7 @@ import com.ks.streamflix.client.plugin.ClientPlugin
 import com.ks.streamflix.client.plugin.InstalledPlugins
 import com.ks.streamflix.client.plugin.PluginPage
 import com.ks.streamflix.client.settings.LanguageChoice
+import com.ks.streamflix.client.settings.LayoutMode
 import com.ks.utility.theme.ThemeMode
 import com.ks.utility.theme.ThemePreference
 import com.ks.streamflix.client.settings.SavedServers
@@ -136,6 +137,8 @@ data class UiState(
     val language: LanguageChoice = LanguageChoice.System,
     /** The theme choice; System default follows the OS. */
     val theme: ThemeMode = ThemeMode.SYSTEM,
+    /** How library and series pages are laid out (grid of cards or list of rows). */
+    val layout: LayoutMode = LayoutMode.Grid,
     /** SF-047: counts the "Check for updates" menu items; Settings then scrolls to its last section (App updates), at any window size. */
     val settingsToUpdates: Int = 0,
     /** The item that had focus on each screen, so going back restores it (D-pad). */
@@ -187,7 +190,11 @@ class AppViewModel(
     /** The saved theme choice (per OS user: the settings store is). */
     private val themePreference = ThemePreference({ settings.getString(SettingKeys.THEME) }, { settings.putString(SettingKeys.THEME, it) })
     internal val _state = MutableStateFlow(
-        UiState(language = LanguageChoice.parse(settings.getString(SettingKeys.LANGUAGE)), theme = themePreference.mode),
+        UiState(
+            language = LanguageChoice.parse(settings.getString(SettingKeys.LANGUAGE)),
+            theme = themePreference.mode,
+            layout = LayoutMode.parse(settings.getString(SettingKeys.LAYOUT)),
+        ),
     )
     val state: StateFlow<UiState> = _state.asStateFlow()
     private val backStack = ArrayDeque<Screen>()
@@ -1204,6 +1211,12 @@ class AppViewModel(
     fun chooseTheme(mode: ThemeMode) {
         themePreference.set(mode)
         _state.update { it.copy(theme = mode) }
+    }
+
+    /** Switches library and series screens between grid and list, and saves the choice. */
+    fun chooseLayout(mode: LayoutMode) {
+        settings.putString(SettingKeys.LAYOUT, mode.saved)
+        _state.update { it.copy(layout = mode) }
     }
 
     fun openSettings() = show(Screen.Settings)

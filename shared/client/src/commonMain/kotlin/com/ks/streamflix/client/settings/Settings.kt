@@ -25,6 +25,15 @@ enum class LanguageChoice(val saved: String) {
     }
 }
 
+/** How libraries and series are shown: cards in a grid, or full-width rows in a list. */
+enum class LayoutMode(val saved: String) {
+    Grid("grid"), List("list");
+
+    companion object {
+        fun parse(saved: String?): LayoutMode = entries.firstOrNull { it.saved == saved } ?: Grid
+    }
+}
+
 /** The language to show: the choice, else the first supported system language ([preferred], BCP 47), else English. */
 fun resolveLanguage(choice: LanguageChoice, preferred: List<String>): String = when (choice) {
     LanguageChoice.English -> "en"
@@ -48,6 +57,8 @@ object SettingKeys {
     const val LANGUAGE = "language"
     /** The theme choice (ks-utility's `ThemeMode.storedValue`: system, light or dark). */
     const val THEME = "theme"
+    /** Library and series layout (`grid` or `list`). */
+    const val LAYOUT = "layout"
     const val AUTO_SKIP_INTRO = "skipIntroAutomatically"
     const val AUTO_PLAY_NEXT = "playNextAutomatically"
 
