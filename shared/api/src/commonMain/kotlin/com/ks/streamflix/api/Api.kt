@@ -26,6 +26,12 @@ object ApiV1 {
     /** Added to [LIBRARIES] by an app that shows songs libraries, as [WITH_PHOTOS] is for photos. */
     const val WITH_SONGS = "include=songs"
 
+    /** Added to [LIBRARIES] by an app that shows music video libraries. */
+    const val WITH_MUSIC_VIDEOS = "include=musicVideos"
+
+    /** Added to [LIBRARIES] by an app that shows documents and files libraries. */
+    const val WITH_DOCUMENTS = "include=documents"
+
     fun libraryScan(id: Long) = "$LIBRARIES/$id/scan"
     fun item(id: Long) = "$ITEMS/$id"
     fun stream(id: Long) = "$ITEMS/$id/stream"
@@ -85,6 +91,10 @@ enum class LibraryKind {
     @SerialName("photos") PHOTOS,
     /** Music: audio files and music videos. */
     @SerialName("songs") SONGS,
+    /** Dedicated music videos library. */
+    @SerialName("musicVideos") MUSIC_VIDEOS,
+    /** Documents and general files. */
+    @SerialName("documents") DOCUMENTS,
 }
 
 @Serializable
@@ -118,8 +128,10 @@ enum class ItemKind {
     @SerialName("video") VIDEO,
     /** An audio file in a Songs library. */
     @SerialName("song") SONG,
-    /** A music video in a Songs library. */
+    /** A music video in a Songs or Music Videos library. */
     @SerialName("musicVideo") MUSIC_VIDEO,
+    /** A document or general file in a Documents & Files library. */
+    @SerialName("document") DOCUMENT,
 }
 
 @Serializable

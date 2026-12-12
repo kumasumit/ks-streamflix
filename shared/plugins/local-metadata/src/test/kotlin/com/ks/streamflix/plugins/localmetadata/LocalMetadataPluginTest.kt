@@ -64,4 +64,38 @@ class LocalMetadataPluginTest {
             assertNull(s.send(DetailsApi.details(items.getValue("Sneaky").id)).body().decode<ItemDetails>().plot)
         }
     }
+
+    // issue: SF-070
+    @Test fun episodeThumbIsBackdropAndDoesNotOverrideSeriesPoster() {
+        val media = Files.createTempDirectory("sf-series-media")
+        val seriesDir = media.resolve("Slow Horses")
+        val seasonDir = seriesDir.resolve("Season 2")
+        Files.createDirectories(seasonDir)
+        Files.write(seasonDir.resolve("Slow Horses S02E01 - Last Stop.mkv"), ByteArray(100))
+        // 16:9 local episode thumb beside the video (e.g. saved by Jellyfin/Kodi)
+        jpeg(seasonDir.resolve("Slow Horses S02E01 - Last Stop-thumb.jpg"), 640, 360)
+
+        TestServer(plugins = listOf(LocalMetadataPlugin())).use { s ->
+            s.setupOwner()
+            val lib = runBlocking { s.server.ensureLibrary("TV Shows", LibraryKind.SHOWS, media.toString()).also { s.server.libraries.scan(it.id) } }
+            val ep = s.send("${ApiV1.ITEMS}?library=${lib.id}").body().decode<ItemList>().items.single()
+
+            // Without a series poster.jpg, POSTER is not satisfied by `<stem>-thumb.jpg` (so TMDB can provide the real series poster).
+            assertEquals(404, s.bytes(DetailsApi.image(ep.id, ImageKind.POSTER, 320)).statusCode())
+            // The local `<stem>-thumb.jpg` is served as BACKDROP (the 16:9 episode still).
+            val still = s.bytes(DetailsApi.image(ep.id, ImageKind.BACKDROP, 320))
+            assertEquals(200, still.statusCode())
+            val stillImg = ImageIO.read(ByteArrayInputStream(still.body()))
+            assertEquals(320, stillImg.width)
+            assertEquals(180, stillImg.height)
+
+            // When the series folder has poster.jpg, POSTER returns the series poster (2:3), not the episode thumb.
+            jpeg(seriesDir.resolve("poster.jpg"), 400, 600)
+            val poster = s.bytes(DetailsApi.image(ep.id, ImageKind.POSTER, 320))
+            assertEquals(200, poster.statusCode())
+            val posterImg = ImageIO.read(ByteArrayInputStream(poster.body()))
+            assertEquals(320, posterImg.width)
+            assertEquals(480, posterImg.height)
+        }
+    }
 }

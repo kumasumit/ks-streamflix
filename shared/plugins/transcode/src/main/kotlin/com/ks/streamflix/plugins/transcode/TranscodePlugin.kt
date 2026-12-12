@@ -147,8 +147,10 @@ class TranscodePlugin(
                     post("items/{id}/playback") {
                         val id = call.parameters["id"]?.toLongOrNull() ?: throw DomainException("item.error.notFound", DomainException.Kind.NOT_FOUND)
                         val item = call.visibleItem(context.core, id)
-                        // A photo's file is never converted or linked: it can say where it was taken.
-                        if (item.kind == com.ks.streamflix.api.ItemKind.PHOTO) throw DomainException("item.error.notFound", DomainException.Kind.NOT_FOUND)
+                        // A photo or document is never converted.
+                        if (item.kind == com.ks.streamflix.api.ItemKind.PHOTO || item.kind == com.ks.streamflix.api.ItemKind.DOCUMENT) {
+                            throw DomainException("item.error.notFound", DomainException.Kind.NOT_FOUND)
+                        }
                         val song = item.kind == com.ks.streamflix.api.ItemKind.SONG
                         // A song plays from its own file: every player of ours and the browsers read these formats,
                         // except ALAC, which a client that does not list it gets as AAC.

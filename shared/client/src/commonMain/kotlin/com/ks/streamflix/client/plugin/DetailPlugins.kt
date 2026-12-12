@@ -81,6 +81,11 @@ class MetadataPlugin : ClientPlugin {
                 client.image(item.id, ImageKind.POSTER, width)?.let { runCatching { it.decodeToImageBitmap() }.getOrNull() }
             }
         }
+        context.addCardBackdrop { client, item, width ->
+            ImageCache.get("${client.cacheKey}|${item.id}|backdrop|$width") {
+                client.image(item.id, ImageKind.BACKDROP, width)?.let { runCatching { it.decodeToImageBitmap() }.getOrNull() }
+            }
+        }
         context.addDetailSection(object : DetailSection {
             var details by mutableStateOf<ItemDetails?>(null)
 

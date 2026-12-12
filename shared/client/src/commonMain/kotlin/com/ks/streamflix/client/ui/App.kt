@@ -33,6 +33,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -121,12 +122,16 @@ import com.ks.streamflix.client.resources.client_connect_submit
 import com.ks.streamflix.client.resources.client_field_name
 import com.ks.streamflix.client.resources.client_field_password
 import com.ks.streamflix.client.resources.client_home_empty
+import com.ks.streamflix.client.resources.client_home_my_media
 import com.ks.streamflix.client.resources.client_home_see_all
+import com.ks.streamflix.client.resources.client_library_kind_documents
 import com.ks.streamflix.client.resources.client_library_kind_movies
+import com.ks.streamflix.client.resources.client_library_kind_music_videos
 import com.ks.streamflix.client.resources.client_library_kind_photos
 import com.ks.streamflix.client.resources.client_library_kind_shows
 import com.ks.streamflix.client.resources.client_library_kind_songs
 import com.ks.streamflix.client.resources.client_item_episode
+import com.ks.streamflix.client.resources.client_item_open_file
 import com.ks.streamflix.client.resources.client_item_play
 import com.ks.streamflix.client.resources.client_item_resume
 import com.ks.streamflix.client.resources.client_item_start_over
@@ -198,6 +203,9 @@ import org.jetbrains.compose.resources.stringResource
 /** Loads the picture for an item's card at a width in pixels (from the plugins); null shows the initial. */
 val LocalCardImage = staticCompositionLocalOf<suspend (Item, Int) -> ImageBitmap?> { { _, _ -> null } }
 
+/** Loads a 16:9 still/backdrop for an episode card at a width in pixels (from the plugins); null falls back to [LocalCardImage]. */
+val LocalCardBackdrop = staticCompositionLocalOf<suspend (Item, Int) -> ImageBitmap?> { { _, _ -> null } }
+
 /**
  * What the player is asked to play, as it changes. A player that goes on while the app is hidden
  * (songs on the phone) reads it here: the screen is not drawn again until the app is back.
@@ -214,7 +222,11 @@ fun StreamflixApp(vm: AppViewModel, header: @Composable () -> Unit = {}) {
             val c = vm.client
             if (c == null) null else vm.plugins.cardImages.firstNotNullOfOrNull { runCatching { it(c, item, width) }.getOrNull() }
         }
-        CompositionLocalProvider(LocalCardImage provides cardImage) {
+        val cardBackdrop: suspend (Item, Int) -> ImageBitmap? = { item, width ->
+            val c = vm.client
+            if (c == null) null else vm.plugins.cardBackdrops.firstNotNullOfOrNull { runCatching { it(c, item, width) }.getOrNull() }
+        }
+        CompositionLocalProvider(LocalCardImage provides cardImage, LocalCardBackdrop provides cardBackdrop) {
         StreamflixTheme(host.isTv, state.theme) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 val screen = state.screen
@@ -488,18 +500,23 @@ internal fun HomeScreen(vm: AppViewModel, state: UiState) {
     // The first card is known only once every section has loaded (the libraries often arrive first).
     var focusTaken by remember { mutableStateOf(false) }
     var sectionsLoaded by remember(state.homeVersion) { mutableStateOf(0) }
-    val firstCard = if (sectionsLoaded < vm.plugins.homeSections.size) null
-        else vm.plugins.homeSections.firstNotNullOfOrNull { it.items.firstOrNull() }?.id
-            ?: state.rows.firstOrNull { it.items.isNotEmpty() }?.let { row ->
-                // A series library shows series: its first card stands for the first series' first episode.
-                if (row.library.kind == LibraryKind.SHOWS) groupSeries(row.items).first().episodes.first().id else row.items.first().id
-            }
+    val initialRow = when {
+        sectionsLoaded < vm.plugins.homeSections.size -> null
+        vm.plugins.homeSections.any { it.items.isNotEmpty() } -> vm.plugins.homeSections.indexOfFirst { it.items.isNotEmpty() }.toLong()
+        state.rows.isNotEmpty() -> MY_MEDIA_ROW
+        else -> null
+    }
+    val initialCard = when {
+        initialRow == null -> null
+        initialRow == MY_MEDIA_ROW -> state.rows.firstOrNull()?.library?.id
+        else -> vm.plugins.homeSections[initialRow.toInt()].items.firstOrNull()?.id
+    }
     // An item can be in two rows (Continue watching and its library), so the row is remembered too.
     val lastRow = state.lastFocused[HOME_ROW]
     fun restoreIn(row: Long): Long? = when {
         !vm.host.isTv || focusTaken -> null
         lastRow != null -> if (lastRow == row) state.lastFocused["home"] else null
-        else -> firstCard
+        else -> if (initialRow == row) initialCard else null
     }
     fun open(row: Long, item: Item) {
         vm.rememberFocus("home", item.id)
@@ -511,12 +528,17 @@ internal fun HomeScreen(vm: AppViewModel, state: UiState) {
     // Back on this screen, the row left behind is scrolled to: a row off screen cannot take the focus.
     LaunchedEffect(state.rows.size, sectionsLoaded) {
         if (!vm.host.isTv || focusTaken || lastRow == null) return@LaunchedEffect
+        val myMediaOffset = if (state.rows.isNotEmpty()) 1 else 0
         val sections = vm.plugins.homeSections.size
-        // Items before the library rows: the heading, the sections, and the note shown when there are no rows.
-        val index = if (lastRow < LIBRARY_ROWS) 1 + lastRow.toInt() else {
-            val at = state.rows.indexOfFirst { LIBRARY_ROWS + it.library.id == lastRow }
-            if (at < 0) return@LaunchedEffect
-            1 + sections + at
+        // Items before the library rows: the heading, My Media (when libraries exist), and the plugin sections.
+        val index = when {
+            lastRow == MY_MEDIA_ROW -> 1
+            lastRow < LIBRARY_ROWS -> 1 + myMediaOffset + lastRow.toInt()
+            else -> {
+                val at = state.rows.indexOfFirst { LIBRARY_ROWS + it.library.id == lastRow }
+                if (at < 0) return@LaunchedEffect
+                1 + myMediaOffset + sections + at
+            }
         }
         if (list.layoutInfo.visibleItemsInfo.none { it.index == index }) list.scrollToItem(index)
     }
@@ -546,6 +568,18 @@ internal fun HomeScreen(vm: AppViewModel, state: UiState) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Heading(state.serverName ?: "KS StreamFlix", Modifier.weight(1f), maxLines = 1)
                         buttons()
+                    }
+                }
+            }
+        }
+        if (state.rows.isNotEmpty()) {
+            item(key = "my-media") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(Res.string.client_home_my_media), style = MaterialTheme.typography.titleMedium)
+                    MyMediaRow(state.rows, restoreIn(MY_MEDIA_ROW), onFocused) { library ->
+                        vm.rememberFocus("home", library.id)
+                        vm.rememberFocus(HOME_ROW, MY_MEDIA_ROW)
+                        vm.openLibrary(library)
                     }
                 }
             }
@@ -603,8 +637,9 @@ internal fun HomeScreen(vm: AppViewModel, state: UiState) {
     }
 }
 
-/** Which home row a card was opened from: the plugins' sections by index, libraries after [LIBRARY_ROWS]. */
+/** Which home row a card was opened from: My Media, plugins' sections by index, libraries after [LIBRARY_ROWS]. */
 private const val HOME_ROW = "home-row"
+private const val MY_MEDIA_ROW = -1L
 private const val LIBRARY_ROWS = 1_000_000L
 /** In place of an item's ID: the row's "See all" had the focus. */
 private const val SEE_ALL = -1L
@@ -616,7 +651,10 @@ private const val SEE_ALL = -1L
 @Composable
 fun ItemRow(items: List<Item>, restoreId: Long?, onFocused: () -> Unit = {}, open: (Item) -> Unit) {
     LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(2.dp)) {
-        items(items, key = { it.id }) { item -> ItemCard(item, Modifier.width(CARD_WIDTH), focus = item.id == restoreId, onFocused = onFocused) { open(item) } }
+        items(items, key = { it.id }) { item ->
+            val width = if (item.kind == ItemKind.EPISODE) EPISODE_CARD_WIDTH else CARD_WIDTH
+            ItemCard(item, Modifier.width(width), focus = item.id == restoreId, onFocused = onFocused) { open(item) }
+        }
     }
 }
 
@@ -626,7 +664,7 @@ private fun LibraryScreen(vm: AppViewModel, state: UiState, screen: Screen.Libra
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         BackRow(vm, libraryTitle(screen.library))
         if (state.libraryItems.isEmpty() && !state.busy) Muted(stringResource(Res.string.client_library_empty))
-        LazyVerticalGrid(GridCells.Adaptive(CARD_WIDTH), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(2.dp)) {
+        LazyVerticalGrid(GridCells.Adaptive(EPISODE_CARD_WIDTH), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(2.dp)) {
             if (screen.library.kind == LibraryKind.SHOWS) {
                 items(groupSeries(state.libraryItems), key = { it.episodes.first().id }) { series ->
                     val id = series.episodes.first().id
@@ -652,7 +690,7 @@ private fun SeriesScreen(vm: AppViewModel, state: UiState, screen: Screen.Series
         if (episodes.isEmpty() && !state.busy) Muted(stringResource(Res.string.client_library_empty))
         // The remote starts on the episode last opened, else the first one.
         val focused = state.lastFocused[key]?.takeIf { id -> episodes.any { it.id == id } } ?: episodes.firstOrNull()?.id
-        LazyVerticalGrid(GridCells.Adaptive(CARD_WIDTH), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(2.dp)) {
+        LazyVerticalGrid(GridCells.Adaptive(EPISODE_CARD_WIDTH), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(2.dp)) {
             episodes.groupBy { it.season ?: 0 }.forEach { (season, inSeason) ->
                 item(key = "season-$season", span = { GridItemSpan(maxLineSpan) }) {
                     Text(stringResource(Res.string.client_series_season, season.toString()), style = MaterialTheme.typography.titleMedium)
@@ -687,7 +725,9 @@ internal fun DetailScreen(vm: AppViewModel, state: UiState, item: Item) {
         // buttons that do not fit go to the next line: none is cut off at the side.
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val resume = state.resumeMs
-            if (resume != null) {
+            if (item.kind == ItemKind.DOCUMENT) {
+                PrimaryButton(stringResource(Res.string.client_item_open_file), Modifier.focusRequester(play), enabled = !state.offline) { vm.play(item, 0) }
+            } else if (resume != null) {
                 PrimaryButton(stringResource(Res.string.client_item_resume, formatTime(resume)), Modifier.focusRequester(play), enabled = !state.offline) { vm.play(item, resume) }
                 OutlinedButton(onClick = { vm.play(item, 0) }, enabled = !state.offline, modifier = Modifier.focusRing(PillShape)) { Text(stringResource(Res.string.client_item_start_over)) }
             } else {
@@ -698,7 +738,7 @@ internal fun DetailScreen(vm: AppViewModel, state: UiState, item: Item) {
                 EpisodeStep(stringResource(Res.string.client_item_previous_episode), state.previousEpisode) { stepping = true; vm.openEpisode(it) }
                 EpisodeStep(stringResource(Res.string.client_item_next_episode), state.nextEpisode) { stepping = true; vm.openEpisode(it) }
             }
-            state.watched?.let { watched ->
+            if (item.kind != ItemKind.DOCUMENT) state.watched?.let { watched ->
                 OutlinedButton(
                     onClick = { vm.setWatched(item, !watched) },
                     modifier = Modifier.focusRing(PillShape).semantics { role = Role.Checkbox; toggleableState = ToggleableState(watched) },
@@ -869,27 +909,88 @@ fun ChoiceButton(label: String, selected: Boolean, modifier: Modifier = Modifier
 
 private const val POSTER_RETRY_MILLIS = 8_000L
 
-/** One width and one picture shape (a poster's, 2:3) for every card, with or without a picture. */
+/** Poster cards (movies, series) use 2:3 portrait artwork; episode stills use 16:9; songs, photos and files use 1:1. */
 internal val CARD_WIDTH = 168.dp
-private val CARD_PICTURE_WIDTH = 144.dp
-private val CARD_PICTURE_HEIGHT = 144.dp
+internal val EPISODE_CARD_WIDTH = 240.dp
+internal val MY_MEDIA_CARD_WIDTH = 200.dp
+private const val POSTER_ASPECT = 2f / 3f
+private const val EPISODE_ASPECT = 16f / 9f
+private const val SQUARE_ASPECT = 1f
+private val CARD_PICTURE_WIDTH = 160.dp
+private val EPISODE_PICTURE_WIDTH = 240.dp
 private val PosterShape = RoundedCornerShape(20.dp)
 private val PictureShape = RoundedCornerShape(14.dp)
 
 @Composable
+private fun MyMediaRow(rows: List<LibraryRow>, restoreId: Long?, onFocused: () -> Unit, open: (Library) -> Unit) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(2.dp)) {
+        items(rows, key = { it.library.id }) { row ->
+            MyMediaCard(row, Modifier.width(MY_MEDIA_CARD_WIDTH), focus = row.library.id == restoreId, onFocused = onFocused) { open(row.library) }
+        }
+    }
+}
+
+/** One library in "My Media": its name, its type, and a preview from its first item when it has one. */
+@Composable
+private fun MyMediaCard(row: LibraryRow, modifier: Modifier = Modifier, focus: Boolean = false, onFocused: () -> Unit = {}, onClick: () -> Unit) {
+    val requester = remember { FocusRequester() }
+    var focused by remember { mutableStateOf(false) }
+    val title = libraryTitle(row.library)
+    val kindLabel = libraryKindLabel(row.library.kind)
+    val preview = row.items.firstOrNull { it.kind != ItemKind.DOCUMENT }
+    Column(
+        modifier
+            .focusRequester(requester)
+            .onFocusChanged { focused = it.isFocused; if (it.isFocused) onFocused() }
+            .border(if (focused) 2.dp else 1.dp, if (focused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, PosterShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant, PosterShape)
+            .clip(PosterShape)
+            .clickable(onClick = onClick)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        val loadPoster = LocalCardImage.current
+        val loadBackdrop = LocalCardBackdrop.current
+        val widthPx = with(LocalDensity.current) { EPISODE_PICTURE_WIDTH.roundToPx() }
+        val image by produceState<ImageBitmap?>(null, preview?.id) {
+            if (preview != null) {
+                value = loadBackdrop(preview, widthPx) ?: loadPoster(preview, widthPx)
+            }
+        }
+        Box(Modifier.fillMaxWidth().aspectRatio(EPISODE_ASPECT).clip(PictureShape).background(MaterialTheme.colorScheme.secondary), contentAlignment = Alignment.Center) {
+            val bitmap = image
+            if (bitmap != null) Image(bitmap, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            else Text(title.take(1).uppercase(), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(kindLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+    LaunchedEffect(focus) { if (focus) runCatching { requester.requestFocus() } }
+}
+
+@Composable
 fun ItemCard(item: Item, modifier: Modifier = Modifier, focus: Boolean = false, onFocused: () -> Unit = {}, onClick: () -> Unit) {
+    val aspect = when (item.kind) {
+        ItemKind.MOVIE -> POSTER_ASPECT
+        ItemKind.EPISODE -> EPISODE_ASPECT
+        ItemKind.PHOTO, ItemKind.VIDEO, ItemKind.SONG, ItemKind.MUSIC_VIDEO, ItemKind.DOCUMENT -> SQUARE_ASPECT
+    }
     PosterCard(
         item, (item.series ?: item.title), displayTitle(item),
         if (item.available) subtitle(item) else stringResource(Res.string.client_item_unavailable),
-        modifier, focus, onFocused, onClick,
+        modifier, focus, onFocused, aspectRatio = aspect, preferBackdrop = item.kind == ItemKind.EPISODE, onClick = onClick,
     )
 }
 
-/** A series: its first episode's picture, its name and how many episodes it has. */
+/** A series: its first episode's poster, its name and how many episodes it has. */
 @Composable
 private fun SeriesCard(series: SeriesGroup, modifier: Modifier = Modifier, focus: Boolean = false, onFocused: () -> Unit = {}, onClick: () -> Unit) {
     val count = series.episodes.size
-    PosterCard(series.episodes.first(), series.name, series.name, pluralStringResource(Res.plurals.client_series_episodes, count, count.toString()), modifier, focus, onFocused, onClick)
+    PosterCard(
+        series.episodes.first(), series.name, series.name,
+        pluralStringResource(Res.plurals.client_series_episodes, count, count.toString()),
+        modifier, focus, onFocused, aspectRatio = POSTER_ASPECT, preferBackdrop = false, onClick = onClick,
+    )
 }
 
 @Composable
@@ -902,7 +1003,18 @@ private fun SeriesRow(series: List<SeriesGroup>, restoreId: Long?, onFocused: ()
 }
 
 @Composable
-private fun PosterCard(picture: Item, initial: String, title: String, detail: String, modifier: Modifier, focus: Boolean, onFocused: () -> Unit, onClick: () -> Unit) {
+private fun PosterCard(
+    picture: Item,
+    initial: String,
+    title: String,
+    detail: String,
+    modifier: Modifier,
+    focus: Boolean,
+    onFocused: () -> Unit,
+    aspectRatio: Float = POSTER_ASPECT,
+    preferBackdrop: Boolean = false,
+    onClick: () -> Unit,
+) {
     val requester = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
     Column(
@@ -916,15 +1028,18 @@ private fun PosterCard(picture: Item, initial: String, title: String, detail: St
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        // The poster from the metadata plugins, loaded at the card's size; the initial until then, or without one.
-        val load = LocalCardImage.current
-        val widthPx = with(LocalDensity.current) { CARD_PICTURE_WIDTH.roundToPx() }
-        val poster by produceState<ImageBitmap?>(null, picture.id) {
-            value = load(picture, widthPx)
+        // The poster (or episode still) from the metadata plugins, loaded at the card's size; the initial until then, or without one.
+        val loadPoster = LocalCardImage.current
+        val loadBackdrop = LocalCardBackdrop.current
+        val widthPx = with(LocalDensity.current) { (if (preferBackdrop) EPISODE_PICTURE_WIDTH else CARD_PICTURE_WIDTH).roundToPx() }
+        val poster by produceState<ImageBitmap?>(null, picture.id, preferBackdrop) {
+            suspend fun fetch(): ImageBitmap? =
+                if (preferBackdrop) loadBackdrop(picture, widthPx) ?: loadPoster(picture, widthPx) else loadPoster(picture, widthPx)
+            value = fetch()
             // Asked once more: a first picture can take the server longer than a request waits.
-            if (value == null) { delay(POSTER_RETRY_MILLIS); value = load(picture, widthPx) }
+            if (value == null) { delay(POSTER_RETRY_MILLIS); value = fetch() }
         }
-        Box(Modifier.fillMaxWidth().height(CARD_PICTURE_HEIGHT).clip(PictureShape).background(MaterialTheme.colorScheme.secondary), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().aspectRatio(aspectRatio).clip(PictureShape).background(MaterialTheme.colorScheme.secondary), contentAlignment = Alignment.Center) {
             val image = poster
             if (image != null) Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             else Text(initial.take(1).uppercase(), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1032,13 +1147,13 @@ fun episodeLabel(season: Int?, episode: Int?): String? = listOfNotNull(season?.l
 fun displayTitle(item: Item): String = when (item.kind) {
     ItemKind.MOVIE -> item.title
     ItemKind.EPISODE -> episodeLabel(item.season, item.episode)?.let { "$it · ${item.title}" } ?: item.title
-    ItemKind.PHOTO, ItemKind.VIDEO, ItemKind.SONG, ItemKind.MUSIC_VIDEO -> item.title
+    ItemKind.PHOTO, ItemKind.VIDEO, ItemKind.SONG, ItemKind.MUSIC_VIDEO, ItemKind.DOCUMENT -> item.title
 }
 
 private fun subtitle(item: Item): String = when (item.kind) {
     ItemKind.MOVIE -> item.year?.toString() ?: item.container.uppercase()
     ItemKind.EPISODE -> item.series.orEmpty()
-    ItemKind.PHOTO, ItemKind.SONG -> item.container.uppercase()
+    ItemKind.PHOTO, ItemKind.SONG, ItemKind.DOCUMENT -> item.container.uppercase()
     ItemKind.VIDEO, ItemKind.MUSIC_VIDEO -> "▶ " + item.container.uppercase()
 }
 
@@ -1058,9 +1173,21 @@ internal fun formatSize(bytes: Long): String = when {
 }
 
 
+@Composable
+internal fun libraryKindLabel(kind: LibraryKind): String = stringResource(
+    when (kind) {
+        LibraryKind.MOVIES -> Res.string.client_library_kind_movies
+        LibraryKind.SHOWS -> Res.string.client_library_kind_shows
+        LibraryKind.PHOTOS -> Res.string.client_library_kind_photos
+        LibraryKind.SONGS -> Res.string.client_library_kind_songs
+        LibraryKind.MUSIC_VIDEOS -> Res.string.client_library_kind_music_videos
+        LibraryKind.DOCUMENTS -> Res.string.client_library_kind_documents
+    },
+)
+
 /**
  * A library's title on the screen (SF-028): a library still called by the kind's plain English name ("Movies", "TV Shows",
- * "Songs", "Photos", as the server names it first) shows in the app's language; a name the owner typed is shown as typed.
+ * "Songs", "Photos", "Music Videos", "Documents & Files") shows in the app's language; a name the owner typed is shown as typed.
  */
 @Composable
 internal fun libraryTitle(library: Library): String {
@@ -1070,6 +1197,8 @@ internal fun libraryTitle(library: Library): String {
         LibraryKind.SHOWS -> if (name.equals("TV Shows", true) || name.equals("Shows", true)) Res.string.client_library_kind_shows else null
         LibraryKind.SONGS -> if (name.equals("Songs", true) || name.equals("Music", true)) Res.string.client_library_kind_songs else null
         LibraryKind.PHOTOS -> if (name.equals("Photos", true)) Res.string.client_library_kind_photos else null
+        LibraryKind.MUSIC_VIDEOS -> if (name.equals("Music Videos", true)) Res.string.client_library_kind_music_videos else null
+        LibraryKind.DOCUMENTS -> if (name.equals("Documents", true) || name.equals("Files", true) || name.equals("Documents & Files", true)) Res.string.client_library_kind_documents else null
     }
     return translated?.let { stringResource(it) } ?: library.name
 }

@@ -34,6 +34,11 @@ class FramePostersPluginTest {
         val made = Files.getLastModifiedTime(poster)
         assertEquals(poster, plugin.poster(video, dir.resolve("data")))
         assertEquals(made, Files.getLastModifiedTime(poster), "kept, not made again")
+
+        // issue: SF-071
+        val still = assertNotNull(plugin.still(video, dir.resolve("data")))
+        val stillImg = ImageIO.read(still.toFile())
+        assertEquals(320 to 180, stillImg.width to stillImg.height, "episode still shaped 16:9")
     }
 
     @Test fun aFileThatIsNoVideoHasNoPoster() = runBlocking {

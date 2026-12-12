@@ -162,7 +162,8 @@ class StreamflixClient(
         token = null
         profileSession = null
     }
-    suspend fun libraries(): List<Library> = get<LibraryList>("${ApiV1.LIBRARIES}?${ApiV1.WITH_PHOTOS}&${ApiV1.WITH_SONGS}").libraries
+    suspend fun libraries(): List<Library> =
+        get<LibraryList>("${ApiV1.LIBRARIES}?${ApiV1.WITH_PHOTOS}&${ApiV1.WITH_SONGS}&${ApiV1.WITH_MUSIC_VIDEOS}&${ApiV1.WITH_DOCUMENTS}").libraries
 
     // Pairing (specs/plan-phase1-security.md): the two J-PAKE steps; the crypto is the platform's.
     suspend fun pairStart(body: com.ks.streamflix.api.PairStart): com.ks.streamflix.api.PairStarted =

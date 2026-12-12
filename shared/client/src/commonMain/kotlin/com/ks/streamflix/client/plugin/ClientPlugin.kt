@@ -104,6 +104,7 @@ class ClientPluginContext internal constructor(val host: PlatformHost) {
     internal val playbackListeners = mutableListOf<PlaybackListener>()
     internal val resumeProviders = mutableListOf<suspend (StreamflixClient, Item) -> Long?>()
     internal val cardImages = mutableListOf<suspend (StreamflixClient, Item, Int) -> ImageBitmap?>()
+    internal val cardBackdrops = mutableListOf<suspend (StreamflixClient, Item, Int) -> ImageBitmap?>()
     internal val detailSections = mutableListOf<DetailSection>()
     internal val playDecorators = mutableListOf<suspend (StreamflixClient, Item, PlayRequest) -> PlayRequest>()
     internal val settingsSections = mutableListOf<@Composable () -> Unit>()
@@ -135,6 +136,9 @@ class ClientPluginContext internal constructor(val host: PlatformHost) {
 
     /** The picture on an item's card, [width] pixels wide; the first non-null answer wins. */
     fun addCardImage(provider: suspend (client: StreamflixClient, item: Item, width: Int) -> ImageBitmap?) { cardImages += provider }
+
+    /** The landscape still/backdrop on an episode card, [width] pixels wide; the first non-null answer wins. */
+    fun addCardBackdrop(provider: suspend (client: StreamflixClient, item: Item, width: Int) -> ImageBitmap?) { cardBackdrops += provider }
 
     fun addDetailSection(section: DetailSection) { detailSections += section }
 
@@ -173,6 +177,7 @@ class InstalledPlugins(
     val serverListeners: List<ServerListener> = emptyList(),
     val searchPage: (() -> PluginPage)? = null,
     val showsVersion: Boolean = false,
+    val cardBackdrops: List<suspend (StreamflixClient, Item, Int) -> ImageBitmap?> = emptyList(),
 ) {
     companion object {
         fun install(plugins: List<ClientPlugin>, host: PlatformHost): InstalledPlugins {
@@ -184,7 +189,7 @@ class InstalledPlugins(
                 context.homeSections, context.itemActions, context.watched, context.playbackListeners, context.resumeProviders,
                 context.cardImages, context.detailSections, context.playDecorators, context.settingsSections,
                 context.libraryPages, context.itemPages, context.signOutListeners, context.serverListeners,
-                context.searchPage, context.showsVersion,
+                context.searchPage, context.showsVersion, context.cardBackdrops,
             )
         }
     }

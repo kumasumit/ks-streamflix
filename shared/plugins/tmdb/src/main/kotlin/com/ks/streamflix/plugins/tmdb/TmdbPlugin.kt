@@ -80,8 +80,9 @@ import kotlin.io.path.writeText
  * a folder or file name (`Name [tmdbid-12345]`), or the "Fix match" page, which wins over it.
  */
 class TmdbPlugin(
-    private val apiBase: String = "https://api.themoviedb.org/3",
+    private val apiBase: String = DEFAULT_API_BASE,
     private val imageBase: String = "https://image.tmdb.org/t/p",
+    private val fallbackApiBase: String? = if (apiBase == DEFAULT_API_BASE) FALLBACK_API_BASE else null,
     private val audioLanguages: suspend (Path) -> List<String> = ffmpegLanguages(Ffmpeg.locate()),
 ) : ServerPlugin {
     override val id = "tmdb"
@@ -90,15 +91,21 @@ class TmdbPlugin(
     private data class Settings(val enabled: Boolean = false, val apiKey: String? = null, val language: String = "en-US")
 
     @Serializable
-    private data class Found(val details: PartialDetails? = null, val poster: String? = null, val backdrop: String? = null)
+    private data class Found(val details: PartialDetails? = null, val poster: String? = null, val backdrop: String? = null) {
+        val isEmpty: Boolean get() = details == null && poster == null && backdrop == null
+    }
 
     /** The titles the owner chose on the "Fix match" page: [Title.key] to TMDB id. */
     @Serializable
     private data class Matches(val ids: Map<String, Long> = emptyMap())
 
     private val KEEP_MILLIS = 180L * 24 * 60 * 60 * 1000
+    private val MISS_KEEP_MILLIS = 24L * 60 * 60 * 1000
 
-    private val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build()
+    private val http = HttpClient.newBuilder()
+        .connectTimeout(Duration.ofSeconds(10))
+        .followRedirects(HttpClient.Redirect.NORMAL)
+        .build()
     private val lock = Mutex()
 
     private fun settingsIn(file: Path) = runCatching { ApiV1.json.decodeFromString<Settings>(file.readText()) }.getOrNull()
@@ -151,6 +158,7 @@ class TmdbPlugin(
         fun save(s: Settings) {
             write(s)
             load()
+            clearEmptyCache(dir)
         }
         // Moved into the store at the start, not at the first look-up.
         load()
@@ -256,18 +264,37 @@ class TmdbPlugin(
         // The owner's choice on the "Fix match" page, else the id in a folder or file name.
         val id = matches(dir).ids[title.key] ?: NameParser.tmdbId(segments)
         val query = when (item.kind) {
-            ItemKind.MOVIE -> "movie|${item.title}|${item.year}"
-            // "3": answers from before the folder's year and further result pages are looked up again.
-            ItemKind.EPISODE -> "episode3|${item.series}|${title.year}|${item.season}|${item.episode}"
-            ItemKind.PHOTO, ItemKind.VIDEO, ItemKind.SONG, ItemKind.MUSIC_VIDEO -> return null
+            // "2" / "4": answers cached before the api.tmdb.org switch and error-cache fix are looked up again.
+            ItemKind.MOVIE -> "movie2|${item.title}|${item.year}"
+            ItemKind.EPISODE -> "episode4|${item.series}|${title.year}|${item.season}|${item.episode}"
+            ItemKind.PHOTO, ItemKind.VIDEO, ItemKind.SONG, ItemKind.MUSIC_VIDEO, ItemKind.DOCUMENT -> return null
         } + "|${settings.language}" + (id?.let { "|id=$it" } ?: "")
         val cache = dir.resolve("cache/${sha(query)}.json")
-        if (fresh(cache)) return runCatching { ApiV1.json.decodeFromString<Found>(cache.readText()) }.getOrNull()
+        cached(cache)?.let { return it }
         return lock.withLock {
-            if (fresh(cache)) return@withLock runCatching { ApiV1.json.decodeFromString<Found>(cache.readText()) }.getOrNull()
+            cached(cache)?.let { return@withLock it }
             val found = runCatching { fetch(item, file, title, id, key, settings.language) }.getOrNull() ?: return@withLock null
             cache.writeText(ApiV1.json.encodeToString(found))
             found
+        }
+    }
+
+    private fun cached(file: Path): Found? {
+        if (!file.isRegularFile()) return null
+        val found = runCatching { ApiV1.json.decodeFromString<Found>(file.readText()) }.getOrNull() ?: return null
+        return if (fresh(file, if (found.isEmpty) MISS_KEEP_MILLIS else KEEP_MILLIS)) found else null
+    }
+
+    private fun clearEmptyCache(dir: Path) {
+        val cacheDir = dir.resolve("cache")
+        if (!Files.isDirectory(cacheDir)) return
+        runCatching {
+            Files.list(cacheDir).use { files ->
+                files.filter { it.isRegularFile() && it.fileName.toString().endsWith(".json") }.forEach { file ->
+                    val found = runCatching { ApiV1.json.decodeFromString<Found>(file.readText()) }.getOrNull()
+                    if (found == null || found.isEmpty) runCatching { Files.deleteIfExists(file) }
+                }
+            }
         }
     }
 
@@ -281,14 +308,19 @@ class TmdbPlugin(
                     hit.str("poster_path"), hit.str("backdrop_path"),
                 )
             }
-            ItemKind.PHOTO, ItemKind.VIDEO, ItemKind.SONG, ItemKind.MUSIC_VIDEO -> Found()
+            ItemKind.PHOTO, ItemKind.VIDEO, ItemKind.SONG, ItemKind.MUSIC_VIDEO, ItemKind.DOCUMENT -> Found()
             ItemKind.EPISODE -> {
                 val show = (if (id != null) get("/tv/$id?language=$language", key) else findShow(title, file, key, language))
                     ?: return@withContext Found()
                 val showId = (show["id"] as? JsonPrimitive)?.longOrNull ?: return@withContext Found()
                 val ep = if (item.season != null && item.episode != null) get("/tv/$showId/season/${item.season}/episode/${item.episode}?language=$language", key) else null
                 Found(
-                    PartialDetails(ep?.str("name"), ep?.str("overview")?.ifEmpty { null } ?: show.str("overview")?.ifEmpty { null }, emptyList(), ep?.num("vote_average")?.takeIf { it > 0 }),
+                    PartialDetails(
+                        ep?.str("name"),
+                        ep?.str("overview")?.ifEmpty { null } ?: show.str("overview")?.ifEmpty { null },
+                        emptyList(),
+                        ep?.num("vote_average")?.takeIf { it > 0 } ?: show.num("vote_average")?.takeIf { it > 0 },
+                    ),
                     show.str("poster_path"), ep?.str("still_path") ?: show.str("backdrop_path"),
                 )
             }
@@ -339,15 +371,33 @@ class TmdbPlugin(
         return found.values.sortedWith(compareBy({ it.first.name.lowercase() }, { it.first.year }))
     }
 
-    /** A GET to TMDB. A v4 read token (long, with dots) goes in the header; a v3 key in the query. */
+    /**
+     * A GET to TMDB. A v4 read token (long, with dots) goes in the header; a v3 key in the query.
+     * Tries [fallbackApiBase] on network failure (some ISPs reset connections to one TMDB host).
+     * Returns null only on 404; throws on other HTTP errors so transient/auth failures are never cached.
+     */
     private fun get(path: String, key: String): JsonObject? {
         val bearer = key.length > 40 && '.' in key
-        val url = apiBase + path + if (bearer) "" else "&api_key=${URLEncoder.encode(key, Charsets.UTF_8)}"
-        val request = HttpRequest.newBuilder(URI(url)).timeout(Duration.ofSeconds(15)).header("Accept", "application/json")
-            .apply { if (bearer) header("Authorization", "Bearer $key") }.GET().build()
-        val response = http.send(request, HttpResponse.BodyHandlers.ofString())
-        if (response.statusCode() != 200) return null
-        return ApiV1.json.parseToJsonElement(response.body()).jsonObject
+        val suffix = if (bearer) "" else "&api_key=${URLEncoder.encode(key, Charsets.UTF_8)}"
+        val bases = listOfNotNull(apiBase, fallbackApiBase)
+        var lastError: java.io.IOException? = null
+        for (base in bases) {
+            val request = HttpRequest.newBuilder(URI(base + path + suffix))
+                .timeout(Duration.ofSeconds(15))
+                .header("Accept", "application/json")
+                .apply { if (bearer) header("Authorization", "Bearer $key") }
+                .GET().build()
+            val response = try {
+                http.send(request, HttpResponse.BodyHandlers.ofString())
+            } catch (e: java.io.IOException) {
+                lastError = e
+                continue
+            }
+            if (response.statusCode() == 404) return null
+            if (response.statusCode() != 200) throw java.io.IOException("TMDB HTTP ${response.statusCode()}")
+            return ApiV1.json.parseToJsonElement(response.body()).jsonObject
+        }
+        throw lastError ?: java.io.IOException("TMDB unreachable")
     }
 
     private fun download(path: String, size: String, dir: Path): Path? {
@@ -362,8 +412,8 @@ class TmdbPlugin(
     }
 
     /** TMDB's terms allow keeping its data for six months; older files are fetched again. */
-    private fun fresh(file: Path): Boolean =
-        file.isRegularFile() && System.currentTimeMillis() - file.getLastModifiedTime().toMillis() < KEEP_MILLIS
+    private fun fresh(file: Path, maxAgeMillis: Long = KEEP_MILLIS): Boolean =
+        file.isRegularFile() && System.currentTimeMillis() - file.getLastModifiedTime().toMillis() < maxAgeMillis
 
     private fun JsonObject.results() = (this["results"] as? JsonArray)?.filterIsInstance<JsonObject>()
     private fun JsonObject.num(k: String) = (this[k] as? JsonPrimitive)?.doubleOrNull
@@ -463,6 +513,8 @@ ul{list-style:none;padding:0}li{display:flex;gap:1rem;justify-content:space-betw
 
 private fun JsonObject.str(k: String) = (this[k] as? JsonPrimitive)?.contentOrNull
 
+private const val DEFAULT_API_BASE = "https://api.tmdb.org/3"
+private const val FALLBACK_API_BASE = "https://api.themoviedb.org/3"
 private const val MOVIE = "movie"
 private const val SERIES = "tv"
 private const val MATCHES = "matches.json"
@@ -482,7 +534,7 @@ private data class Title(val kind: String, val name: String, val year: Int?) {
             ItemKind.MOVIE -> Title(MOVIE, item.title, item.year)
             // Two series of one name are told apart by the year their folders name.
             ItemKind.EPISODE -> Title(SERIES, item.series ?: item.title, NameParser.seriesYear(segments))
-            ItemKind.PHOTO, ItemKind.VIDEO, ItemKind.SONG, ItemKind.MUSIC_VIDEO -> null
+            ItemKind.PHOTO, ItemKind.VIDEO, ItemKind.SONG, ItemKind.MUSIC_VIDEO, ItemKind.DOCUMENT -> null
         }
 
         /** The title a page's address or form names. */

@@ -111,7 +111,7 @@ class TmdbPluginTest {
         }
         val base = "http://127.0.0.1:${fake.address.port}"
         try {
-            TestServer(plugins = listOf(TmdbPlugin("$base/3", "$base/t/p") { listOf("ta") })).use { s ->
+            TestServer(plugins = listOf(TmdbPlugin("$base/3", "$base/t/p", fallbackApiBase = null) { listOf("ta") })).use { s ->
                 s.setupOwner()
                 val media = mediaFolder("Love/Love S01E01.mp4" to 100, "Other [tmdbid-7]/Other S01E01.mp4" to 100)
                 val lib = runBlocking { s.server.ensureLibrary("Shows", LibraryKind.SHOWS, media.toString()).also { s.server.libraries.scan(it.id) } }
@@ -206,6 +206,57 @@ class TmdbPluginTest {
                 // The settings page is for the owner; others are sent to sign in.
                 s.token = null
                 assertEquals(302, s.send("/plugins/tmdb").statusCode())
+            }
+        } finally {
+            fake.stop(0)
+        }
+    }
+
+    // issue: SF-070
+    @Test fun apiErrorsAreNotCachedAndUnreachablePrimaryFallsBack() {
+        var rejectAuth = true
+        val poster = ByteArrayOutputStream().also { ImageIO.write(BufferedImage(400, 600, BufferedImage.TYPE_INT_RGB), "jpg", it) }.toByteArray()
+        val still = ByteArrayOutputStream().also { ImageIO.write(BufferedImage(640, 360, BufferedImage.TYPE_INT_RGB), "jpg", it) }.toByteArray()
+        val fake = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+            createContext("/") { ex ->
+                val path = ex.requestURI.path
+                val (status, body, type) = when {
+                    path.startsWith("/3/") && rejectAuth -> Triple(401, """{"status_code":7,"status_message":"Invalid API key"}""".toByteArray(), "application/json")
+                    path == "/3/search/tv" -> Triple(200, """{"total_pages":1,"results":[{"id":95480,"name":"Slow Horses","original_language":"en","overview":"MI5 rejects.","vote_average":8.2,"poster_path":"/sh.jpg"}]}""".toByteArray(), "application/json")
+                    path == "/3/tv/95480/season/2/episode/1" -> Triple(200, """{"name":"Last Stop","overview":"River investigates.","still_path":"/ep.jpg","vote_average":7.9}""".toByteArray(), "application/json")
+                    path == "/t/p/w780/sh.jpg" -> Triple(200, poster, "image/jpeg")
+                    path == "/t/p/w1280/ep.jpg" -> Triple(200, still, "image/jpeg")
+                    else -> Triple(404, ByteArray(0), "text/plain")
+                }
+                ex.responseHeaders.add("Content-Type", type)
+                ex.sendResponseHeaders(status, if (body.isEmpty()) -1 else body.size.toLong())
+                ex.responseBody.use { it.write(body) }
+            }
+            start()
+        }
+        val base = "http://127.0.0.1:${fake.address.port}"
+        try {
+            // Primary host unreachable (simulates ISP blocking api.themoviedb.org); fallback host answers.
+            TestServer(plugins = listOf(TmdbPlugin("http://127.0.0.1:1/3", "$base/t/p", fallbackApiBase = "$base/3") { listOf("en") })).use { s ->
+                s.setupOwner()
+                val media = mediaFolder("Slow Horses/Season 2/Slow Horses S02E01 - Last Stop.mkv" to 100)
+                val lib = runBlocking { s.server.ensureLibrary("TV Shows", LibraryKind.SHOWS, media.toString()).also { s.server.libraries.scan(it.id) } }
+                val item = s.send("${ApiV1.ITEMS}?library=${lib.id}").body().decode<ItemList>().items.single()
+                s.send(TmdbApi.SETTINGS, "PUT", ApiV1.json.encodeToString(TmdbSettingsUpdate(true, "bad-key")))
+
+                // A 401 failure returns no details, and must NOT be cached as an empty result.
+                assertEquals(null, s.send(DetailsApi.details(item.id)).body().decode<ItemDetails>().plot)
+                assertEquals(404, s.bytes(DetailsApi.image(item.id, ImageKind.POSTER, 320)).statusCode())
+
+                // Once the key works, the next lookup succeeds immediately via the fallback host.
+                rejectAuth = false
+                s.send(TmdbApi.SETTINGS, "PUT", ApiV1.json.encodeToString(TmdbSettingsUpdate(true, "good-key")))
+                val details = s.send(DetailsApi.details(item.id)).body().decode<ItemDetails>()
+                assertEquals("River investigates.", details.plot)
+                assertEquals(7.9, details.rating)
+                assertEquals(listOf("tmdb"), details.sources)
+                assertEquals(200, s.bytes(DetailsApi.image(item.id, ImageKind.POSTER, 320)).statusCode())
+                assertEquals(200, s.bytes(DetailsApi.image(item.id, ImageKind.BACKDROP, 320)).statusCode())
             }
         } finally {
             fake.stop(0)

@@ -37,18 +37,28 @@ class FramePostersPlugin(private val ffmpeg: Ffmpeg = Ffmpeg.locate()) : ServerP
             // After local files (0) and TMDB (10): theirs win.
             override val priority = 20
             override suspend fun details(item: Item, file: Path): PartialDetails? = null
-            override suspend fun image(item: Item, file: Path, kind: ImageKind): Path? =
-                if (kind == ImageKind.POSTER && item.kind in FRAMED) poster(file, dir) else null
+            override suspend fun image(item: Item, file: Path, kind: ImageKind): Path? = when {
+                kind == ImageKind.POSTER && item.kind in FRAMED -> poster(file, dir)
+                kind == ImageKind.BACKDROP && item.kind == ItemKind.EPISODE -> still(file, dir)
+                else -> null
+            }
         })
     }
 
     /** The kinds of video a frame stands for. */
     private val FRAMED = setOf(ItemKind.MOVIE, ItemKind.EPISODE, ItemKind.MUSIC_VIDEO)
 
-    internal suspend fun poster(file: Path, dir: Path): Path? {
+    internal suspend fun poster(file: Path, dir: Path): Path? =
+        extract(file, dir, prefix = "2m", crop = "crop=w='min(iw,ih*2/3)':h='min(ih,iw*3/2)'")
+
+    /** A 16:9 episode still from a bright frame of the video, when neither a local thumb nor TMDB has one. */
+    internal suspend fun still(file: Path, dir: Path): Path? =
+        extract(file, dir, prefix = "2m-still", crop = "crop=w='min(iw,ih*16/9)':h='min(ih,iw*9/16)'")
+
+    private suspend fun extract(file: Path, dir: Path, prefix: String, crop: String): Path? {
         if (ffmpeg.ffmpeg == null || !file.isRegularFile()) return null
         // The first part changes with [SECONDS], so pictures from other moments are made again.
-        val key = sha("2m|${file.toAbsolutePath()}|${file.fileSize()}|${file.getLastModifiedTime().toMillis()}")
+        val key = sha("$prefix|${file.toAbsolutePath()}|${file.fileSize()}|${file.getLastModifiedTime().toMillis()}")
         val poster = dir.resolve("$key.jpg")
         val none = dir.resolve("$key.none")
         if (poster.isRegularFile()) return poster
@@ -63,7 +73,7 @@ class FramePostersPlugin(private val ffmpeg: Ffmpeg = Ffmpeg.locate()) : ServerP
             for (second in SECONDS) {
                 val shot = dir.resolve("$key.try.jpg")
                 Files.deleteIfExists(shot)
-                ffmpeg.ffmpegOutput(frameArgs(file, second, shot), timeoutSeconds = 30)
+                ffmpeg.ffmpegOutput(frameArgs(file, second, shot, crop), timeoutSeconds = 30)
                 val light = brightness(shot) ?: continue
                 if (light > best) {
                     best = light
@@ -83,10 +93,10 @@ class FramePostersPlugin(private val ffmpeg: Ffmpeg = Ffmpeg.locate()) : ServerP
         }
     }
 
-    private fun frameArgs(file: Path, second: Int, to: Path) = listOf(
+    private fun frameArgs(file: Path, second: Int, to: Path, crop: String) = listOf(
         "-ss", second.toString(), "-i", Ffmpeg.path(file.toString()), "-an", "-sn", "-frames:v", "1",
-        // The middle of the picture, 2:3, at most 780 wide; JPEG wants the full colour range.
-        "-vf", "crop=w='min(iw,ih*2/3)':h='min(ih,iw*3/2)',scale=w='min(780,iw)':h=-2:out_range=pc,format=yuvj420p",
+        // The middle of the picture in the requested aspect ratio, at most 780 wide; JPEG wants the full colour range.
+        "-vf", "$crop,scale=w='min(780,iw)':h=-2:out_range=pc,format=yuvj420p",
         "-c:v", "mjpeg", "-q:v", "3", "-f", "image2", "-update", "1", "-y", Ffmpeg.path(to.toString()),
     )
 

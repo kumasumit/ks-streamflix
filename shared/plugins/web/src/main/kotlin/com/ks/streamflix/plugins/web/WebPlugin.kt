@@ -139,6 +139,8 @@ private class Pages(private val core: Core, private val strings: Strings, privat
                     "shows" -> LibraryKind.SHOWS
                     "photos" -> LibraryKind.PHOTOS
                     "songs" -> LibraryKind.SONGS
+                    "musicVideos" -> LibraryKind.MUSIC_VIDEOS
+                    "documents" -> LibraryKind.DOCUMENTS
                     else -> LibraryKind.MOVIES
                 }
                 val library = core.libraries.addLibrary(form["name"].orEmpty(), kind, listOf(form["folder"].orEmpty()))
@@ -312,6 +314,14 @@ private class Pages(private val core: Core, private val strings: Strings, privat
                     }
                     return@get
                 }
+                if (item.kind == ItemKind.DOCUMENT) {
+                    call.page(item.title) {
+                        append("<p><a href=\"/library/${item.libraryId}\">← ").esc(t(lang, "web.libraries.heading")).append("</a></p><h1>").esc(item.title).append("</h1>")
+                        append("<p class=muted>").esc(item.container.uppercase()).append("</p>")
+                        append("<p><a href=\"$src\">").esc(t(lang, "web.watch.download")).append("</a></p>")
+                    }
+                    return@get
+                }
                 // Back from a video among photos returns to its place in the grid.
                 val place = if (item.kind == ItemKind.VIDEO) "#i${item.id}" else ""
                 // Phase 2, train A: Skip intro, Skip recap and Next episode.
@@ -388,7 +398,7 @@ private class Pages(private val core: Core, private val strings: Strings, privat
             append("<ul class=cards>")
             libraries.forEach { library ->
                 append("<li class=card><a class=title href=\"/library/${library.id}\">").esc(library.name).append("</a>")
-                append("<span class=muted>").esc(t(lang, countKey(library.kind), mapOf("count" to library.itemCount))).append("</span>")
+                append("<span class=muted>").esc(t(lang, kindKey(library.kind))).append(" · ").esc(t(lang, countKey(library.kind), mapOf("count" to library.itemCount))).append("</span>")
                 append("<span class=muted>").esc(library.folders.joinToString(", ")).append("</span>")
                 unreadable[library.id]?.takeIf { it.isNotEmpty() }?.let {
                     append("<div class=cant role=alert><b class=error>").esc(t(lang, "web.library.unreadableTitle")).append("</b>")
@@ -440,8 +450,10 @@ private class Pages(private val core: Core, private val strings: Strings, privat
                     t(lang, "web.library.kind"),
                     "<select name=kind><option value=movies>${escaped(t(lang, "web.library.kind.movies"))}</option>" +
                         "<option value=shows>${escaped(t(lang, "web.library.kind.shows"))}</option>" +
+                        "<option value=photos>${escaped(t(lang, "web.library.kind.photos"))}</option>" +
                         "<option value=songs>${escaped(t(lang, "web.library.kind.songs"))}</option>" +
-                        "<option value=photos>${escaped(t(lang, "web.library.kind.photos"))}</option></select>",
+                        "<option value=musicVideos>${escaped(t(lang, "web.library.kind.musicVideos"))}</option>" +
+                        "<option value=documents>${escaped(t(lang, "web.library.kind.documents"))}</option></select>",
                 )
                 field(t(lang, "web.library.folder"), "<input name=folder id=folder required list=folder-list autocomplete=off spellcheck=false placeholder=\"${escaped(example)}\">")
                 if (admin) folderBrowser(lang)
@@ -612,11 +624,22 @@ private class Pages(private val core: Core, private val strings: Strings, privat
         append("<span class=muted>").esc(if (item.available) item.container.uppercase() else t(lang, "web.item.unavailable")).append("</span></li>")
     }
 
+    /** How a library's card names its kind. */
+    private fun kindKey(kind: LibraryKind) = when (kind) {
+        LibraryKind.MOVIES -> "web.library.kind.movies"
+        LibraryKind.SHOWS -> "web.library.kind.shows"
+        LibraryKind.PHOTOS -> "web.library.kind.photos"
+        LibraryKind.SONGS -> "web.library.kind.songs"
+        LibraryKind.MUSIC_VIDEOS -> "web.library.kind.musicVideos"
+        LibraryKind.DOCUMENTS -> "web.library.kind.documents"
+    }
+
     /** How a library's card counts what it holds. */
     private fun countKey(kind: LibraryKind) = when (kind) {
-        LibraryKind.MOVIES, LibraryKind.SHOWS -> "web.libraries.items"
+        LibraryKind.MOVIES, LibraryKind.SHOWS, LibraryKind.MUSIC_VIDEOS -> "web.libraries.items"
         LibraryKind.PHOTOS -> "web.libraries.photos"
         LibraryKind.SONGS -> "web.libraries.songs"
+        LibraryKind.DOCUMENTS -> "web.libraries.files"
     }
 
     private fun displayTitle(lang: Language, item: Item): String = when (item.kind) {
@@ -625,7 +648,7 @@ private class Pages(private val core: Core, private val strings: Strings, privat
             val code = t(lang, "web.episode", mapOf("season" to (item.season ?: 0).toString(), "episode" to (item.episode ?: 0).toString()))
             "$code · ${item.title}"
         }
-        ItemKind.PHOTO, ItemKind.VIDEO, ItemKind.SONG, ItemKind.MUSIC_VIDEO -> item.title
+        ItemKind.PHOTO, ItemKind.VIDEO, ItemKind.SONG, ItemKind.MUSIC_VIDEO, ItemKind.DOCUMENT -> item.title
     }
 
     private fun scannedText(lang: Language, r: com.ks.streamflix.api.ScanResult): String {

@@ -31,8 +31,12 @@ object NameParser {
     val imageExtensions = setOf("jpg", "jpeg", "png", "gif", "bmp", "heic", "heif", "webp") + rawExtensions
 
     private val yearRegex = Regex("""(?<![0-9])[(\[]?((?:19|20)[0-9]{2})[)\]]?(?![0-9])""")
-    private val episodeRegex = Regex("""(?i)(?<![a-z0-9])s([0-9]{1,2})[ ._-]?e([0-9]{1,3})(?![0-9])""")
+    // Matches S01E02, S1 - EP03, S2 Finale - EP05, Season 1 Episode 2, etc.
+    private val episodeRegex = Regex(
+        """(?i)(?<![a-z0-9])(?:s|season[ ._-]+)([0-9]{1,2})(?:[ ._-]+(?:finale|special|part[ ._-]*[0-9]+))?[ ._-]*(?:ep|episode|e)[ ._-]*([0-9]{1,3})(?![0-9])""",
+    )
     private val crossRegex = Regex("""(?i)(?<![a-z0-9])([0-9]{1,2})x([0-9]{1,3})(?![0-9])""")
+    private val episodeOnlyRegex = Regex("""(?i)(?<![a-z0-9])(?:ep|episode)[ ._-]*([0-9]{1,3})(?![0-9])""")
     private val seasonFolderRegex = Regex("""(?i)^(?:season|series|s)[ ._-]*([0-9]{1,2})$""")
 
     /** A TMDB id the owner wrote into a file or folder name: `Name [tmdbid-12345]`, `Name {tmdb-12345}`. */
@@ -46,7 +50,7 @@ object NameParser {
     /** The year a series folder names, as in `Love (2020)/Season 01/…`: the folders nearest the file first. */
     fun seriesYear(segments: List<String>): Int? {
         val stem = segments.last().substringBeforeLast('.')
-        val before = (episodeRegex.find(stem) ?: crossRegex.find(stem))?.let { stem.substring(0, it.range.first) }
+        val before = (episodeRegex.find(stem) ?: crossRegex.find(stem) ?: episodeOnlyRegex.find(stem))?.let { stem.substring(0, it.range.first) }
         val folders = segments.dropLast(1).takeLast(2).asReversed().filterNot { seasonFolderRegex.matches(it.trim()) }
         return (folders + listOfNotNull(before)).firstNotNullOfOrNull { folderYearRegex.find(it)?.groupValues?.get(1)?.toInt() }
     }
@@ -83,6 +87,8 @@ object NameParser {
             LibraryKind.PHOTOS -> !name.startsWith(".") && (extension in imageExtensions || extension in photoVideoExtensions)
             // A music video may be named "… trailer" or sit in "Extras": nothing is skipped.
             LibraryKind.SONGS -> !name.startsWith(".") && (extension in songExtensions || extension in videoExtensions)
+            LibraryKind.MUSIC_VIDEOS -> !name.startsWith(".") && extension in videoExtensions
+            LibraryKind.DOCUMENTS -> !name.startsWith(".") && !name.equals("thumbs.db", true) && !name.equals("desktop.ini", true)
         }
     }
 
@@ -101,7 +107,7 @@ object NameParser {
         require(segments.isNotEmpty())
         return when (kind) {
             LibraryKind.MOVIES -> movie(segments)
-            LibraryKind.SHOWS -> episode(segments) ?: movie(segments).copy(kind = ItemKind.EPISODE)
+            LibraryKind.SHOWS -> episode(segments) ?: unnumberedEpisode(segments)
             // A photo, and a video among photos, keeps its file name.
             LibraryKind.PHOTOS -> {
                 val video = segments.last().substringAfterLast('.', "").lowercase() in photoVideoExtensions
@@ -111,6 +117,12 @@ object NameParser {
             LibraryKind.SONGS -> {
                 val audio = segments.last().substringAfterLast('.', "").lowercase() in songExtensions
                 ParsedName(if (audio) ItemKind.SONG else ItemKind.MUSIC_VIDEO, segments.last().substringBeforeLast('.'), null)
+            }
+            LibraryKind.MUSIC_VIDEOS -> ParsedName(ItemKind.MUSIC_VIDEO, segments.last().substringBeforeLast('.'), null)
+            LibraryKind.DOCUMENTS -> {
+                val name = segments.last()
+                val stem = name.substringBeforeLast('.').ifEmpty { name }
+                ParsedName(ItemKind.DOCUMENT, stem, null)
             }
         }
     }
@@ -127,17 +139,31 @@ object NameParser {
 
     private fun episode(segments: List<String>): ParsedName? {
         val stem = segments.last().substringBeforeLast('.')
-        val match = episodeRegex.find(stem) ?: crossRegex.find(stem) ?: return null
-        val season = match.groupValues[1].toInt()
-        val episode = match.groupValues[2].toInt()
+        val parents = segments.dropLast(1)
+        val folders = parents.filterNot { seasonFolderRegex.matches(it.trim()) }
+        val seasonFolder = parents.asReversed().firstNotNullOfOrNull { seasonFolderRegex.matchEntire(it.trim())?.groupValues?.get(1)?.toInt() }
+        val pair = episodeRegex.find(stem) ?: crossRegex.find(stem)
+        val match = pair ?: episodeOnlyRegex.find(stem) ?: return null
+        val season = if (pair != null) pair.groupValues[1].toInt() else seasonFolder
+        val episode = if (pair != null) pair.groupValues[2].toInt() else match.groupValues[1].toInt()
         val before = clean(stem.substring(0, match.range.first))
         val after = cutAtTags(clean(stem.substring(match.range.last + 1)), title = false)
-        val folders = segments.dropLast(1).filterNot { seasonFolderRegex.matches(it.trim()) }
         val series = folders.firstOrNull()?.let { titleAndYear(it).first }?.takeIf { it.isNotEmpty() }
             ?: before.let(::cutAtTags).takeIf { it.isNotEmpty() }
             ?: stem
-        val title = after.ifEmpty { "$series S%02dE%02d".format(season, episode) }
+        val title = after.ifEmpty {
+            if (season != null) "$series S%02dE%02d".format(season, episode) else "$series E%02d".format(episode)
+        }
         return ParsedName(ItemKind.EPISODE, title, null, series, season, episode)
+    }
+
+    /** A video in a series library with no episode number still belongs to its series folder when inside one. */
+    private fun unnumberedEpisode(segments: List<String>): ParsedName {
+        val base = movie(segments)
+        val parents = segments.dropLast(1)
+        val season = parents.asReversed().firstNotNullOfOrNull { seasonFolderRegex.matchEntire(it.trim())?.groupValues?.get(1)?.toInt() }
+        val series = parents.firstOrNull { !seasonFolderRegex.matches(it.trim()) }?.let { titleAndYear(it).first }?.takeIf { it.isNotEmpty() }
+        return base.copy(kind = ItemKind.EPISODE, series = series, season = season)
     }
 
     /** The title and year in a name such as `Film.Name.2019.1080p` or `Film Name (2019)`. */

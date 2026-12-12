@@ -46,6 +46,35 @@ class NameParserTest {
         show("Garden Tales (2015)", "2x05 - Rain.mp4"),
     )
 
+    // issue: SF-069
+    @Test fun episodesWithSpacedEpFinaleAndSeriesFoldersGroupUnderOneSeries() {
+        assertEquals(
+            ParsedName(ItemKind.EPISODE, "Jaali Note - Ft. Shrikant Verma, Garima Vikrant Singh", null, "Family Kirana Store", 1, 1),
+            show("Family Kirana Store S1 - EP01 - Jaali Note - Ft. Shrikant Verma, Garima Vikrant Singh.mkv"),
+        )
+        assertEquals(
+            ParsedName(ItemKind.EPISODE, "Mohalle Ki Shaadi - Ft. Shrikant Verma, Garima, Hemant - TVF", null, "Family Kirana Store", 2, 5),
+            show("Family Kirana Store S2 Finale - EP05 - Mohalle Ki Shaadi - Ft. Shrikant Verma, Garima, Hemant - TVF.mkv"),
+        )
+        assertEquals(
+            ParsedName(ItemKind.EPISODE, "Mohalle Ki Diwali - Ft. Shrikant Verma, Garima, Hemant - TVF", null, "Family Kirana Store", 3, 5),
+            show("Family Kirana Store", "Family Kirana Store S3 Finale - EP05 - Mohalle Ki Diwali - Ft. Shrikant Verma, Garima, Hemant - TVF.mkv"),
+        )
+        assertEquals(
+            ParsedName(ItemKind.EPISODE, "Digital Scam", null, "Family Kirana Store", 2, 3),
+            show("Family Kirana Store Season 2 Episode 3 - Digital Scam.mkv"),
+        )
+        assertEquals(
+            ParsedName(ItemKind.EPISODE, "Digital Scam", null, "Family Kirana Store", 2, 3),
+            show("Family Kirana Store", "Season 02", "EP03 - Digital Scam.mkv"),
+        )
+        // Even an unnumbered video inside a series folder stays under that series.
+        assertEquals(
+            ParsedName(ItemKind.EPISODE, "Behind The Scenes", null, "Family Kirana Store", 2, null),
+            show("Family Kirana Store", "Season 2", "Behind The Scenes.mkv"),
+        )
+    }
+
     @Test fun aTmdbIdInANameIsNoPartOfTheTitle() {
         assertEquals(ParsedName(ItemKind.MOVIE, "Quiet Hills", 2008), movie("Quiet Hills (2008) [tmdbid-12345]", "film.mkv"))
         assertEquals("Night Shift", show("Night Shift {tmdb-77}", "Season 01", "Night Shift S01E02.mkv").series)

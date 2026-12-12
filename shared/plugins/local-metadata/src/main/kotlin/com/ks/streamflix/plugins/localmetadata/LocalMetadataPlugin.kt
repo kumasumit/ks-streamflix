@@ -34,9 +34,19 @@ object LocalFiles {
     private fun firstImage(dir: Path, names: List<String>): Path? =
         names.asSequence().flatMap { n -> imageExt.asSequence().map { dir.resolve("$n.$it") } }.firstOrNull { it.isRegularFile() }
 
-    fun image(video: Path, roots: List<Path>, kind: ImageKind): Path? {
+    fun image(video: Path, roots: List<Path>, kind: ImageKind, itemKind: ItemKind = ItemKind.MOVIE): Path? {
         val stem = video.name.substringBeforeLast('.')
         val dir = video.parent
+        // For an episode, `<stem>-thumb` is a 16:9 episode still (BACKDROP), never the series poster:
+        // letting it satisfy POSTER would override the series folder's poster.jpg and TMDB's series poster.
+        if (itemKind == ItemKind.EPISODE) {
+            return when (kind) {
+                ImageKind.POSTER -> firstImage(dir, listOf("$stem-poster"))
+                    ?: ownFolders(video, roots).firstNotNullOfOrNull { firstImage(it, listOf("poster", "folder", "cover")) }
+                ImageKind.BACKDROP -> firstImage(dir, listOf("$stem-thumb", stem, "$stem-fanart", "$stem-backdrop"))
+                    ?: ownFolders(video, roots).firstNotNullOfOrNull { firstImage(it, listOf("fanart", "backdrop", "background")) }
+            }
+        }
         val own = when (kind) {
             ImageKind.POSTER -> listOf("$stem-poster", stem, "$stem-thumb")
             ImageKind.BACKDROP -> listOf("$stem-fanart", "$stem-backdrop")
@@ -94,7 +104,7 @@ class LocalMetadataPlugin : ServerPlugin {
             override val priority = 0
 
             override suspend fun details(item: Item, file: Path): PartialDetails? {
-                if (item.kind == ItemKind.VIDEO || item.kind == ItemKind.SONG) return null
+                if (item.kind == ItemKind.VIDEO || item.kind == ItemKind.SONG || item.kind == ItemKind.DOCUMENT) return null
                 val roots = roots(item)
                 return withContext(Dispatchers.IO) { LocalFiles.nfo(file, roots, item.kind)?.let(LocalFiles::parseNfo) }
             }
@@ -102,9 +112,9 @@ class LocalMetadataPlugin : ServerPlugin {
             override suspend fun image(item: Item, file: Path, kind: ImageKind): Path? {
                 // The files beside a photo or a phone video are other photos, not its picture.
                 // A song's cover is the `songs` plugin's.
-                if (item.kind == ItemKind.PHOTO || item.kind == ItemKind.VIDEO || item.kind == ItemKind.SONG) return null
+                if (item.kind == ItemKind.PHOTO || item.kind == ItemKind.VIDEO || item.kind == ItemKind.SONG || item.kind == ItemKind.DOCUMENT) return null
                 val roots = roots(item)
-                return withContext(Dispatchers.IO) { LocalFiles.image(file, roots, kind) }
+                return withContext(Dispatchers.IO) { LocalFiles.image(file, roots, kind, item.kind) }
             }
         })
     }

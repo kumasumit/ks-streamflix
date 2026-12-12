@@ -68,8 +68,8 @@ class MediaInfoPlugin(private val ffmpeg: Ffmpeg = Ffmpeg.locate()) : ServerPlug
         libraries.onScanned { library, _ ->
             if (ffmpeg.ffprobe == null) return@onScanned
             scope.launch {
-                // Photos have no streams to read; the videos among them do.
-                libraries.items(library.id).filter { it.kind != ItemKind.PHOTO }.forEach { item ->
+                // Photos and documents have no media streams to read; the videos among photos do.
+                libraries.items(library.id).filter { it.kind != ItemKind.PHOTO && it.kind != ItemKind.DOCUMENT }.forEach { item ->
                     runCatching { info(item.id, libraries.fileOf(item.id)) }
                 }
             }
@@ -83,7 +83,8 @@ class MediaInfoPlugin(private val ffmpeg: Ffmpeg = Ffmpeg.locate()) : ServerPlug
                     get("status") { call.respond(ffmpeg.status) }
                     get("items/{id}") {
                         val id = call.parameters["id"]?.toLongOrNull() ?: throw DomainException("item.error.notFound", DomainException.Kind.NOT_FOUND)
-                        call.visibleItem(context.core, id)
+                        val visible = call.visibleItem(context.core, id)
+                        if (visible.kind == ItemKind.PHOTO || visible.kind == ItemKind.DOCUMENT) throw DomainException("mediaInfo.error.unavailable", DomainException.Kind.NOT_FOUND)
                         val file = libraries.fileOf(id)
                         val info = info(id, file) ?: throw DomainException("mediaInfo.error.unavailable", DomainException.Kind.NOT_FOUND)
                         call.respond(info)

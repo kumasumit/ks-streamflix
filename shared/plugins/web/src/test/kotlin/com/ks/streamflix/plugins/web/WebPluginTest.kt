@@ -90,8 +90,26 @@ class WebPluginTest {
         assertContains(added.body(), "Films &lt;b&gt;", message = "names are escaped")
         assertFalse("Films <b>" in added.body())
 
-        assertContains(added.body(), "<option value=shows>Series</option>", message = "the add form renders cleanly")
         assertContains(added.body(), "<option value=movies>Movies</option>")
+        assertContains(added.body(), "<option value=shows>Series</option>", message = "the add form renders cleanly")
+        assertContains(added.body(), "<option value=photos>Photos</option>")
+        assertContains(added.body(), "<option value=songs>Songs</option>")
+        assertContains(added.body(), "<option value=musicVideos>Music Videos</option>")
+        assertContains(added.body(), "<option value=documents>Documents &amp; Files</option>")
+        assertContains(added.body(), "Movies · 1 video", message = "each library card shows its kind and count")
+        val mvFolder = Files.createDirectory(Files.createTempDirectory("sf-mv").resolve("MV"))
+        Files.write(mvFolder.resolve("Live Concert.mp4"), ByteArray(500))
+        val addedMv = post("/libraries", mapOf("name" to "Concerts", "kind" to "musicVideos", "folder" to mvFolder.toString()))
+        assertContains(addedMv.body(), "Music Videos · 1 video")
+        val docsFolder = Files.createDirectory(Files.createTempDirectory("sf-docs").resolve("Docs"))
+        Files.write(docsFolder.resolve("Manual.pdf"), ByteArray(500))
+        val addedDocs = post("/libraries", mapOf("name" to "My Docs", "kind" to "documents", "folder" to docsFolder.toString()))
+        assertContains(addedDocs.body(), "Documents &amp; Files · 1 file")
+        val docsLibId = Regex("""href="/library/(\d+)">My Docs""").find(addedDocs.body())!!.groupValues[1]
+        val docsList = get("/library/$docsLibId").body()
+        assertContains(docsList, "Manual")
+        val docItemId = Regex("""href="/watch/(\d+)"""").find(docsList)!!.groupValues[1]
+        assertContains(get("/watch/$docItemId").body(), "Open or download file")
         assertContains(added.body(), ">Browse</button>")
         // Settings, then Appearance, then Theme: three choices, kept in this browser; DEV and PROD servers have their own origin.
         val body = added.body()

@@ -130,6 +130,32 @@ class ServerApiTest {
         assertEquals(404, s.send(ApiV1.stream(items[1].id)).statusCode())
     }
 
+    @Test fun musicVideosAndDocumentsLibrariesListOnlyForAppsThatAsk() = TestServer().use { s ->
+        s.setupOwner()
+        val mvDir = mediaFolder("Clip.mp4" to 100, "Track.mp3" to 50)
+        val docsDir = mediaFolder("Guide.pdf" to 100, "Notes.txt" to 50, ".hidden" to 10)
+        val mvLib = s.server.run { kotlinx.coroutines.runBlocking { ensureLibrary("Music Videos", LibraryKind.MUSIC_VIDEOS, mvDir.toString()) } }
+        val docsLib = s.server.run { kotlinx.coroutines.runBlocking { ensureLibrary("Documents", LibraryKind.DOCUMENTS, docsDir.toString()) } }
+        s.send(ApiV1.libraryScan(mvLib.id), "POST")
+        s.send(ApiV1.libraryScan(docsLib.id), "POST")
+
+        val mvItems = s.send("${ApiV1.ITEMS}?library=${mvLib.id}").body().decode<ItemList>().items
+        assertEquals(listOf("Clip" to ItemKind.MUSIC_VIDEO), mvItems.map { it.title to it.kind })
+        val docItems = s.send("${ApiV1.ITEMS}?library=${docsLib.id}").body().decode<ItemList>().items
+        assertEquals(listOf("Guide" to ItemKind.DOCUMENT, "Notes" to ItemKind.DOCUMENT), docItems.map { it.title to it.kind })
+
+        assertEquals(emptyList(), s.send(ApiV1.LIBRARIES).body().decode<LibraryList>().libraries, "older apps skip new library kinds")
+        assertEquals(
+            listOf("Music Videos"),
+            s.send("${ApiV1.LIBRARIES}?${ApiV1.WITH_MUSIC_VIDEOS}").body().decode<LibraryList>().libraries.map { it.name },
+        )
+        assertEquals(
+            listOf("Documents"),
+            s.send("${ApiV1.LIBRARIES}?${ApiV1.WITH_DOCUMENTS}").body().decode<LibraryList>().libraries.map { it.name },
+        )
+        assertEquals(200, s.send(ApiV1.stream(docItems.first().id)).statusCode())
+    }
+
     @Test fun seriesLibrary() = TestServer().use { s ->
         s.setupOwner()
         val media = mediaFolder(

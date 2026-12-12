@@ -1457,7 +1457,7 @@ class AppViewModel(
         if (_state.value.offline) return
         unattended = 0
         heard = startMs to 0L
-        if (host.hasPlayer) {
+        if (host.hasPlayer && item.kind != ItemKind.DOCUMENT) {
             work { show(Screen.Playing(item, playRequest(c, item, startMs))) }
         } else {
             work { if (!host.openExternally(c.streamLink(item.id))) throw ApiException(0, "client.error.noPlayer") }

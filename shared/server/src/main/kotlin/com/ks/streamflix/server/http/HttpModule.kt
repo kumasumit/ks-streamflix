@@ -281,6 +281,8 @@ private fun Route.apiRoutes(core: Core) {
                         LibraryKind.MOVIES, LibraryKind.SHOWS -> true
                         LibraryKind.PHOTOS -> "photos" in include
                         LibraryKind.SONGS -> "songs" in include
+                        LibraryKind.MUSIC_VIDEOS -> "musicVideos" in include
+                        LibraryKind.DOCUMENTS -> "documents" in include
                     }
                 }
                 call.respond(LibraryList(libraries))
@@ -411,5 +413,19 @@ fun contentTypeOf(fileName: String): ContentType = when (fileName.substringAfter
     "flac" -> ContentType("audio", "flac")
     "ogg", "opus" -> ContentType("audio", "ogg")
     "wav" -> ContentType("audio", "wav")
+    "pdf" -> ContentType.Application.Pdf
+    "txt", "log", "md" -> ContentType.Text.Plain
+    "csv" -> ContentType.Text.CSV
+    "json" -> ContentType.Application.Json
+    "xml" -> ContentType.Application.Xml
+    "html", "htm" -> ContentType.Text.Html
+    "zip" -> ContentType.Application.Zip
+    "doc" -> ContentType("application", "msword")
+    "docx" -> ContentType("application", "vnd.openxmlformats-officedocument.wordprocessingml.document")
+    "xls" -> ContentType("application", "vnd.ms-excel")
+    "xlsx" -> ContentType("application", "vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    "ppt" -> ContentType("application", "vnd.ms-powerpoint")
+    "pptx" -> ContentType("application", "vnd.openxmlformats-officedocument.presentationml.presentation")
+    "epub" -> ContentType("application", "epub+zip")
     else -> ContentType.Application.OctetStream
 }
