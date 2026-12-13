@@ -160,9 +160,16 @@ class Core(
     /** Settings pages that plugins add for the owner: (language-file key of the label, path). The `web` plugin links them. */
     val adminPages: MutableList<Pair<String, String>> = java.util.concurrent.CopyOnWriteArrayList()
 
-    /** Browser pages that plugins add for every signed-in user, as [adminPages]. */
-    val pages: MutableList<Pair<String, String>> = java.util.concurrent.CopyOnWriteArrayList()
+    /** Browser pages that plugins add for every signed-in user, as [adminPages], optionally gated on the user's libraries. */
+    val pages: MutableList<DashboardPage> = java.util.concurrent.CopyOnWriteArrayList()
 }
+
+/** A browser page a plugin adds to the home dashboard; [visible] decides whether it is linked for the user's libraries. */
+data class DashboardPage(
+    val labelKey: String,
+    val path: String,
+    val visible: (List<com.ks.streamflix.api.Library>) -> Boolean = { true },
+)
 
 /** Remote access as the administrator turned it on or off (phase 2, train D). */
 interface RemoteSwitch {
@@ -210,8 +217,8 @@ class PluginContext internal constructor(
     }
 
     /** Adds a browser page for every signed-in user at [path], labelled by the language-file key [labelKey]. */
-    fun addPage(labelKey: String, path: String) {
-        core.pages += labelKey to path
+    fun addPage(labelKey: String, path: String, visible: (List<com.ks.streamflix.api.Library>) -> Boolean = { true }) {
+        core.pages += DashboardPage(labelKey, path, visible)
     }
 
     /** Adds a source of item details and images (merged by the core, served at `/api/v1/items/{id}/details` and `/image/…`). */

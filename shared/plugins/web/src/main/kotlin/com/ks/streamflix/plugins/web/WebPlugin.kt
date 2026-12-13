@@ -424,10 +424,11 @@ private class Pages(private val core: Core, private val strings: Strings, privat
                 append("</li>")
             }
             append("</ul>")
-            // Pages of other plugins, for everyone signed in.
-            if (core.pages.isNotEmpty()) {
+            // Pages of other plugins, for everyone signed in (shown only when applicable to their libraries).
+            val visiblePages = core.pages.filter { it.visible(libraries) }
+            if (visiblePages.isNotEmpty()) {
                 append("<ul class=list>")
-                core.pages.forEach { (label, path) -> append("<li><a href=\"").esc(path).append("\">").esc(t(lang, label)).append("</a></li>") }
+                visiblePages.forEach { page -> append("<li><a href=\"").esc(page.path).append("\">").esc(t(lang, page.labelKey)).append("</a></li>") }
                 append("</ul>")
             }
             if (admin) {

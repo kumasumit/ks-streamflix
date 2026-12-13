@@ -83,7 +83,7 @@ class PhotosPlugin(
         val videos = CleanVideos()
         core.photoVideos = PhotoVideoContent(videos::content)
         context.addAdminPage("photos.page.title", "/plugins/photos")
-        context.addPage("photos.page.timeline", "/plugins/photos/timeline")
+        context.addPage("photos.page.timeline", "/plugins/photos/timeline") { libs -> libs.any { it.kind == LibraryKind.PHOTOS } }
         core.libraries.onScanned { library, _ -> index.request(library.id) }
         // Libraries scanned before (by an earlier version, say) are caught up without waiting for a scan.
         context.onStarted {

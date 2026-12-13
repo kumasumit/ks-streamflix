@@ -198,4 +198,41 @@ class WebPluginTest {
             }
         }
     }
+
+    @Test fun pluginPageHiddenUntilMatchingLibraryExists() {
+        val gatePlugin = object : com.ks.streamflix.server.plugin.ServerPlugin {
+            override val id = "test-gate"
+            override fun install(context: com.ks.streamflix.server.plugin.PluginContext) {
+                context.addPage("web.library.kind.photos", "/plugins/photos/timeline") { libs ->
+                    libs.any { it.kind == com.ks.streamflix.api.LibraryKind.PHOTOS }
+                }
+            }
+        }
+        StreamflixServer(
+            ServerConfig(Files.createTempDirectory("sf-web-gate"), port = 0, host = "127.0.0.1", name = "test", passwordIterations = 1_000),
+            listOf(WebPlugin(), gatePlugin),
+        ).use { gated ->
+            val at = "http://127.0.0.1:${gated.start().local}"
+            val browser = HttpClient.newBuilder().cookieHandler(java.net.CookieManager()).followRedirects(HttpClient.Redirect.NORMAL).build()
+            fun open(path: String) = browser.send(HttpRequest.newBuilder(URI("$at$path")).header("Accept-Language", "en").build(), HttpResponse.BodyHandlers.ofString()).body()
+            fun token(page: String) = Regex("name=csrf value=\"([^\"]+)\"").find(page)!!.groupValues[1]
+            fun submit(path: String, form: Map<String, String>, t: String) = browser.send(
+                HttpRequest.newBuilder(URI("$at$path")).header("Content-Type", "application/x-www-form-urlencoded")
+                    .POST(HttpRequest.BodyPublishers.ofString((form + ("csrf" to t)).entries.joinToString("&") { "${it.key}=${URLEncoder.encode(it.value, Charsets.UTF_8)}" }))
+                    .build(),
+                HttpResponse.BodyHandlers.ofString(),
+            ).body()
+
+            val home = submit("/setup", mapOf("name" to "owner", "password" to "secret-pass"), token(open("/setup")))
+            assertFalse("/plugins/photos/timeline" in home, "timeline link stays hidden when no Photos library exists")
+
+            val showsDir = Files.createTempDirectory("sf-shows-only")
+            val afterShows = submit("/libraries", mapOf("name" to "Tv Series", "kind" to "shows", "folder" to showsDir.toString()), token(home))
+            assertFalse("/plugins/photos/timeline" in afterShows, "timeline link stays hidden with only a Series library")
+
+            val photosDir = Files.createTempDirectory("sf-photos")
+            val afterPhotos = submit("/libraries", mapOf("name" to "Photos", "kind" to "photos", "folder" to photosDir.toString()), token(afterShows))
+            assertContains(afterPhotos, "/plugins/photos/timeline", message = "timeline link appears once a Photos library exists")
+        }
+    }
 }
