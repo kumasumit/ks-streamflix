@@ -15,6 +15,7 @@ name: CI
 on:
   push:
     branches: [dev]
+    paths-ignore: ["specs/**", "**/*.md", "docs/**"]
   pull_request:
   workflow_dispatch:
 
@@ -53,6 +54,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-debug-apks
+          compression-level: 0
           path: |
             mobile/android/build/outputs/apk/debug/*.apk
             tv/google-tv/build/outputs/apk/debug/*.apk
@@ -166,6 +168,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-msi-unsigned
+          compression-level: 0
           path: desktop/windows/build/compose/binaries/**/*.msi
           if-no-files-found: error
           retention-days: 14
@@ -220,6 +223,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: macos-dmg-unsigned
+          compression-level: 0
           path: desktop/mac/build/compose/binaries/**/*.dmg
           if-no-files-found: error
           retention-days: 14

@@ -37,6 +37,11 @@ on:
         required: false
         default: ""
         type: string
+      production-commit:
+        description: "Production rehearsal: full commit SHA on dev or main (empty: DEV build)."
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -56,6 +61,7 @@ jobs:
     with:
       version: ${{ inputs.version }}
       platform: ${{ inputs.platform || 'all' }}
+      production-commit: ${{ inputs.production-commit }}
       app-name: ks-streamflix
       display-name: KS StreamFlix
       android-module: ":mobile:android"
@@ -71,6 +77,12 @@ jobs:
       # Every test, lint and the language files, before the Android build.
       test-tasks: "check"
       desktop-test-tasks: ":shared:server:test :shared:client:desktopTest"
+      # DEV builds only: skip tests that ci.yml already passed for this commit (Linux + Windows),
+      # and reuse the compiled bundled FFmpeg cache across DEV builds (a release compiles clean).
+      ci-workflow: "ci.yml"
+      ci-tested: "android windows"
+      native-cache-env: "STREAMFLIX_FFMPEG_CACHE"
+      native-cache-files: "gradle/bundled-ffmpeg.gradle.kts"
       # Added to the release notes; Windows is labelled Beta there (specs/constraints.md).
       known-limits: |
         windows: Without an NVIDIA or AMD graphics card, video conversion may run in software (slower); Intel Quick Sync is not used.
