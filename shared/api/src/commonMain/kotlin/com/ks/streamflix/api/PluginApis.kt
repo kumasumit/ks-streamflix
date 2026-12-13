@@ -244,6 +244,8 @@ data class UserSettings(
     val maxAge: Int? = null,
     /** With an age limit: hide items that have no certification. */
     val blockUnrated: Boolean = false,
+    /** Profile picture version hash (`img-...`) or preset id (`preset:...`); null when unset. */
+    val avatar: String? = null,
 )
 
 @Serializable
@@ -273,6 +275,29 @@ object ProfilesApi {
     const val SELECT_ERROR = "profiles.error.select"
     const val PIN_MIN = 4
     const val PIN_MAX = 8
+    /** Maximum uploaded profile picture size in bytes (5 MB). */
+    const val AVATAR_MAX_BYTES = 5 * 1024 * 1024
+    /** Built-in avatar color presets (`preset:<name>` -> 24-bit RGB hex). */
+    val AVATAR_PRESETS: List<Pair<String, Int>> = listOf(
+        "preset:coral" to 0xE05A47,
+        "preset:amber" to 0xD97706,
+        "preset:emerald" to 0x059669,
+        "preset:teal" to 0x0D9488,
+        "preset:sky" to 0x0284C7,
+        "preset:indigo" to 0x4F46E5,
+        "preset:violet" to 0x7C3AED,
+        "preset:rose" to 0xE11D48,
+    )
+    /** RGB color for a preset id, or a deterministic fallback color from [id] and [name]. */
+    fun avatarColor(avatar: String?, id: Long, name: String): Int {
+        if (avatar != null) {
+            AVATAR_PRESETS.firstOrNull { it.first == avatar }?.let { return it.second }
+        }
+        val seed = ((id * 31L) + name.lowercase().hashCode()).let { if (it < 0) -it else it }
+        return AVATAR_PRESETS[(seed % AVATAR_PRESETS.size).toInt()].second
+    }
+    /** `GET` the profile picture (`256×256` JPEG or preset PNG); `404` when unset. */
+    fun avatar(id: Long) = "$BASE/$id/avatar"
     /** `POST` a [ProfileSelect]: a profile session. */
     fun session(id: Long) = "$BASE/$id/session"
     /** The administrator: `PUT` a [ProfilePin]. */
@@ -285,9 +310,9 @@ object ProfilesApi {
     fun devicePermissions(id: Long) = "${device(id)}/permissions"
 }
 
-/** A profile a device may use; [pin]: choosing it asks for its PIN. */
+/** A profile a device may use; [pin]: choosing it asks for its PIN; [avatar]: version hash or preset id. */
 @Serializable
-data class Profile(val id: Long, val name: String, val pin: Boolean = false)
+data class Profile(val id: Long, val name: String, val pin: Boolean = false, val avatar: String? = null)
 
 /** [device]: the asking device's name on the server, which the administrator may change. */
 @Serializable

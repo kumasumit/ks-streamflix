@@ -53,6 +53,8 @@
   "profiles.error.locked": "Too many wrong PINs for this profile. It is locked for at least 5 minutes, and for longer each time it happens again (up to 1 hour). Try again later, or set a new PIN on the dashboard.",
   "profiles.error.pinFormat": "A profile PIN is 4 to 8 digits.",
   "profiles.error.unavailable": "The server can’t read its profile settings. The administrator needs to check the profiles on the dashboard.",
+  "profiles.error.avatarTooLarge": "Choose a picture under 5 MB.",
+  "profiles.error.avatarFormat": "Choose a JPEG, PNG or WebP picture.",
   "qr.error.none": "This QR code is no longer valid. Show a new one on the server computer.",
   "qr.error.session": "Pairing was interrupted. Try again.",
   "qr.error.wrong": "This QR code doesn’t match the one the server shows now. Show a new one and try again.",

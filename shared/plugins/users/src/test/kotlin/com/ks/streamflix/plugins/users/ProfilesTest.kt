@@ -392,7 +392,7 @@ class ProfilesTest {
                 .header("Content-Type", "application/x-www-form-urlencoded").POST(HttpRequest.BodyPublishers.ofString(body)).build()
             val answer = s.http.send(request, HttpResponse.BodyHandlers.ofString())
             assertEquals(302, answer.statusCode(), answer.body())
-            assertEquals("/plugins/users", answer.headers().firstValue("Location").get())
+            assertTrue(answer.headers().firstValue("Location").get().startsWith("/plugins/users?saved="), answer.headers().firstValue("Location").get())
         }
         assertContains(page().body(), "Kitchen tablet")
         assertContains(page().body(), "name=pin")

@@ -96,6 +96,9 @@ class Core(
     /** The plugins' API routes that also answer on the remote listener ([PluginContext.openToRemote]). */
     internal val remoteRoutes: MutableList<com.ks.streamflix.server.http.RemoteRoute> = java.util.concurrent.CopyOnWriteArrayList()
 
+    /** Whether a plugin opened [method] + [path] to the remote listener. */
+    fun allowsRemote(method: String, path: String): Boolean = remoteRoutes.any { it.match(method, path) != null }
+
     /** Which copy of this identity runs, once it has been moved (phase 2, train C); null: never moved. */
     @Volatile var instance: Long? = null
         internal set

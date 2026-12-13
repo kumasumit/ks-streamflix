@@ -304,7 +304,7 @@ class DevicePermissionsTest {
                     .header("Content-Type", "application/x-www-form-urlencoded").POST(HttpRequest.BodyPublishers.ofString(body)).build()
                 return s.http.send(request, HttpResponse.BodyHandlers.ofString()).headers().firstValue("Location").get()
             }
-            assertEquals("/plugins/users", post("id" to "${device.id}", "name" to "  Kitchen tablet ", "library" to "$films", "remote" to "on"))
+            assertEquals("/plugins/users?saved=device", post("id" to "${device.id}", "name" to "  Kitchen tablet ", "library" to "$films", "remote" to "on"))
             val page = s.send("/plugins/users", headers = cookies).body()
             assertContains(page, "value=\"Kitchen tablet\"")
             assertContains(page, "name=remote checked")

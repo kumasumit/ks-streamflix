@@ -151,6 +151,8 @@ data class UiState(
     val pinFor: Profile? = null,
     /** The name of the profile being watched as; null on a server without profiles. */
     val profile: String? = null,
+    /** The active profile object (id, name, pin, avatar); null when none is selected. */
+    val activeProfile: Profile? = null,
     /** This device's name on a server with profiles, where the administrator may change it. */
     val device: String? = null,
     /** The saved servers, on [Screen.Servers]. */
@@ -597,7 +599,7 @@ class AppViewModel(
         kept = null
         asked = null
         _state.update {
-            it.copy(rows = emptyList(), libraryItems = emptyList(), resumeMs = null, profile = null, profiles = emptyList(), pinFor = null, device = null, busy = false)
+            it.copy(rows = emptyList(), libraryItems = emptyList(), resumeMs = null, profile = null, activeProfile = null, profiles = emptyList(), pinFor = null, device = null, busy = false)
         }
         if (!servers?.all().isNullOrEmpty()) {
             showServers(root = true)
@@ -950,7 +952,7 @@ class AppViewModel(
     private suspend fun askWho(c: StreamflixClient): Boolean {
         if (!trainB || !c.isDevice) return false
         val list = c.profiles() ?: return false
-        _state.update { it.copy(profiles = list.profiles, device = list.device, pinFor = null, profile = null, rows = emptyList()) }
+        _state.update { it.copy(profiles = list.profiles, device = list.device, pinFor = null, profile = null, activeProfile = null, rows = emptyList()) }
         show(Screen.Profiles, root = true)
         return true
     }
@@ -1001,7 +1003,7 @@ class AppViewModel(
             }
             if (servers == null) settings.putString(SettingKeys.PROFILE, chosen.id.toString())
             else c.serverKey?.let { servers.chooseProfile(it, chosen.id) }
-            _state.update { it.copy(profile = chosen.name, pinFor = null, rows = emptyList()) }
+            _state.update { it.copy(profile = chosen.name, activeProfile = chosen, pinFor = null, rows = emptyList()) }
             openHome()
         }
     }
@@ -1011,7 +1013,7 @@ class AppViewModel(
         if (!trainB || client !== c || _state.value.screen == Screen.Profiles || _state.value.screen is Screen.PairLink) return
         job?.cancel()
         c.profileSession = null
-        _state.update { it.copy(rows = emptyList(), pinFor = null, profile = null, busy = false) }
+        _state.update { it.copy(rows = emptyList(), pinFor = null, profile = null, activeProfile = null, busy = false) }
         show(Screen.Profiles, root = true)
         viewModelScope.launch { reloadProfiles(c) }
     }
@@ -1032,8 +1034,13 @@ class AppViewModel(
         if (_state.value.profile == null) return
         viewModelScope.launch {
             try {
-                val name = c.profiles()?.device
-                if (client === c) _state.update { it.copy(device = name) }
+                val list = c.profiles()
+                if (client === c && list != null) {
+                    _state.update { s ->
+                        val updated = s.activeProfile?.let { cur -> list.profiles.firstOrNull { it.id == cur.id } } ?: s.activeProfile
+                        s.copy(device = list.device, activeProfile = updated, profile = updated?.name ?: s.profile)
+                    }
+                }
             } catch (_: ApiException) {
             }
         }
@@ -1043,7 +1050,7 @@ class AppViewModel(
         if (servers == null) settings.putString(SettingKeys.PROFILE, null)
         else client?.serverKey?.let { servers.chooseProfile(it, null) }
         client?.profileSession = null
-        _state.update { it.copy(profile = null, profiles = emptyList(), pinFor = null, device = null) }
+        _state.update { it.copy(profile = null, activeProfile = null, profiles = emptyList(), pinFor = null, device = null) }
     }
 
     /** Chooses another server: among the saved ones when there are any (several servers), else a new one. */
@@ -1105,7 +1112,7 @@ class AppViewModel(
         _state.update {
             it.copy(
                 server = server.address, serverName = server.name, user = server.user, rows = emptyList(), libraryItems = emptyList(),
-                resumeMs = null, profile = null, profiles = emptyList(), pinFor = null, device = null, removing = null, link = ServerLink.OK,
+                resumeMs = null, profile = null, activeProfile = null, profiles = emptyList(), pinFor = null, device = null, removing = null, link = ServerLink.OK,
                 lastFocused = if (moving) focusOn[key].orEmpty() else it.lastFocused,
             )
         }
@@ -1190,7 +1197,7 @@ class AppViewModel(
             _state.update {
                 it.copy(
                     server = null, serverName = null, user = null, rows = emptyList(), libraryItems = emptyList(), lastFocused = emptyMap(),
-                    profile = null, profiles = emptyList(), pinFor = null, device = null, busy = false,
+                    profile = null, activeProfile = null, profiles = emptyList(), pinFor = null, device = null, busy = false,
                 )
             }
         }

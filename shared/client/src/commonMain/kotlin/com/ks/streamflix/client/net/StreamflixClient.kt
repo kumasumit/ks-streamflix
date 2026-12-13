@@ -206,6 +206,21 @@ class StreamflixClient(
         }
     }
 
+    /** Profile avatar bytes, or null when the profile has no picture or the server predates avatars. */
+    suspend fun profileAvatar(id: Long, version: String? = null): ByteArray? {
+        val path = ProfilesApi.avatar(id) + (version?.let { "?v=${percentEncode(it)}" } ?: "")
+        var attempt = 0
+        while (true) {
+            try {
+                return bytes("GET", path)
+            } catch (e: ApiException) {
+                if (e.status == 404) return null
+                if (e.status != 0 || ++attempt > 1) throw e
+                kotlinx.coroutines.delay(IMAGE_RETRY_MILLIS)
+            }
+        }
+    }
+
     // Plugins `media-info` and `subtitles` on the server.
     suspend fun mediaInfo(id: Long): MediaInfo = get(MediaInfoApi.item(id))
     suspend fun subtitles(id: Long): List<SubtitleTrack> = get<SubtitleList>(SubtitlesApi.list(id)).tracks

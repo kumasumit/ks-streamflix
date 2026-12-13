@@ -30,7 +30,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextAlign
+import com.ks.streamflix.client.plugin.ImageCache
+import org.jetbrains.compose.resources.decodeToImageBitmap
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
@@ -210,6 +216,9 @@ val LocalCardImage = staticCompositionLocalOf<suspend (Item, Int) -> ImageBitmap
 /** Loads a 16:9 still/backdrop for an episode card at a width in pixels (from the plugins); null falls back to [LocalCardImage]. */
 val LocalCardBackdrop = staticCompositionLocalOf<suspend (Item, Int) -> ImageBitmap?> { { _, _ -> null } }
 
+/** Loads a profile's uploaded avatar picture; null renders the profile's preset/initials circle. */
+val LocalProfileAvatar = staticCompositionLocalOf<suspend (Profile) -> ImageBitmap?> { { null } }
+
 /**
  * What the player is asked to play, as it changes. A player that goes on while the app is hidden
  * (songs on the phone) reads it here: the screen is not drawn again until the app is back.
@@ -230,7 +239,19 @@ fun StreamflixApp(vm: AppViewModel, header: @Composable () -> Unit = {}) {
             val c = vm.client
             if (c == null) null else vm.plugins.cardBackdrops.firstNotNullOfOrNull { runCatching { it(c, item, width) }.getOrNull() }
         }
-        CompositionLocalProvider(LocalCardImage provides cardImage, LocalCardBackdrop provides cardBackdrop) {
+        val profileAvatar: suspend (Profile) -> ImageBitmap? = { profile ->
+            val c = vm.client
+            val av = profile.avatar
+            if (c == null || av == null || av.startsWith("preset:")) null
+            else ImageCache.get("${c.cacheKey}|avatar|${profile.id}|$av") {
+                runCatching { c.profileAvatar(profile.id, av)?.decodeToImageBitmap() }.getOrNull()
+            }
+        }
+        CompositionLocalProvider(
+            LocalCardImage provides cardImage,
+            LocalCardBackdrop provides cardBackdrop,
+            LocalProfileAvatar provides profileAvatar,
+        ) {
         StreamflixTheme(host.isTv, state.theme) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 val screen = state.screen
@@ -418,22 +439,33 @@ private fun Modifier.leaveWithUpDown(): Modifier {
 
 /** Who is watching (phase 2, train B): a profile, then its PIN if it has one. */
 @Composable
-private fun ProfilesScreen(vm: AppViewModel, state: UiState) {
+internal fun ProfilesScreen(vm: AppViewModel, state: UiState) {
     val asked = state.pinFor
     if (asked != null) return ProfilePin(vm, state, asked)
     // The focus starts on the profile chosen last (or just left at its PIN), else the first.
     val focused = (state.lastFocused["profiles"] ?: vm.lastProfile)?.takeIf { id -> state.profiles.any { it.id == id } }
         ?: state.profiles.firstOrNull()?.id
-    Column(Modifier.widthIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val cardWidth = if (vm.host.isTv) 172.dp else 142.dp
+    val avatarSize = if (vm.host.isTv) 96.dp else 80.dp
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Heading(stringResource(Res.string.client_profiles_heading))
-        state.profiles.forEach { profile ->
-            key(profile.id) {
-                val requester = remember { FocusRequester() }
-                ListRow(
-                    profile.name, if (profile.pin) stringResource(Res.string.client_profiles_locked) else null,
-                    Modifier.focusRequester(requester),
-                ) { vm.chooseProfile(profile) }
-                if (vm.host.isTv && profile.id == focused) LaunchedEffect(Unit) { runCatching { requester.requestFocus() } }
+        if (state.profiles.isNotEmpty()) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.fillMaxWidth().padding(4.dp),
+            ) {
+                state.profiles.forEach { profile ->
+                    key(profile.id) {
+                        ProfileCard(
+                            profile = profile,
+                            avatarSize = avatarSize,
+                            isTv = vm.host.isTv,
+                            focus = vm.host.isTv && profile.id == focused,
+                            modifier = Modifier.width(cardWidth),
+                        ) { vm.chooseProfile(profile) }
+                    }
+                }
             }
         }
         if (state.busy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
@@ -447,11 +479,113 @@ private fun ProfilesScreen(vm: AppViewModel, state: UiState) {
 }
 
 @Composable
+private fun ProfileCard(
+    profile: Profile,
+    avatarSize: androidx.compose.ui.unit.Dp,
+    isTv: Boolean,
+    focus: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val requester = remember { FocusRequester() }
+    var isFocused by remember { mutableStateOf(false) }
+    val scale = if (isTv && isFocused) 1.04f else 1f
+    Column(
+        modifier
+            .graphicsLayer(scaleX = scale, scaleY = scale)
+            .focusRequester(requester)
+            .onFocusChanged { isFocused = it.isFocused }
+            .border(if (isFocused) 2.dp else 1.dp, if (isFocused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, PosterShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant, PosterShape)
+            .clip(PosterShape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(contentAlignment = Alignment.BottomEnd) {
+            ProfileAvatar(profile, avatarSize)
+            if (profile.pin) {
+                Box(
+                    Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("🔒", style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+        Text(
+            profile.name,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+        if (profile.pin) {
+            Text(
+                stringResource(Res.string.client_profiles_locked),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+    LaunchedEffect(focus) { if (focus) runCatching { requester.requestFocus() } }
+}
+
+/** Circular profile picture loaded from the server, or colored initials when using a preset or default. */
+@Composable
+internal fun ProfileAvatar(profile: Profile, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+    val loader = LocalProfileAvatar.current
+    val av = profile.avatar
+    val bitmap by produceState<ImageBitmap?>(null, profile.id, av) {
+        value = if (av != null && !av.startsWith("preset:")) loader(profile) else null
+    }
+    val rgb = ProfilesApi.avatarColor(av, profile.id, profile.name)
+    val bg = Color(0xFF000000L or rgb.toLong())
+    val initials = remember(profile.name) {
+        val parts = profile.name.trim().split(Regex("""\s+""")).filter { it.isNotEmpty() }
+        when {
+            parts.isEmpty() -> "?"
+            parts.size == 1 -> parts[0].take(1).uppercase()
+            else -> (parts.first().take(1) + parts.last().take(1)).uppercase()
+        }
+    }
+    Box(
+        modifier.size(size).clip(CircleShape).background(bg),
+        contentAlignment = Alignment.Center,
+    ) {
+        val img = bitmap
+        if (img != null) {
+            Image(img, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        } else {
+            val textStyle = when {
+                size >= 80.dp -> MaterialTheme.typography.headlineMedium
+                size >= 40.dp -> MaterialTheme.typography.titleMedium
+                else -> MaterialTheme.typography.labelSmall
+            }
+            Text(initials, style = textStyle, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+        }
+    }
+}
+
+@Composable
 private fun ProfilePin(vm: AppViewModel, state: UiState, profile: Profile) {
     var pin by remember(profile.id) { mutableStateOf("") }
     val first = remember { FocusRequester() }
     Column(Modifier.widthIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        BackRow(vm, profile.name)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            BackRow(vm, "")
+            ProfileAvatar(profile, 44.dp)
+            Heading(profile.name, maxLines = 1)
+        }
         // Above the field, where the keyboard that opens on a TV does not cover it.
         ErrorText(state.error)
         OutlinedTextField(
@@ -554,8 +688,12 @@ internal fun HomeScreen(vm: AppViewModel, state: UiState) {
                 val narrow = maxWidth < 720.dp * maxOf(1f, androidx.compose.ui.platform.LocalDensity.current.fontScale)
                 val buttons: @Composable () -> Unit = {
                     state.profile?.let { name ->
+                        val active = state.activeProfile ?: Profile(0L, name)
                         OutlinedButton(onClick = vm::switchProfile, modifier = Modifier.padding(end = 8.dp).focusRing(PillShape)) {
-                            Text(stringResource(Res.string.client_profiles_current, name), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                ProfileAvatar(active, 24.dp)
+                                Text(stringResource(Res.string.client_profiles_current, name), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                         }
                     }
                     if (vm.plugins.searchPage != null) {
@@ -863,8 +1001,12 @@ internal fun SettingsScreen(vm: AppViewModel, state: UiState) {
         Muted(stringResource(Res.string.client_settings_server, state.serverName?.let { "$it (${state.server})" } ?: state.server.orEmpty()))
         state.user?.let { Muted(stringResource(Res.string.client_settings_user, it)) }
         state.profile?.let { name ->
+            val active = state.activeProfile ?: Profile(0L, name)
             state.device?.let { Muted(stringResource(Res.string.client_settings_device, it)) }
-            Muted(stringResource(Res.string.client_profiles_watching, name))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ProfileAvatar(active, 32.dp)
+                Muted(stringResource(Res.string.client_profiles_watching, name))
+            }
             OutlinedButton(onClick = vm::switchProfile, modifier = Modifier.focusRing(PillShape)) { Text(stringResource(Res.string.client_profiles_switch)) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
