@@ -1,3 +1,7 @@
+# 2026-12-13
+- [Progress](progress.md): 1.9.0 (`f212615`: SF-069..071, My Media, Music Videos & Documents library kinds, Grid/List layout, per-season tabs) and 1.10.0 (`3992694`: profile avatars, `/plugins/users` expandable dashboard UX, client profile picker cards, Photo timeline link gated on Photos libraries) released on all platforms; all 4 hardware devices clean on production 1.10.0 (servers on Windows & Mac, clients on Lumio TV & Pixel, no DEV builds).
+- [Issues](issues.md): SF-069, SF-070 and SF-071 marked shipped in 1.9.0.
+
 # 2026-12-07
 - 1.8.2 released on every platform (`progress.md`); `issues.md`: SF-068 (`anAddressSentTwiceInARowConnectsOnce` timed out once in CI on macOS, passed on rerun).
 - `issues.md`: SF-061 (the server `.msi` could not be uninstalled: the firewall delete rows were scheduled before InstallInitialize, error 2762, msiexec 1603; 1.8.0 and 1.8.1 were never published; the rows moved to 3400/3401, `-Check` asserts the order, CI round-trips the production and the DEV `.msi`), and SF-062 to SF-067 (laptop findings A–D, the Mac pair file's stale address, and the ks-utility `release-verify` log item).

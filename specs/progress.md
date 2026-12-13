@@ -7,7 +7,31 @@ tags: [plan, progress, tracker]
 
 # Progress
 
-Updated 2026-12-07. How it is kept: KS-Suite [working method](https://github.com/kumasumit/ks-suite/blob/dev/specs/working-method.md#checkpoints).
+Updated 2026-12-13. How it is kept: KS-Suite [working method](https://github.com/kumasumit/ks-suite/blob/dev/specs/working-method.md#checkpoints).
+
+## Checkpoint, 2026-12-13: 1.9.0 and 1.10.0 released; all 4 devices clean on production 1.10.0
+
+**Latest production release: `v1.10.0`** (released 2026-12-13 04:12 UTC from `3992694`, ks-utility v0.26.0, run [49060421829](https://github.com/kumasumit/ks-streamflix/actions/runs/49060421829), all four platforms — Android, Google TV, macOS arm64, Windows x64 — owner approved and verified against `SHA256SUMS`). `dev` and `main` are aligned at `3992694`.
+
+**What shipped in `v1.9.0` (`f212615`, run [49000576715](https://github.com/kumasumit/ks-streamflix/actions/runs/49000576715)):**
+- **SF-069 (`NameParser`):** recognises `S1 - EP03`, `S2 Finale - EP05`, `Season 2 Episode 3`, episode-only names in season folders, and flat multi-season folders (verified with *Family Kirana Store* 15 episodes across S1–S3).
+- **SF-070 (TMDB & local artwork):** switched default TMDB API host from `api.themoviedb.org` (reset on Airtel India) to `api.tmdb.org` with fallback; non-404 HTTP errors no longer cache empty for 6 months; empty misses clear on settings save; `local-metadata` maps episode `<stem>-thumb` to `BACKDROP` so it never overrides series posters (verified live on Windows Server with real TMDB posters for *Family Kirana Store* and *Slow Horses*).
+- **SF-071 (card shapes & layouts):** 2:3 portrait posters for movies/series, 16:9 stills for episodes, 1:1 squares for photos/songs/music videos/documents; **Grid | List** layout switcher on library/series headers and **Settings → Appearance → Layout**; per-season tabs (`Season 1 (5)`, `Season 2 (5)`, `Season 3 (5)`) on `SeriesScreen`.
+- **My Media & expanded library kinds:** Home screen **My Media** row showing each library's name and kind; server **Kind** dropdown expanded to `Movies`, `Series`, `Photos`, `Songs`, `Music Videos`, and `Documents & Files` (English & Hindi).
+
+**What shipped in `v1.10.0` (`3992694`, run [49060421829](https://github.com/kumasumit/ks-streamflix/actions/runs/49060421829)):**
+- **Profile pictures / avatars (`Avatars.kt`, `ProfilesApi.avatar`):** JPEG/PNG/WebP uploads (max 5 MB, EXIF-rotated upright, center-cropped to 256×256 metadata-free JPEG) + 8 built-in color presets + remove; bound to `user.createdAt` so reused IDs never inherit old avatars; preserved in `UsersPlugin.storedData` backups; served under `DEVICE_AUTH` (allowed profiles only, works before selecting a profile, opened to remote via `openToRemote`) and `SESSION_AUTH` with `ETag` / `304` / `immutable` caching.
+- **`/plugins/users` dashboard UX:** compact collapsible `<details>` cards for profiles and paired devices with circular avatar thumbnails and status pills, delete confirmation (`return confirm(...)`), `"All libraries"` checkbox sync JS, green `?saved=...` banners, `localStorage.theme` sync, hardened CSP (`img-src 'self'`, `form-action 'self'`, `frame-ancestors 'none'`), English & Hindi.
+- **Client profile picker (`App.kt`):** upgraded `ProfilesScreen` to responsive circular avatar cards with lock badges, TV D-pad focus ring & scale, and active profile avatars on Home, PIN prompt, and Settings.
+- **Dashboard cleanup (`c68c0cc`):** **Photo timeline** link on the home dashboard is hidden unless at least one `PHOTOS` library exists.
+
+**Devices now (2026-12-13, verified — zero DEV builds, zero desktop clients):**
+- **Windows (`Sumit-PC`, `ssh win-test` → `kumar@192.168.1.11`):** `KS StreamFlix Server 1.10.0` running on `192.168.1.11:8742` (`dev: false`). Desktop client uninstalled (owner preference: desktop servers only on Windows & Mac).
+- **Mac (`Kumars-Air`):** `/Applications/KS StreamFlix Server.app` `1.10.0` only (desktop client removed).
+- **Lumio Google TV (`192.168.1.7:5555`):** `com.ks.streamflix` `1.10.0` (`versionCode=1000011000`); `com.ks.streamflix.dev` removed.
+- **Google Pixel (`192.168.1.5`, Wireless Debugging paired with this Mac):** `com.ks.streamflix` `1.10.0` (`versionCode=11000`).
+
+**Next / still open:** SF-057, SF-062 to SF-066, SF-068 (carried over from 2026-12-07); drop `windows: beta` from `ks-suite.json` and release notes (owner decision 2026-12-08); remaining KS HomeHub scope (protected offline downloads, rename — [plan-homehub.md](plan-homehub.md)); firewall rule deduplication on Windows MSI upgrade & Start-at-login check.
 
 ## Checkpoint, 2026-12-07: 1.8.2 released
 
