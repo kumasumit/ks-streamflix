@@ -157,8 +157,11 @@ c_home() {
   grep -qxF "Music Videos" "$OUT/home-texts.txt" && extra="$extra 'Music Videos'"
   if [ -z "$miss$extra" ]; then rec PASS home-tiles "My Media tiles only for kinds with files ($LIBS)" "$shot"; else rec FAIL home-tiles "missing:$miss unexpected:$extra" "$shot"; fi
   if has_lib Series; then
-    if grep -qxF "TV Shows" "$OUT/home-texts.txt" && ! grep -qxF "Series" "$OUT/home-texts.txt"; then rec PASS series-name "custom name 'TV Shows' shown, 'Series' not" "$shot"
-    else rec FAIL series-name "Home shows 'Series' or lacks 'TV Shows': the custom library name is not used everywhere ($(grep -qxF Series "$OUT/home-texts.txt" && echo "'Series' on screen"; grep -qxF "TV Shows" "$OUT/home-texts.txt" || echo "no 'TV Shows'"))" "$shot"; fi
+    # A My Media card shows the library's name and, under it, its kind ("TV Shows", then "Series"): that kind line is
+    # by design. Any other "Series" (a card's name, a shelf heading) means the custom name was not used there.
+    local stray; stray="$(awk '$0 == "Series" && prev != "TV Shows" { n++ } { prev = $0 } END { print n + 0 }' "$OUT/home-texts.txt")"
+    if grep -qxF "TV Shows" "$OUT/home-texts.txt" && [ "$stray" = 0 ]; then rec PASS series-name "custom name 'TV Shows' shown; 'Series' only as the card's kind line" "$shot"
+    else rec FAIL series-name "the custom library name is not used everywhere ($([ "$stray" != 0 ] && echo "'Series' as a name $stray time(s)"; grep -qxF "TV Shows" "$OUT/home-texts.txt" || echo "no 'TV Shows'"))" "$shot"; fi
   else rec SKIP series-name "no Series library seeded"; fi
   to_home >/dev/null
 }
@@ -314,15 +317,26 @@ c_clip() {
 }
 
 c_rotate_button() { # phone: the Rotate button in the portrait player turns it to landscape full screen; Back returns to portrait
-  rotate_to 0; local w h rot shot sysui
-  D
-  if ! U has "Rotate screen|Rotate"; then tapxy 540 700; sleep 1; D; fi
-  if ! U has "Rotate screen|Rotate"; then rec FAIL rotate-button "no Rotate button in the portrait player" "$(snap rotate-0)"; return; fi
-  tapl "Rotate screen|Rotate" >/dev/null; sleep 3; D; read -r w h <<< "$(U screen)"; shot="$(snap rotate-landscape)"
+  rotate_to 0; local w h rot shot sysui i xy=""
+  # The controls hide 3 s after the last touch while a video plays, and a dump plus the focus guard take about that
+  # long: the old tap often landed after they had gone (it only brought them back). So: bring them up with a tap on
+  # the picture (not near its seek bar), pause (paused, they stay), then tap Rotate from that same dump.
+  guard_focus || { rec FAIL rotate-button "app not in front" "$(snap rotate-0)"; return; }
+  for i in 1 2 3 4 5 6; do
+    D
+    if U has "Pause"; then A shell input tap $(U xy "Pause"); sleep 1; continue; fi
+    if U has "Rotate screen|Rotate" && U has "Play"; then xy="$(U xy "Rotate screen|Rotate")"; break; fi
+    A shell input tap 540 450; sleep 0.5
+  done
+  cp "$OUT/cur.xml" "$OUT/rotate-before.xml" 2>/dev/null
+  if [ -z "$xy" ]; then rec FAIL rotate-button "no Rotate button in the paused portrait player" "$(snap rotate-0)"; return; fi
+  A shell input tap $xy; sleep 3; D; read -r w h <<< "$(U screen)"; shot="$(snap rotate-landscape)"
   sysui="$(grep -c 'package="com.android.systemui"' "$OUT/cur.xml")"; rot="$(A shell dumpsys window displays 2>/dev/null | grep -m1 -o 'mCurrentRotation=ROTATION_[0-9]*')"
   if [ "$w" -gt "$h" ] && [ "$sysui" = 0 ]; then rec PASS rotate-button "Rotate: landscape ${w}x${h}, full screen ($rot)" "$shot"
   elif [ "$w" -gt "$h" ]; then rec FAIL rotate-button "landscape but system bars still visible ($rot)" "$shot"
-  else rec FAIL rotate-button "still portrait ${w}x${h} after Rotate ($rot)" "$shot"; fi
+  else rec FAIL rotate-button "still portrait ${w}x${h} after tapping Rotate at $xy with the controls up, paused ($rot; dump before: rotate-before.xml)" "$shot"; fi
+  # play on, so the controls go by themselves: Back with the controls up only hides them
+  U has "Play" && A shell input tap $(U xy "Play"); sleep 4
   key KEYCODE_BACK; sleep 3; D; read -r w h <<< "$(U screen)"; shot="$(snap rotate-back)"
   if [ "$w" -lt "$h" ] && case "$(fg)" in *"$PKG"*) true;; *) false;; esac; then rec PASS rotate-back "Back returns to portrait ${w}x${h}" "$shot"; else rec FAIL rotate-back "after Back: ${w}x${h}, focus $(fg | sed 's/.* //')" "$shot"; fi
   rotate_to 0
@@ -366,12 +380,19 @@ crawl_tour() { # crawl_tour en|hi : every main screen, screenshot + dump + analy
   for lib in Movies Series Songs Photos Documents; do has_lib "$lib" || continue; t="$(tile_label "$lib")"; tour "$t" "$([ "$lib" = Series ] && echo "$t" || hi "$t")"; done
   to_home >/dev/null
   # a node under 10 px wide at the screen's edge is the next card of a row, cut by design: not a finding
+  # nor is a short word on one line: analyze.py counts code points, so a two-letter Hindi word such as 'गाने'
+  # (ग ा न े, 4 code points, 34 px wide on the TV) looked squeezed; count the letters a reader sees instead
   python3 -I - "$OUT/findings.tsv" <<'P'
-import re, sys
+import re, sys, unicodedata
 keep = []
 for l in open(sys.argv[1]):
     m = re.search(r"\((-?\d+), (-?\d+), (-?\d+), (-?\d+)\)", l)
-    if l.startswith("SQUEEZED") and m and int(m.group(3)) - int(m.group(1)) < 10: continue
+    if l.startswith("SQUEEZED") and m:
+        w, h = int(m.group(3)) - int(m.group(1)), int(m.group(4)) - int(m.group(2))
+        if w < 10: continue
+        f = l.rstrip("\n").split("\t"); text = f[2].strip("'") if len(f) > 2 else ""
+        seen = sum(1 for c in text if not unicodedata.category(c).startswith("M") and not c.isspace())
+        if seen < 4 and h <= 2 * w: continue
     keep.append(l)
 open(sys.argv[1], "w").write("".join(keep))
 P
