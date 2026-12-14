@@ -44,7 +44,14 @@ import com.ks.utility.theme.ThemeMode
 import com.ks.utility.theme.ThemePreference
 import com.ks.streamflix.client.settings.SavedServers
 import com.ks.streamflix.client.settings.SettingKeys
+import com.ks.streamflix.client.document.DocumentView
+import com.ks.streamflix.client.document.PdfOpenResult
+import com.ks.streamflix.client.document.PdfProblem
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -99,6 +106,10 @@ data class ServerRow(val key: String, val name: String, val address: String, val
 enum class ServerLink { OK, SEARCHING, LOST }
 
 private const val GAVE_UP = "client.server.unable"
+
+/** The page images an open PDF keeps (rendered at the shown width): small on a TV, low on memory. */
+internal const val PDF_CACHE_TV: Long = 32L * 1024 * 1024
+internal const val PDF_CACHE: Long = 64L * 1024 * 1024
 
 private const val UNREACHABLE = "client.error.unreachable"
 
@@ -191,6 +202,8 @@ class AppViewModel(
     private val qr: Boolean = Flags.QR,
     /** Checks every few seconds that the server answers, and says so when it does not (SF-038). */
     private val watchServer: Boolean = false,
+    /** Where a PDF is opened and its pages rendered, one at a time per document. */
+    private val pdfDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     val plugins = InstalledPlugins.install(plugins, host)
     private val settings = host.settings
@@ -254,6 +267,8 @@ class AppViewModel(
     private val sectionJobs = mutableListOf<Job>()
 
     init {
+        // An open PDF's renderer ends as soon as its screen goes (Back, another screen, another server).
+        viewModelScope.launch { _state.map { it.screen }.distinctUntilChanged { a, b -> a === b }.collect(::closePdfUnlessShown) }
         if (watchServer) viewModelScope.launch {
             while (true) {
                 clock.pause(Search.WATCH_MILLIS)
@@ -1565,7 +1580,7 @@ class AppViewModel(
         if (_state.value.offline) return
         unattended = 0
         heard = startMs to 0L
-        if (item.kind == ItemKind.DOCUMENT && com.ks.streamflix.client.document.previewedInApp(item.container)) {
+        if (item.kind == ItemKind.DOCUMENT && (com.ks.streamflix.client.document.previewedInApp(item.container) || com.ks.streamflix.client.document.isPdf(item.container))) {
             openDocument(c, item)
         } else if (host.hasPlayer && item.kind != ItemKind.DOCUMENT) {
             work { show(Screen.Playing(item, playRequest(c, item, startMs))) }
@@ -1580,6 +1595,7 @@ class AppViewModel(
      */
     private fun openDocument(c: StreamflixClient, item: Item) {
         when {
+            com.ks.streamflix.client.document.isPdf(item.container) -> openPdf(c, item)
             com.ks.streamflix.client.document.isLegacyOffice(item.container) ->
                 show(Screen.Document(item, com.ks.streamflix.client.document.DocumentView.Legacy))
             item.size > com.ks.streamflix.client.document.PREVIEW_MAX_BYTES ->
@@ -1592,6 +1608,55 @@ class AppViewModel(
                 show(Screen.Document(item, view))
             }
         }
+    }
+
+    /** The PDF shown now, closed as soon as its screen is no longer the one shown. */
+    private var pdf: com.ks.streamflix.client.document.PdfSession? = null
+
+    /**
+     * A PDF is fetched and opened with the OS's renderer only now, never at the app's start; its pages
+     * are rendered as they come into view (specs/plan-homehub.md, section 2). A PDF that cannot be
+     * opened says why, with its Open button for the system's viewer.
+     */
+    private fun openPdf(c: StreamflixClient, item: Item) {
+        val opener = host.pdf
+        when {
+            opener == null -> show(Screen.Document(item, DocumentView.PdfFailed(PdfProblem.UNAVAILABLE)))
+            item.size > com.ks.streamflix.client.document.PREVIEW_MAX_BYTES -> show(Screen.Document(item, DocumentView.TooLarge))
+            else -> work {
+                val open: suspend () -> PdfOpenResult = {
+                    val bytes = c.document(item.id)
+                    kotlinx.coroutines.withContext(pdfDispatcher) { runCatching { opener.open(bytes) }.getOrElse { PdfOpenResult.Failed(PdfProblem.BROKEN) } }
+                }
+                val view = when (val opened = open()) {
+                    is PdfOpenResult.Failed -> DocumentView.PdfFailed(opened.problem)
+                    is PdfOpenResult.Opened -> {
+                        val session = com.ks.streamflix.client.document.PdfSession(opened.pages, if (host.isTv) PDF_CACHE_TV else PDF_CACHE, pdfDispatcher, open)
+                        // Asked for and left before it opened: nothing stays open.
+                        if (client !== c) { session.close(); return@work }
+                        DocumentView.Pdf(session)
+                    }
+                }
+                show(Screen.Document(item, view))
+                if (view is DocumentView.Pdf) {
+                    pdf?.takeIf { it !== view.session }?.close()
+                    pdf = view.session
+                }
+            }
+        }
+    }
+
+    /** Closes the open PDF's renderer when [screen] is not its screen (on Windows that ends its process). */
+    private fun closePdfUnlessShown(screen: Screen) {
+        val open = pdf ?: return
+        if ((screen as? Screen.Document)?.view.let { it is DocumentView.Pdf && it.session === open }) return
+        open.close()
+    }
+
+    override fun onCleared() {
+        pdf?.close()
+        pdf = null
+        super.onCleared()
     }
 
     /** The system's own viewer, for a document the app does not read or could not. */
