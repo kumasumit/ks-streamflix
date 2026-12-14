@@ -244,7 +244,9 @@ c_pdf_tv() {
   # 0. the page may hold the focus when the viewer opens (so the arrows scroll it): Up reaches the toolbar
   for i in 1 2 3; do D; f="$(U focus | cut -f1)"; case "$f" in *"Next page"*|*"Previous page"*|*"Go to page"*|*"Zoom"*) break;; esac; key KEYCODE_DPAD_UP; sleep 0.4; done
   # 1. D-pad to "Next page" and press it: the page moves
-  for i in 1 2 3 4 5 6 7 8; do D; f="$(U focus | cut -f1)"; case "$f" in *"Next page"*) break;; esac; key KEYCODE_DPAD_RIGHT; sleep 0.4; done
+  # (Previous page and Zoom out are disabled on page 1 at 100%, so the focus may already sit right of Next page: walk Left, then Right)
+  for i in 1 2 3 4 5 6 7 8; do D; f="$(U focus | cut -f1)"; case "$f" in *"Next page"*) break;; esac; key KEYCODE_DPAD_LEFT; sleep 0.4; done
+  case "$f" in *"Next page"*) ;; *) for i in 1 2 3 4 5 6 7 8; do D; f="$(U focus | cut -f1)"; case "$f" in *"Next page"*) break;; esac; key KEYCODE_DPAD_RIGHT; sleep 0.4; done;; esac
   case "$f" in
     *"Next page"*) key KEYCODE_DPAD_CENTER; sleep 2.5; D; pg="$(U page)"
       if [ "$pg" = "2 12" ]; then rec PASS pdf-page-move "D-pad on Next page: Page 2 of 12" "$(snap pdf-p2)"; else rec FAIL pdf-page-move "after Next page: '${pg:-no indicator}'" "$(snap pdf-p2)"; fi;;
