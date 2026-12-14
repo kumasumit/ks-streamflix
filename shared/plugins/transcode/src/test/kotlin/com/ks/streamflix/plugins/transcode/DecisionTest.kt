@@ -32,6 +32,22 @@ class DecisionTest {
         assertEquals(1, Decision.plan(two, "mkv", tv, audioStreamIndex = 9).audioIndex)
     }
 
+    // issue: SF-075
+    @Test fun mkvWithTracksAfterItsClustersIsRemuxedForAndroidAndPlayedDirectOnDesktop() {
+        val late = info().copy(tracksAfterClusters = true)
+        // Android / Google TV (Media3), and every client that does not say it can: the streams copied into HLS.
+        val android = Decision.plan(late, "mkv", tv)
+        assertEquals(PlayMethod.REMUX, android.method)
+        assertEquals(listOf("layout"), android.reasons)
+        assertTrue(android.copyVideo && android.copyAudio, "no re-encode")
+        // The desktop client (libVLC) opens it as it is.
+        assertEquals(PlayMethod.DIRECT, Decision.plan(late, "mkv", tv.copy(lateMatroskaTracks = true)).method)
+        // A normal file still plays direct on Android.
+        assertEquals(PlayMethod.DIRECT, Decision.plan(info(), "mkv", tv).method)
+        // A browser that cannot open .mkv at all: remuxed for the container, as before.
+        assertEquals(listOf("container"), Decision.plan(late, "mkv", chrome).reasons)
+    }
+
     @Test fun remuxWhenOnlyTheContainerDoesNotFit() {
         val p = Decision.plan(info(), "mkv", chrome)
         assertEquals(PlayMethod.REMUX, p.method)

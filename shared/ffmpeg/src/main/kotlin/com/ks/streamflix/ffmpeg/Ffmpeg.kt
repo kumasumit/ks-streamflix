@@ -32,7 +32,9 @@ class Ffmpeg(val ffprobe: File?, val ffmpeg: File?) {
     /** Reads [file]'s streams, or null when ffprobe is missing or fails. */
     suspend fun probe(itemId: Long, file: Path): MediaInfo? {
         val json = probeJson(file) ?: return null
-        return runCatching { parseProbe(itemId, json) }.getOrNull()
+        val info = runCatching { parseProbe(itemId, json) }.getOrNull() ?: return null
+        // Cheap (element headers only), and only Matroska / WebM can have it.
+        return if (MatroskaLayout.tracksAfterClusters(file)) info.copy(tracksAfterClusters = true) else info
     }
 
     /** ffprobe's JSON about [file]'s container and streams, tags included, or null when it is missing or fails. */

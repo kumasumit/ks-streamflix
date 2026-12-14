@@ -108,6 +108,8 @@ data class MediaInfo(
     val video: VideoStream? = null,
     val audio: List<AudioStream> = emptyList(),
     val subtitles: List<SubtitleStream> = emptyList(),
+    /** A Matroska / WebM file whose track list comes after its first Cluster (SF-075): Media3 cannot open it as it is. */
+    val tracksAfterClusters: Boolean = false,
 )
 
 @Serializable
@@ -189,6 +191,11 @@ data class DeviceProfile(
     val audioCodecs: List<String>,
     val maxHeight: Int = 2160,
     val maxBitrate: Long = 120_000_000,
+    /**
+     * Plays a Matroska / WebM file whose track list comes after its Clusters (libVLC does; Media3,
+     * on Android and Google TV, does not). False when not sent, so older clients get a remux (SF-075).
+     */
+    val lateMatroskaTracks: Boolean = false,
 )
 
 @Serializable
@@ -219,7 +226,7 @@ data class PlaybackDecision(
     /** Where the stream starts in the item (ms); positions in the HLS stream count from here. */
     val startMs: Long = 0,
     val durationMs: Long? = null,
-    /** Why it was not direct play: `container`, `video`, `audio`, `height`, `bitrate`, `subtitles`. */
+    /** Why it was not direct play: `container`, `layout` (track list after the media), `video`, `audio`, `height`, `bitrate`, `subtitles`. */
     val reasons: List<String> = emptyList(),
 )
 

@@ -42,7 +42,8 @@ object Decision {
     /**
      * Direct play when the client plays the file as it is; remux (copy the streams into HLS) when it
      * plays the codecs but not the container; transcode (H.264/AAC) otherwise, or to burn in
-     * picture subtitles. Audio that the client cannot play is turned into AAC in either case.
+     * picture subtitles. A Matroska file whose track list comes after its media is remuxed for a
+     * client that cannot play that (Media3). Audio that the client cannot play is turned into AAC in either case.
      */
     fun plan(info: MediaInfo, container: String, profile: DeviceProfile, burnSubtitleIndex: Int? = null, convert: Boolean = false, audioStreamIndex: Int? = null): Plan {
         val reasons = mutableListOf<String>()
@@ -56,6 +57,8 @@ object Decision {
         val containerOk = container.lowercase() in profile.containers
         val burn = burnSubtitleIndex?.takeIf { idx -> info.subtitles.any { it.index == idx && it.codec in Ffmpeg.IMAGE_SUBTITLES } }
         if (!containerOk) reasons += "container"
+        // The container is fine but the player cannot find the tracks (SF-075): the copied streams in HLS play.
+        if (containerOk && info.tracksAfterClusters && !profile.lateMatroskaTracks) reasons += "layout"
         if (!videoCodecOk) reasons += "video"
         if (!heightOk) reasons += "height"
         if (!bitrateOk) reasons += "bitrate"

@@ -7,6 +7,7 @@ import com.ks.streamflix.api.PlaybackRequest
 import com.ks.streamflix.api.TranscodeApi
 import com.ks.streamflix.api.TranscodeStatus
 import com.ks.streamflix.ffmpeg.Ffmpeg
+import com.ks.streamflix.ffmpeg.MatroskaLayout
 import com.ks.streamflix.server.domain.DomainException
 import com.ks.streamflix.server.domain.StreamKeys
 import com.ks.streamflix.server.http.sessionToken
@@ -158,8 +159,13 @@ class TranscodePlugin(
                         val direct = PlaybackDecision(PlayMethod.DIRECT, ApiV1.stream(id))
                         if (request == null) return@post call.respond(direct)
                         val file = libraries.fileOf(id)
-                        // Without FFmpeg (or a file it cannot read) the client gets the file as it is.
-                        val info = ffmpeg.probe(id, file)?.takeIf { !song || (it.audio.firstOrNull()?.codec == "alac" && "alac" !in request.profile.audioCodecs) }
+                        // Without FFmpeg (or a file it cannot read) the client gets the file as it is,
+                        // unless it cannot play it as it is (SF-075): then it is told so, plainly, instead of hanging.
+                        val probed = ffmpeg.probe(id, file)
+                        if (probed == null && !song && !request.profile.lateMatroskaTracks && MatroskaLayout.tracksAfterClusters(file)) {
+                            throw DomainException("transcode.error.noFfmpeg", DomainException.Kind.CONFLICT)
+                        }
+                        val info = probed?.takeIf { !song || (it.audio.firstOrNull()?.codec == "alac" && "alac" !in request.profile.audioCodecs) }
                             ?: return@post call.respond(direct)
                         val plan = Decision.plan(info, item.container, request.profile, request.burnSubtitleIndex, request.convert, request.audioStreamIndex)
                         val duration = info.durationMs

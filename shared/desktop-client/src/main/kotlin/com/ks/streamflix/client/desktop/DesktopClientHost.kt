@@ -78,4 +78,4 @@ class DesktopClientHost(
  * desktop window scales any picture, so the height asked for does not follow the screen.
  */
 fun desktopProfile(engine: PlayerEngine): DeviceProfile =
-    deviceProfileOf(engine.capabilities(), maxHeight = 4320, maxBitrate = 200_000_000)
+    deviceProfileOf(engine.capabilities(), maxHeight = 4320, maxBitrate = 200_000_000, lateMatroskaTracks = true)

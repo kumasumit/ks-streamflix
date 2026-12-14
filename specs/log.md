@@ -1,4 +1,5 @@
 # 2026-12-14
+- [Issues](issues.md): SF-075 fixed: an MKV whose Tracks element comes after its Clusters is remuxed (streams copied into HLS) for Android and Google TV; desktop keeps direct play. [Media server plan](media-server-plan.md): the decision names this case.
 - [Issues](issues.md): SF-074 fixed: files say "No app on this device can open this file." (not "video"), no subtitle row or "0 KB" for files, Back from an orphan file page goes to its list.
 - [HomeHub plan](plan-homehub.md): owner goals for the document viewer: stable, fast to start and open, easy and pleasant to use.
 - [HomeHub plan](plan-homehub.md): owner decisions: six libraries (Music Videos stays; Songs is audio and lyric videos), "Series" is the default name of the `shows` kind and each library can be renamed on the dashboard (for example "TV Shows").

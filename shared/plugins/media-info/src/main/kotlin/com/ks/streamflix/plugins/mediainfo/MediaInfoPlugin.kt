@@ -95,5 +95,5 @@ class MediaInfoPlugin(private val ffmpeg: Ffmpeg = Ffmpeg.locate()) : ServerPlug
     }
 }
 
-/** Raised when more is read from a file, so what was kept before is read again (1: Dolby Atmos). */
-private const val CACHE_FORMAT = 1
+/** Raised when more is read from a file, so what was kept before is read again (1: Dolby Atmos; 2: track list after the media, SF-075). */
+private const val CACHE_FORMAT = 2
