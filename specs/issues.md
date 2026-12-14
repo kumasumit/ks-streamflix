@@ -115,6 +115,18 @@ The ledger follows the suite's [issue tracking](https://github.com/kumasumit/ks-
 | SF-002 | 2026-11-30 14:04 | Android, Google TV | The player’s audio and subtitle lists showed the file’s labels; equal tracks had the same name | fixed | 9880fec, 5dd59dc, 1.5.1 | [TrackNamesTest](https://github.com/kumasumit/ks-streamflix/blob/dev/shared/client/src/desktopTest/kotlin/com/ks/streamflix/client/TrackNamesTest.kt) |
 | SF-001 | 2026-11-30 02:26 | server | A removed user’s watch history stayed, and the next user with the same ID saw it | fixed | 09ce582, 1.5.1 | [WatchStatePluginTest.aRemovedUsersHistoryDoesNotPassToTheNextOne](https://github.com/kumasumit/ks-streamflix/blob/dev/shared/plugins/watch-state/src/test/kotlin/com/ks/streamflix/plugins/watchstate/WatchStatePluginTest.kt) |
 
+## Open items for the next release
+
+Found by the independent re-review of `cfecc47` (SF-102, SF-103 accepted, nothing release-blocking), left open on purpose for the release after 1.11.0:
+
+- Documents (SF-102): the pause after two abandoned parser threads lasts until the server restarts and is not shown on the dashboard.
+- Documents (SF-102): there is no retry cap for a file that always times out; it is read again (and gives up again) at every scan.
+- Documents (SF-102): `DocumentIndex.VERSION` 2 makes every document be read once more after the update.
+- Documents (SF-102): a row saved as `TIMED_OUT` loses the text and the thumbnail an older read had saved.
+- Documents (SF-102): the real parsers do not yet check a cancel flag (ks-utility `CancellationToken` in `DocumentReadOptions`); a CPU-bound parser keeps running in its abandoned thread.
+- SF-097: the `Content-Disposition` filename header for a Hindi (non-ASCII) file name is not yet encoded as `filename*`.
+- SF-100: a PDF page reopened late (after the viewer closed during a render) is not handled.
+
 ## Hand checks
 
 For the `manual` rows, on the next DEV build:

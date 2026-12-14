@@ -1,4 +1,5 @@
 # 2026-12-15
+- [Issues](issues.md): open items for the next release added (P3 findings of the re-review of SF-102, SF-103, SF-097, SF-100). [Progress](progress.md): 1.11.0 release candidate `cfecc47`.
 - [Issues](issues.md): SF-102 fixed (documents: a stalled parser no longer fails the documents behind it; a read given up for time is retried at the next scan; the index version is 2; the scan stops before the reader); SF-103 fixed (a failed automatic update check is tried again after an hour, the daily time is kept for answered checks).
 - [DEV test server](dev-test-server.md): the device round's focus guard accepts a drop-down's popup window, and a new check `profile-dropdown` covers the Settings profile drop-down (SF-096); 1.11.0 release candidate `271aaa8` checkpoint in [Progress](progress.md).
 

@@ -9,6 +9,23 @@ tags: [plan, progress, tracker]
 
 Updated 2026-12-15. How it is kept: KS-Suite [working method](https://github.com/kumasumit/ks-suite/blob/dev/specs/working-method.md#checkpoints).
 
+## Checkpoint, 2026-12-15 (01:15 IST): 1.11.0 release candidate `cfecc47` (SF-102, SF-103 fixed; DEV build and every device pass green)
+
+**Release candidate: `dev` at `cfecc47`** (plus this docs commit). It replaces `271aaa8`: the independent review of REV-06/07 found two problems in it, both fixed here with regression tests. Approvals: owner D43 (2026-12-14 20:04 IST) for all platforms if every automated test and device pass is green, Windows leaves Beta; owner decision: SF-096 stays in 1.11.0 (D46).
+
+- **SF-102 (documents, AST-049, was P1):** one stalled parser made every document queued behind it time out and be saved as failed for good. Now the time limit counts from the start of the read, a thread that ignores the cancel is abandoned after a short grace and replaced (at most two, then reading pauses and is logged), a read given up for time is saved as `TIMED_OUT` and read again at the next scan, `DocumentIndex.VERSION` is 2, and `close()` stops the scan before the reader. Tests: `ExtractionTimeoutTest`, `DocumentIndexStallTest` (`// issue: SF-102`).
+- **SF-103 (update checks, AST-050, was P2):** a failed automatic update check no longer blocks the next one for a day; it is tried again after an hour, the daily time is saved only for a check that got an answer, and a failed manual check never delays the automatic ones. Tests in `GitHubUpdaterTest` (`// issue: SF-103`).
+- **Independent re-review of `cfecc47`:** SF-102 and SF-103 accepted, nothing release-blocking; its P3 findings are listed in `issues.md`, "Open items for the next release".
+- **Checks:** `scripts/prepush.sh` passed (201 s); CI phase 2 (flags on, playback included) green on `cfecc47` after one re-run (the Windows job's `ClientFlowTest.playsDirectRemuxedAndConvertedThroughTheEngineOnThePinnedKeyOnly` timed out waiting for playing once, passed on the re-run; no code change touched playback); macOS runner jobs were queued or cancelled for lack of a hosted runner and re-run.
+- **DEV build (Release run [49363309148](https://github.com/kumasumit/ks-streamflix/actions/runs/49363309148), `1.11.0-dev+cfecc47`, platform all):** every job green after the macOS re-run; Publish skipped (rehearsal).
+- **Google TV (Lumio, `DEVICES=tv NO_PIXEL=1`, `ONLY=home,crawl,docs,pdf,hindi,profile`, DEV server from source):** 21 PASS, no FAIL (documents TXT/MD/CSV/DOCX preview, locked PDF, PDF page indicator, toolbar and Go to page, profile drop-down, Hindi crawl).
+- **Mac:** DEV server and client `.dmg` of this build installed in `~/Applications/aiDevTest`; the seeded headless DEV server answered `1.11.0-dev+cfecc47`, `dev: true`, `setupNeeded: false`, TLS only (plain HTTP refused); the DEV client paired by `--dev-pair` and saved its token. Both stopped. No hand click-through of Settings.
+- **Windows (`Sumit-PC`):** `scripts/windows/sf-checks.ps1` on the DEV `.msi` files of `cfecc47`, `VERDICT=PASS`; production KS StreamFlix Server 1.10.0 unchanged (product code, PIDs, 6 firewall rules).
+- **SF-096 (Settings and profile drop-downs, Hindi profile names):** on the TV by the device round (screens seen, English and Hindi); on Mac and Windows only by the automated Compose desktop tests `SettingsDropDownTest` (6) and `SettingsProfileSwitchTest` (2) plus the server's `ProfilesTest` and `DisplayNamesCompatTest`; no hand click-through on either computer.
+- Pixel: not used (D43: the TV only).
+
+**Next (not 1.11.0):** D48 as in the checkpoint below; the open items of `issues.md`.
+
 ## Checkpoint, 2026-12-15 (00:15 IST): 1.11.0 release candidate `271aaa8` (DEV build and every device pass green)
 
 **Release candidate: `dev` at `271aaa8`** plus harness-only commits (`scripts/device-round/`). Approvals: owner D43 (2026-12-14 20:04 IST, ks-suite-private `decisions.md`): production for all platforms if every automated test and device pass is green; Windows leaves Beta (`platformStatus: {}`, README). Owner decision (2026-12-14 after 23:00): **SF-096 (Settings drop-downs, profile drop-down, Hindi profile names) stays in 1.11.0**. The owner clicks the `production` environment; sessions never do.
