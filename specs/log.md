@@ -1,3 +1,6 @@
+# 2026-12-15
+- [DEV test server](dev-test-server.md): the device round's focus guard accepts a drop-down's popup window, and a new check `profile-dropdown` covers the Settings profile drop-down (SF-096); 1.11.0 release candidate `271aaa8` checkpoint in [Progress](progress.md).
+
 # 2026-12-14
 - [Issues](issues.md), [Settings page](settings-page.md): SF-096 built (Settings drop-downs, the profile drop-down with the PIN gate, Kids label and Manage profiles, Hindi profile names in `names.json`); the spec names the Devanagari initials rule and the owner's decision (2026-12-14) that Manage profiles on a device shows where profiles are managed.
 - [Settings page](settings-page.md): new, owner-approved 2026-12-14: Settings choices as drop-downs (Appearance, Server and profile, Playback, App updates), the profile drop-down (pictures, PIN locks, Kids label, Manage profiles for the owner) and optional per-language profile display names (Hindi first) stored in `names.json`.
