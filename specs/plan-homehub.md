@@ -29,11 +29,11 @@ StreamFlix 1.8.0 (trains A and B) is released with KS JaiPlayer and KS Download 
 
 ## 2. The Documents library
 
-### The five libraries (owner decisions, 2026-12-06)
+### The six libraries (owner decisions, 2026-12-06; Music Videos and library names 2026-12-14)
 
-- A server has **only five libraries**: **Movies, Series, Songs, Photos, Documents**. No other library kind can be created on the Mac or Windows server: not in the dashboard, not through the API (it refuses an unknown kind), not in the seed. Folders are what vary per library: each holds one or more folders, or none.
-- "Series" replaces "TV Shows" everywhere (dashboard, clients, Hindi सीरीज़, docs). It is only the display name: the internal kind ID stays, so data and pairing are unchanged.
-- The server dashboard always shows all five, each with **Add folder**. A library is emptied by removing its folders; the library itself is never removed (today's "Remove" removes a folder). A library with no folder says "Not used on this server. Add a folder to use it." (English and Hindi).
+- A server has **only six libraries**: **Movies, Series, Songs, Music Videos, Photos, Documents** (owner, 2026-12-14: Music Videos stays a kind of its own). **Songs** holds audio and lyric videos, played as music (queue, shuffle, background); **Music Videos** holds full music videos, played like films. The folder decides which library a file is in. No other library kind can be created on the Mac or Windows server: not in the dashboard, not through the API (it refuses an unknown kind), not in the seed. Folders are what vary per library: each holds one or more folders, or none.
+- "Series" is the default display name of the `shows` kind (Hindi सीरीज़). Each library's name can be changed on the server dashboard, so an owner can call it "TV Shows" (owner, 2026-12-14); every client shows that name. The kind ID never changes, so data and pairing are unchanged.
+- The server dashboard always shows all six, each with **Add folder**. A library is emptied by removing its folders; the library itself is never removed (today's "Remove" removes a folder). A library with no folder says "Not used on this server. Add a folder to use it." (English and Hindi).
 - **Clients show a library only when it has at least one file to show on the current server** (approved): a library with no folder, or only empty folders, is hidden in the client and appears after its first scanned file.
 - Existing servers migrate their current libraries into the matching kind, with nothing lost.
 - Built in 1.9.0 (flag H), with Documents. Not in 1.8.0: renaming the kinds and fixing the dashboard layout touches the server's data model and every client's home, which the 1.8.0 test round has not covered; the display name "Series" alone could ship earlier but would split the wording between the two releases.
@@ -59,7 +59,7 @@ The server indexes a **Documents** folder chosen on the server computer, like th
 **Where:** the phone, Mac and Windows clients. Not on Google TV.
 
 **The limit:**
-- **At most 5 downloads per category,** per profile, per device: Movies, TV Shows (one episode counts as one), Songs, Photos (one photo counts as one), Documents.
+- **At most 5 downloads per category,** per profile, per device: Movies, Series (one episode counts as one), Songs, Music Videos, Photos (one photo counts as one), Documents.
 - The app checks free space first; it never fills the device (keeps at least 1 GB or 10% free, whichever is smaller).
 - **A 6th download is refused** with a red banner that stays until dismissed: **"You've reached the limit of 5 downloads in Movies. Delete a download to save a new one."** (Hindi from the catalogue.) Its button opens that category's downloads.
 - A **Downloads** screen lists all downloads by category, with size, the server they came from, and Delete.
@@ -93,10 +93,10 @@ The server indexes a **Documents** folder chosen on the server computer, like th
 
 ## 5. Tests and acceptance
 
-- Library layout: both servers list exactly the five kinds; the API refuses any other kind (also in the seed); adding and removing folders per kind leaves the library; an unused library says "Not used on this server" in English and Hindi; clients hide a library with no files and show it after its first scanned file; the migration from 1.8.0 keeps every library and its watch history.
+- Library layout: both servers list exactly the six kinds; a library renamed on the dashboard shows the new name in every client, and its kind is unchanged; the API refuses any other kind (also in the seed); adding and removing folders per kind leaves the library; an unused library says "Not used on this server" in English and Hindi; clients hide a library with no files and show it after its first scanned file; the migration from 1.8.0 keeps every library and its watch history.
 
 **Accepted when:**
-- All five categories download on the phone, Mac and Windows clients from both servers. Each plays or opens with no network.
+- All six categories download on the phone, Mac and Windows clients from both servers. Each plays or opens with no network.
 - The 6th download in each category shows the red message. Deleting one allows a new one.
 - A downloaded file copied out of the app folder can't be played or opened anywhere else (test: copy and try with VLC, a PDF reader, an image viewer).
 - Unpairing the device on the server locks its downloads at the next check. The 30-day lock works (clock moved in a test).

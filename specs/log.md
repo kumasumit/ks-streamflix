@@ -1,4 +1,5 @@
 # 2026-12-14
+- [HomeHub plan](plan-homehub.md): owner decisions: six libraries (Music Videos stays; Songs is audio and lyric videos), "Series" is the default name of the `shows` kind and each library can be renamed on the dashboard (for example "TV Shows").
 
 - SF-073 fixed: ks-utility pinned to `f78daba` (KU-041, no StAX); the Android stopgap is removed and Word and Excel are previewed in the app on every platform.
 - SF-057, SF-062 to SF-066, SF-068 fixed with regression tests; Windows firewall rules deduplicated on upgrade; Windows no longer Beta; ks-utility pinned to `dev` `1997936` (file-engine) with the release caller at `@dev` for the DEV build (Claude, taking over from neon's worker).
