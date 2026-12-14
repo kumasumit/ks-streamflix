@@ -78,4 +78,18 @@ class ClientStorageTest {
         assertEquals(listOf(names[3]), taken(UpdatePlatform.WINDOWS_X64, false))
         assertEquals(emptyList(), taken(UpdatePlatform.MACOS_X64, false))
     }
+
+    // issue: SF-072
+    @Test fun releaseFilesNamedAfterTheHomeHubRenameAreStillFound() {
+        val names = listOf(
+            "ks-homehub-v1.11.0-server-macos-arm64.dmg", "ks-homehub-v1.11.0-macos-arm64.dmg",
+            "ks-homehub-v1.11.0-server-windows-x64.msi", "ks-homehub-v1.11.0-windows-x64.msi",
+            "ks-homehub-v1.11.0.apk", "ks-homehub-dev-1.11.0-dev+abc-macos-arm64.dmg", "ks-other-v1.11.0-macos-arm64.dmg",
+        )
+        fun taken(platform: UpdatePlatform, server: Boolean) = names.filter(desktopReleaseFile(platform, server)::matches)
+        assertEquals(listOf(names[0]), taken(UpdatePlatform.MACOS_ARM64, true))
+        assertEquals(listOf(names[1]), taken(UpdatePlatform.MACOS_ARM64, false))
+        assertEquals(listOf(names[2]), taken(UpdatePlatform.WINDOWS_X64, true))
+        assertEquals(listOf(names[3]), taken(UpdatePlatform.WINDOWS_X64, false))
+    }
 }

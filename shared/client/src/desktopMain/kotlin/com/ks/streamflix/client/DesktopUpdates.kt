@@ -51,6 +51,10 @@ class DesktopUpdateInstaller(
  * The release file of one of the two desktop apps (phase 2, train A): the server's is
  * `ks-streamflix-vX.Y.Z-server-macos-arm64.dmg`, the client's `…-vX.Y.Z-macos-arm64.dmg`, and the
  * same for Windows (`-windows-x64.msi`). Each app takes only its own.
+ *
+ * SF-072: the files will be named `ks-homehub-…` after the KS HomeHub rename (specs/plan-homehub.md),
+ * so both prefixes are taken. Releases keep the `ks-streamflix-` name until one with this matcher
+ * has shipped, or every desktop app installed before it would stop finding updates.
  */
 fun desktopReleaseFile(platform: UpdatePlatform, server: Boolean): Regex {
     val end = when (platform) {
@@ -59,7 +63,7 @@ fun desktopReleaseFile(platform: UpdatePlatform, server: Boolean): Regex {
         // Nothing is released for it.
         else -> return Regex("(?!)")
     }
-    return Regex("""ks-streamflix-v\d+\.\d+\.\d+-""" + (if (server) "server-" else "") + Regex.escape(end))
+    return Regex("""ks-(?:streamflix|homehub)-v\d+\.\d+\.\d+-""" + (if (server) "server-" else "") + Regex.escape(end))
 }
 
 /** The server app's updater, or null on a system without installers (Linux). [beforeQuit] stops the server. */
