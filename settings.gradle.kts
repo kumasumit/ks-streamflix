@@ -25,6 +25,8 @@ includeBuild("ks-utility/kotlin/playback-engine")
 includeBuild("ks-utility/kotlin/playback-ui")
 // ks-utility's safe document parsing and chunked AES-GCM storage (com.ks:file-engine, specs/file-engine.md there).
 includeBuild("ks-utility/kotlin/file-engine")
+// Its Android PDF renderer (com.ks:file-engine-android: android.graphics.pdf.PdfRenderer), for the phone and TV.
+includeBuild("ks-utility/kotlin/file-engine-android")
 
 include(":shared:api", ":shared:server", ":shared:pairing")
 include(":shared:ffmpeg", ":shared:secrets")

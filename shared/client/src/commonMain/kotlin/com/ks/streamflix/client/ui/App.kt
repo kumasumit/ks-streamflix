@@ -1525,19 +1525,10 @@ internal fun libraryKindLabel(kind: LibraryKind): String = stringResource(
 )
 
 /**
- * A library's title on the screen (SF-028): a library still called by the kind's plain English name ("Movies", "TV Shows",
- * "Songs", "Photos", "Music Videos", "Documents & Files") shows in the app's language; a name the owner typed is shown as typed.
+ * A library's title on the screen: the name the owner gave it on the server dashboard (shown as typed), else the default
+ * name of its kind in the app's language: Movies, Series, Songs, Music Videos, Photos, Documents & Files (owner, 2026-12-14;
+ * SF-028 for the language). Display only: the kind and the ID do not change.
  */
 @Composable
-internal fun libraryTitle(library: Library): String {
-    val name = library.name.trim()
-    val translated = when (library.kind) {
-        LibraryKind.MOVIES -> if (name.equals("Movies", true)) Res.string.client_library_kind_movies else null
-        LibraryKind.SHOWS -> if (name.equals("TV Shows", true) || name.equals("Shows", true)) Res.string.client_library_kind_shows else null
-        LibraryKind.SONGS -> if (name.equals("Songs", true) || name.equals("Music", true)) Res.string.client_library_kind_songs else null
-        LibraryKind.PHOTOS -> if (name.equals("Photos", true)) Res.string.client_library_kind_photos else null
-        LibraryKind.MUSIC_VIDEOS -> if (name.equals("Music Videos", true)) Res.string.client_library_kind_music_videos else null
-        LibraryKind.DOCUMENTS -> if (name.equals("Documents", true) || name.equals("Files", true) || name.equals("Documents & Files", true)) Res.string.client_library_kind_documents else null
-    }
-    return translated?.let { stringResource(it) } ?: library.name
-}
+internal fun libraryTitle(library: Library): String =
+    library.displayName?.takeIf { it.isNotBlank() } ?: libraryKindLabel(library.kind)

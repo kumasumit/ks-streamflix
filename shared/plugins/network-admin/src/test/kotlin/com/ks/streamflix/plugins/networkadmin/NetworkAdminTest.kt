@@ -188,7 +188,7 @@ class NetworkAdminTest {
             }
         }
         assertEquals(200, s.computer("/").statusCode())
-        assertContains(s.computer("/").body(), "Add a library")
+        assertContains(s.computer("/").body(), "Add folder")
     }
 
     @Test

@@ -98,10 +98,11 @@ internal class SitePages(private val core: Core, private val strings: Strings, p
             val visitor = call.visitor() ?: return@get
             val lang = call.language()
             val body = StringBuilder("<h1>${text(lang, "web.libraries.heading")}</h1>")
-            val libraries = core.access.visibleLibraries(visitor.user)
+            // A library shows once it has a file to show.
+            val libraries = core.access.visibleLibraries(visitor.user).filter { it.itemCount > 0 }
             if (libraries.isEmpty()) body.append("<p class=m>${text(lang, "browser.site.empty")}</p>")
             body.append("<ul>")
-            libraries.forEach { body.append("<li><a href=\"$HOME/library/${it.id}\">${esc(it.name)}</a></li>") }
+            libraries.forEach { body.append("<li><a href=\"$HOME/library/${it.id}\">${esc(libraryName(lang, it))}</a></li>") }
             body.append("</ul>")
             call.send(lang, strings.get(lang, "web.libraries.heading"), body.toString(), visitor)
         }
@@ -111,7 +112,7 @@ internal class SitePages(private val core: Core, private val strings: Strings, p
             try {
                 val library = core.libraries.library(call.parameters["id"]?.toLongOrNull() ?: -1)
                 val items = core.access.visibleItems(visitor.user, library)
-                val body = StringBuilder("<p><a href=\"$HOME\">← ${text(lang, "web.libraries.heading")}</a></p><h1>${esc(library.name)}</h1>")
+                val body = StringBuilder("<p><a href=\"$HOME\">← ${text(lang, "web.libraries.heading")}</a></p><h1>${esc(libraryName(lang, library))}</h1>")
                 if (items.isEmpty()) body.append("<p class=m>${text(lang, "web.library.empty")}</p>")
                 fun rows(some: List<Item>) {
                     body.append("<ul>")
@@ -137,7 +138,7 @@ internal class SitePages(private val core: Core, private val strings: Strings, p
                     else -> rows(items)
                 }
                 // A poster there is none of is not shown.
-                call.send(lang, library.name, body.toString(), visitor, "document.querySelectorAll('img.thumb').forEach(i=>{const gone=()=>i.remove();i.addEventListener('error',gone);if(i.complete&&i.naturalWidth===0&&i.loading!=='lazy')gone()})")
+                call.send(lang, libraryName(lang, library), body.toString(), visitor, "document.querySelectorAll('img.thumb').forEach(i=>{const gone=()=>i.remove();i.addEventListener('error',gone);if(i.complete&&i.naturalWidth===0&&i.loading!=='lazy')gone()})")
             } catch (e: DomainException) {
                 call.missing(lang, visitor, e.code)
             }
@@ -170,10 +171,23 @@ internal class SitePages(private val core: Core, private val strings: Strings, p
 
     private fun text(lang: Language, key: String) = esc(strings.get(lang, key))
 
+    /** The owner's name for the library, else its kind's default name in the page's language ("Series" for shows). */
+    private fun libraryName(lang: Language, library: com.ks.streamflix.api.Library): String = library.displayName ?: strings.get(
+        lang,
+        when (library.kind) {
+            com.ks.streamflix.api.LibraryKind.MOVIES -> "web.library.kind.movies"
+            com.ks.streamflix.api.LibraryKind.SHOWS -> "web.library.kind.shows"
+            com.ks.streamflix.api.LibraryKind.PHOTOS -> "web.library.kind.photos"
+            com.ks.streamflix.api.LibraryKind.SONGS -> "web.library.kind.songs"
+            com.ks.streamflix.api.LibraryKind.MUSIC_VIDEOS -> "web.library.kind.musicVideos"
+            com.ks.streamflix.api.LibraryKind.DOCUMENTS -> "web.library.kind.documents"
+        },
+    )
+
     private fun title(lang: Language, item: Item): String = when (item.kind) {
         ItemKind.MOVIE -> item.year?.let { "${item.title} ($it)" } ?: item.title
         ItemKind.EPISODE -> strings.get(lang, "web.episode", mapOf("season" to (item.season ?: 0).toString(), "episode" to (item.episode ?: 0).toString())) + " · ${item.title}"
-        ItemKind.PHOTO, ItemKind.VIDEO, ItemKind.SONG, ItemKind.MUSIC_VIDEO -> item.title
+        ItemKind.PHOTO, ItemKind.VIDEO, ItemKind.SONG, ItemKind.MUSIC_VIDEO, ItemKind.DOCUMENT -> item.title
     }
 
     /** On the browser listener, or "not found": these pages exist nowhere else. */

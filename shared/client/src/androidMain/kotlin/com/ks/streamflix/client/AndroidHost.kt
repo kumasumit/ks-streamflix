@@ -112,6 +112,8 @@ class AndroidHost(
     override val transport: HttpTransport = UrlConnectionTransport()
     override val preferredLanguages: List<String> = LocaleList.getDefault().toLanguageTags().split(',')
     override val hasPlayer = true
+    // PDFs in the Documents viewer: Android's own renderer, started only when one is opened.
+    override val pdf = com.ks.streamflix.client.document.androidPdfOpener(context)
     // The same lists as in the player.
     override val trackLists: TrackLists = SharedTrackLists(isTv)
     override val keepsPlayer = true

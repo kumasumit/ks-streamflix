@@ -2,8 +2,8 @@ package com.ks.streamflix.client.document
 
 /**
  * What a client shows of a file from a Documents library (specs/plan-homehub.md, section 2): the
- * client reads TXT, MD, CSV, DOCX and XLSX itself with ks-utility's file-engine; PDF and every
- * other file still open in the system's own viewer.
+ * client reads TXT, MD, CSV, DOCX and XLSX itself with ks-utility's file-engine, and shows PDFs with
+ * the OS's own renderer through it; every other file opens in the system's own viewer.
  */
 sealed interface DocumentView {
     /** Text documents: plain text, Markdown and DOCX. */
@@ -20,6 +20,12 @@ sealed interface DocumentView {
 
     /** Malformed or hostile: the reader refused it, and the app goes on. */
     data object Broken : DocumentView
+
+    /** An open PDF: pages are rendered as they come into view. The view model closes it when the screen goes. */
+    class Pdf(val session: PdfSession) : DocumentView
+
+    /** A PDF that could not be opened, and why. */
+    data class PdfFailed(val problem: PdfProblem) : DocumentView
 }
 
 sealed interface DocBlock {
@@ -42,7 +48,10 @@ private val PREVIEWED = setOf("txt", "text", "md", "markdown", "csv")
 private val OFFICE = setOf("docx", "xlsx")
 private val LEGACY = setOf("doc", "xls")
 
-/** True when the client shows this file itself; false sends it to the system's viewer (PDF, anything else). */
+/** A PDF: shown in the app with the OS's renderer. */
+fun isPdf(container: String): Boolean = container.equals("pdf", ignoreCase = true)
+
+/** True when the client reads this file itself (PDF is [isPdf]); false sends it to the system's viewer. */
 fun previewedInApp(container: String): Boolean =
     container.lowercase().let { it in PREVIEWED || it in OFFICE || it in LEGACY }
 

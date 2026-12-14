@@ -143,20 +143,28 @@ class Store private constructor(url: String) : AutoCloseable {
 
     // ---- Libraries -------------------------------------------------------------------------------
 
-    fun addLibrary(name: String, kind: LibraryKind, folders: List<String>): ApiLibrary = db.transactionWithResult {
-        db.libraryQueries.insertLibrary(name, kind.name, now())
+    fun addLibrary(name: String, kind: LibraryKind, folders: List<String>, displayName: String? = null): ApiLibrary = db.transactionWithResult {
+        db.libraryQueries.insertLibrary(name, kind.name, now(), displayName)
         val id = db.userQueries.lastId().executeAsOne()
         folders.distinct().forEach { db.libraryQueries.insertFolder(id, it) }
         library(id)!!
     }
 
     fun libraries(): List<ApiLibrary> = db.libraryQueries.libraries().executeAsList().map {
-        ApiLibrary(it.id, it.name, LibraryKind.valueOf(it.kind), folders(it.id), it.item_count.toInt())
+        ApiLibrary(it.id, it.name, LibraryKind.valueOf(it.kind), folders(it.id), it.item_count.toInt(), it.display_name)
     }
 
     fun library(id: Long): ApiLibrary? = db.libraryQueries.libraryById(id).executeAsOneOrNull()?.let {
-        ApiLibrary(it.id, it.name, LibraryKind.valueOf(it.kind), folders(it.id), it.item_count.toInt())
+        ApiLibrary(it.id, it.name, LibraryKind.valueOf(it.kind), folders(it.id), it.item_count.toInt(), it.display_name)
     }
+
+    /** Sets (or with null clears) the display name the owner gave the library. */
+    fun setDisplayName(id: Long, displayName: String?) = db.libraryQueries.setDisplayName(displayName, id)
+
+    /** Adds a folder to a library, or takes one away; items are not touched here (a scan follows). */
+    fun addFolderTo(libraryId: Long, path: String) = db.libraryQueries.insertFolder(libraryId, path)
+
+    fun removeFolderFrom(libraryId: Long, path: String) = db.libraryQueries.deleteFolder(libraryId, path)
 
     fun libraryByName(name: String): ApiLibrary? =
         db.libraryQueries.libraryIdByName(name).executeAsOneOrNull()?.let(::library)

@@ -90,12 +90,19 @@ class WebPluginTest {
         assertContains(added.body(), "Films &lt;b&gt;", message = "names are escaped")
         assertFalse("Films <b>" in added.body())
 
-        assertContains(added.body(), "<option value=movies>Movies</option>")
-        assertContains(added.body(), "<option value=shows>Series</option>", message = "the add form renders cleanly")
-        assertContains(added.body(), "<option value=photos>Photos</option>")
-        assertContains(added.body(), "<option value=songs>Songs</option>")
-        assertContains(added.body(), "<option value=musicVideos>Music Videos</option>")
-        assertContains(added.body(), "<option value=documents>Documents &amp; Files</option>")
+        // The dashboard always shows the six libraries, each with Add folder; one without a folder says it is not used (owner, 2026-12-14).
+        for (kind in listOf("movies", "shows", "songs", "musicVideos", "photos", "documents")) {
+            assertContains(added.body(), "<li class=card id=\"library-$kind\">", message = "$kind has its own section")
+            assertContains(added.body(), "<input type=hidden name=kind value=\"$kind\">")
+        }
+        assertEquals(6, Regex("""<button>Add folder</button>""").findAll(added.body()).count())
+        assertEquals(5, Regex("Not used on this server\\. Add a folder to use it\\.").findAll(added.body()).count(), "only Movies has a folder")
+        assertContains(added.body(), "<b class=title>Series</b>", message = "Series is the default name of the shows kind")
+        assertFalse("TV Shows" in added.body())
+        assertContains(get("/", lang = "hi").body(), "<b class=title>सीरीज़</b>")
+        assertContains(get("/", lang = "hi").body(), "इस सर्वर पर इस्तेमाल में नहीं है। इसे इस्तेमाल करने के लिए फ़ोल्डर जोड़ें।")
+        // An unknown kind is refused, not made a Movies library.
+        assertContains(post("/libraries", mapOf("name" to "x", "kind" to "books", "folder" to media.toString())).body(), "This kind of library does not exist.")
         assertContains(added.body(), "Movies · 1 video", message = "each library card shows its kind and count")
         val mvFolder = Files.createDirectory(Files.createTempDirectory("sf-mv").resolve("MV"))
         Files.write(mvFolder.resolve("Live Concert.mp4"), ByteArray(500))

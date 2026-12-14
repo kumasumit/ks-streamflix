@@ -13,7 +13,7 @@
   "web.appearance": "Appearance",
   "web.libraries.heading": "Libraries",
   "web.keys.unprotected": "The system’s secure store did not work. Keys that could not be moved are still in files on this computer.",
-  "web.libraries.empty": "No libraries yet. Add a folder of movies or series below.",
+  "web.libraries.empty": "No library has files to show yet.",
   "web.libraries.items": {
     "one": "{count} video",
     "other": "{count} videos"
@@ -65,6 +65,11 @@
   "web.watch.watchCredits": "Watch credits",
   "web.watch.stillWatching": "Are you still watching?",
   "web.watch.keepWatching": "Keep watching",
+  "web.library.unused": "Not used on this server. Add a folder to use it.",
+  "web.library.addFolder": "Add folder",
+  "web.library.displayName": "Name shown in the apps",
+  "web.library.displayNameHint": "Leave empty to use “{name}”. The apps and these pages show this name; nothing else changes.",
+  "web.library.removeFolderConfirm": "Remove the folder “{folder}” from this library? The files stay on the computer; only the server forgets them.",
   "web.library.removeConfirm": "Remove the library “{name}”? The files stay on the computer; only the server forgets them.",
   "web.admin.expired": "This dashboard link has expired or was already used. Open the dashboard again from StreamFlix in the menu bar or notification area.",
   "web.devices.heading": "Devices",

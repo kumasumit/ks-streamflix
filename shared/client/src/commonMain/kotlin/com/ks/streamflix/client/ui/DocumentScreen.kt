@@ -49,7 +49,7 @@ private val CELL_WIDTH = 160.dp
 /**
  * A document from a Documents library (specs/plan-homehub.md, section 2), read-only. Every block
  * takes focus in turn, so a TV remote scrolls through it like a phone's finger; Back returns to
- * the file's page.
+ * the file's page. A PDF is [PdfViewer].
  */
 @Composable
 internal fun DocumentScreen(vm: AppViewModel, state: UiState, screen: Screen.Document) {
@@ -67,6 +67,8 @@ internal fun DocumentScreen(vm: AppViewModel, state: UiState, screen: Screen.Doc
             DocumentView.Legacy -> Refused(vm, state, screen.item, stringResource(Res.string.client_document_legacy))
             DocumentView.TooLarge -> Refused(vm, state, screen.item, stringResource(Res.string.client_document_too_large))
             DocumentView.Broken -> Refused(vm, state, screen.item, stringResource(Res.string.client_document_broken))
+            is DocumentView.Pdf -> androidx.compose.foundation.layout.Box(Modifier.weight(1f).fillMaxWidth()) { PdfViewer(view.session, vm.host.isTv, vm.host.focusesFirstField) }
+            is DocumentView.PdfFailed -> Refused(vm, state, screen.item, stringResource(pdfProblemText(view.problem)))
         }
     }
 }

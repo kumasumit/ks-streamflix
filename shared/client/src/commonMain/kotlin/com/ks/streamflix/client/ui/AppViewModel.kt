@@ -1394,8 +1394,10 @@ class AppViewModel(
     private suspend fun loadRows() {
         val c = client ?: return
         // Home rows show what can be played now; a library page lists the rest, marked unavailable.
-        val rows = c.libraries().map { library ->
+        // A library with no file to show (no folder, or only empty folders) is not shown until its first file is scanned.
+        val rows = c.libraries().mapNotNull { library ->
             val (now, later) = c.items(library.id).partition { item -> item.available }
+            if (now.isEmpty() && later.isEmpty()) return@mapNotNull null
             // Songs and episodes show the title the metadata gives, not the file's name.
             LibraryRow(library, if (library.kind == LibraryKind.SHOWS) now else TitledItems.of(c, now), later.size)
         }

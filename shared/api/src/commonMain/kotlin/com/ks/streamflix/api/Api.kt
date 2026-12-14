@@ -33,6 +33,9 @@ object ApiV1 {
     const val WITH_DOCUMENTS = "include=documents"
 
     fun libraryScan(id: Long) = "$LIBRARIES/$id/scan"
+
+    /** `PUT` with a [LibraryName]: the owner sets a library's display name. */
+    fun libraryName(id: Long) = "$LIBRARIES/$id/name"
     fun item(id: Long) = "$ITEMS/$id"
     fun stream(id: Long) = "$ITEMS/$id/stream"
     fun link(id: Long) = "$ITEMS/$id/link"
@@ -89,12 +92,52 @@ enum class LibraryKind {
     @SerialName("movies") MOVIES,
     @SerialName("shows") SHOWS,
     @SerialName("photos") PHOTOS,
-    /** Music: audio files and music videos. */
+    /** Songs: audio files and lyric videos, played as music. */
     @SerialName("songs") SONGS,
-    /** Dedicated music videos library. */
+    /** Music videos: full videos, played like films. */
     @SerialName("musicVideos") MUSIC_VIDEOS,
     /** Documents and general files. */
-    @SerialName("documents") DOCUMENTS,
+    @SerialName("documents") DOCUMENTS;
+
+    /**
+     * The English default display name of the kind (owner, 2026-12-14: "Series" for [SHOWS]); the apps and
+     * the browser pages show their language's name instead. Display only: the kind's ID never changes.
+     */
+    val defaultName: String
+        get() = when (this) {
+            MOVIES -> "Movies"
+            SHOWS -> "Series"
+            SONGS -> "Songs"
+            MUSIC_VIDEOS -> "Music Videos"
+            PHOTOS -> "Photos"
+            DOCUMENTS -> "Documents"
+        }
+
+    /** Whether [name] is only a plain name of this kind (the default, or one an older version gave it): it counts as no name of the owner's own. */
+    fun isPlainName(name: String): Boolean {
+        val n = name.trim()
+        val plain = when (this) {
+            MOVIES -> listOf("Movies")
+            SHOWS -> listOf("Series", "TV Shows", "Shows")
+            SONGS -> listOf("Songs", "Music")
+            MUSIC_VIDEOS -> listOf("Music Videos")
+            PHOTOS -> listOf("Photos")
+            DOCUMENTS -> listOf("Documents", "Files", "Documents & Files")
+        }
+        return plain.any { it.equals(n, ignoreCase = true) }
+    }
+}
+
+/** The longest name an owner can give a library. */
+const val LIBRARY_DISPLAY_NAME_MAX = 40
+
+/**
+ * A library name the owner may set: trimmed, 1 to [LIBRARY_DISPLAY_NAME_MAX] characters, no control characters.
+ * Null if [typed] is none of that.
+ */
+fun cleanLibraryDisplayName(typed: String): String? {
+    val clean = typed.trim()
+    return clean.takeIf { it.isNotEmpty() && it.length <= LIBRARY_DISPLAY_NAME_MAX && it.none { c -> c.isISOControl() } }
 }
 
 @Serializable
@@ -107,7 +150,13 @@ data class Library(
     val kind: LibraryKind,
     val folders: List<String>,
     val itemCount: Int,
+    /** The name the owner gave this library on the server dashboard; null: the kind's default name in the app's language. */
+    val displayName: String? = null,
 )
+
+/** The body of `PUT /libraries/{id}/name` (owner only): the new display name, or null for the kind's default name. */
+@Serializable
+data class LibraryName(val displayName: String? = null)
 
 @Serializable
 data class ScanResult(

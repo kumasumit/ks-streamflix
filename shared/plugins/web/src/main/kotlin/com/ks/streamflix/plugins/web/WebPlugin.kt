@@ -4,6 +4,7 @@ import com.ks.streamflix.api.ApiV1
 import com.ks.streamflix.api.Item
 import com.ks.streamflix.api.ItemKind
 import com.ks.streamflix.api.Library
+import com.ks.streamflix.api.LIBRARY_DISPLAY_NAME_MAX
 import com.ks.streamflix.api.LibraryKind
 import com.ks.streamflix.api.Trains
 import com.ks.streamflix.api.User
@@ -135,17 +136,46 @@ private class Pages(private val core: Core, private val strings: Strings, privat
             val form = call.form() ?: return@post
             try {
                 if (!call.managesLibraries(user)) throw DomainException("auth.error.ownerOnly", DomainException.Kind.FORBIDDEN)
-                val kind = when (form["kind"]) {
-                    "shows" -> LibraryKind.SHOWS
-                    "photos" -> LibraryKind.PHOTOS
-                    "songs" -> LibraryKind.SONGS
-                    "musicVideos" -> LibraryKind.MUSIC_VIDEOS
-                    "documents" -> LibraryKind.DOCUMENTS
-                    else -> LibraryKind.MOVIES
-                }
+                val kind = kindOf(form["kind"]) ?: throw DomainException("library.error.kind", DomainException.Kind.BAD_REQUEST)
                 val library = core.libraries.addLibrary(form["name"].orEmpty(), kind, listOf(form["folder"].orEmpty()))
                 val result = core.libraries.scan(library.id)
                 call.home(null, scannedText(call.lang(), result))
+            } catch (e: DomainException) {
+                call.home(e.code, null)
+            }
+        }
+        // The server dashboard's "Add folder": the folder goes into the library of its kind (made when there is none yet).
+        post("/libraries/folder") {
+            val user = call.signedIn() ?: return@post
+            val form = call.form() ?: return@post
+            try {
+                if (!call.managesLibraries(user)) throw DomainException("auth.error.ownerOnly", DomainException.Kind.FORBIDDEN)
+                val kind = kindOf(form["kind"]) ?: throw DomainException("library.error.kind", DomainException.Kind.BAD_REQUEST)
+                val library = core.libraries.addFolder(kind, form["folder"].orEmpty())
+                call.home(null, scannedText(call.lang(), core.libraries.scan(library.id)))
+            } catch (e: DomainException) {
+                call.home(e.code, null)
+            }
+        }
+        post("/libraries/{id}/folder/remove") {
+            val user = call.signedIn() ?: return@post
+            val form = call.form() ?: return@post
+            try {
+                if (!call.managesLibraries(user)) throw DomainException("auth.error.ownerOnly", DomainException.Kind.FORBIDDEN)
+                core.libraries.removeFolder(call.parameters["id"]?.toLongOrNull() ?: -1, form["folder"].orEmpty())
+                call.respondRedirect("/")
+            } catch (e: DomainException) {
+                call.home(e.code, null)
+            }
+        }
+        // The library's own name; an empty one goes back to the kind's default name.
+        post("/libraries/{id}/name") {
+            val user = call.signedIn() ?: return@post
+            val form = call.form() ?: return@post
+            try {
+                if (!call.managesLibraries(user)) throw DomainException("auth.error.ownerOnly", DomainException.Kind.FORBIDDEN)
+                core.libraries.renameLibrary(call.parameters["id"]?.toLongOrNull() ?: -1, form["name"].orEmpty().takeIf { it.isNotBlank() })
+                call.respondRedirect("/")
             } catch (e: DomainException) {
                 call.home(e.code, null)
             }
@@ -272,9 +302,9 @@ private class Pages(private val core: Core, private val strings: Strings, privat
                 val library = core.libraries.library(id ?: -1)
                 val items = core.access.visibleItems(call.user()!!, library)
                 val lang = call.lang()
-                call.page(library.name) {
+                call.page(libraryName(lang, library)) {
                     append("<p><a href=\"/\">← ").esc(t(lang, "web.libraries.heading")).append("</a></p>")
-                    append("<h1>").esc(library.name).append("</h1>")
+                    append("<h1>").esc(libraryName(lang, library)).append("</h1>")
                     if (items.isEmpty()) append("<p class=muted>").esc(t(lang, "web.library.empty")).append("</p>")
                     if (library.kind == LibraryKind.SHOWS) {
                         items.groupBy { it.series ?: it.title }.forEach { (series, episodes) ->
@@ -394,36 +424,25 @@ private class Pages(private val core: Core, private val strings: Strings, privat
             }
             // Phase 2, train B: a key that could not be moved into the secure store is still in its file.
             if (admin && core.secrets?.failed == true) append("<p class=error role=alert>").esc(t(lang, "web.keys.unprotected")).append("</p>")
-            if (libraries.isEmpty()) append("<p class=muted>").esc(t(lang, "web.libraries.empty")).append("</p>")
-            append("<ul class=cards>")
-            libraries.forEach { library ->
-                append("<li class=card><a class=title href=\"/library/${library.id}\">").esc(library.name).append("</a>")
-                append("<span class=muted>").esc(t(lang, kindKey(library.kind))).append(" · ").esc(t(lang, countKey(library.kind), mapOf("count" to library.itemCount))).append("</span>")
-                append("<span class=muted>").esc(library.folders.joinToString(", ")).append("</span>")
-                unreadable[library.id]?.takeIf { it.isNotEmpty() }?.let {
-                    append("<div class=cant role=alert><b class=error>").esc(t(lang, "web.library.unreadableTitle")).append("</b>")
-                    it.take(3).forEach { path -> append("<code>").esc(path).append("</code>") }
-                    if (it.size > 3) append("<code>…</code>")
-                    append("<span class=muted>").esc(t(lang, "web.library.unreadableHelp")).append("</span></div>")
+            if (user.owner) {
+                // The six libraries (owner, 2026-12-14): all of them, whether or not they hold a folder.
+                append("<ul class=cards>")
+                KIND_ORDER.forEach { kind ->
+                    librarySection(lang, kind, libraries.filter { it.kind == kind }, admin, unreadable, episodes, lost)
                 }
-                episodes[library.id]?.let { name ->
-                    append("<span class=muted>").esc(t(lang, "web.library.episodesHint", mapOf("name" to name))).append("</span>")
+                append("</ul>")
+                if (trainC) append("<p class=muted>").esc(t(lang, "web.library.shares")).append("</p>")
+            } else {
+                // Everyone else sees a library only once it has a file to show.
+                val shown = libraries.filter { it.itemCount > 0 }
+                if (shown.isEmpty()) append("<p class=muted>").esc(t(lang, "web.libraries.empty")).append("</p>")
+                append("<ul class=cards>")
+                shown.forEach { library ->
+                    append("<li class=card><a class=title href=\"/library/${library.id}\">").esc(libraryName(lang, library)).append("</a>")
+                    append("<span class=muted>").esc(t(lang, kindKey(library.kind))).append(" · ").esc(t(lang, countKey(library.kind), mapOf("count" to library.itemCount))).append("</span></li>")
                 }
-                lost[library.id]?.forEach { folder ->
-                    append("<div class=cant role=alert><b class=error>").esc(t(lang, "web.locate.missing")).append("</b><code>").esc(folder).append("</code>")
-                    append("<a href=\"/libraries/${library.id}/locate?n=${library.folders.indexOf(folder)}\">").esc(t(lang, "web.locate.title")).append("…</a></div>")
-                }
-                if (user.owner) {
-                    append("<form method=post action=\"/libraries/${library.id}/scan\"><button class=secondary>")
-                        .esc(t(lang, "web.library.scan")).append("</button></form>")
-                    // Removing asks first; the files on disk are never touched.
-                    val confirm = ApiV1.json.encodeToString(kotlinx.serialization.serializer<String>(), t(lang, "web.library.removeConfirm", mapOf("name" to library.name)))
-                    append("<form method=post action=\"/libraries/${library.id}/remove\" onsubmit=\"return confirm(").esc(confirm).append(")\"><button class=ghost>")
-                        .esc(t(lang, "common.remove")).append("</button></form>")
-                }
-                append("</li>")
+                append("</ul>")
             }
-            append("</ul>")
             // Pages of other plugins, for everyone signed in (shown only when applicable to their libraries).
             val visiblePages = core.pages.filter { it.visible(libraries) }
             if (visiblePages.isNotEmpty()) {
@@ -443,26 +462,72 @@ private class Pages(private val core: Core, private val strings: Strings, privat
                 append("</ul>")
             }
             themeSection(lang)
-            if (user.owner) {
-                val example = if (System.getProperty("os.name").startsWith("Windows")) "D:\\Movies" else "/Users/me/Movies"
-                append("<h2>").esc(t(lang, "web.library.add")).append("</h2><form method=post action=\"/libraries\" class=stack>")
-                field(t(lang, "web.library.name"), "<input name=name required maxlength=100>")
-                field(
-                    t(lang, "web.library.kind"),
-                    "<select name=kind><option value=movies>${escaped(t(lang, "web.library.kind.movies"))}</option>" +
-                        "<option value=shows>${escaped(t(lang, "web.library.kind.shows"))}</option>" +
-                        "<option value=photos>${escaped(t(lang, "web.library.kind.photos"))}</option>" +
-                        "<option value=songs>${escaped(t(lang, "web.library.kind.songs"))}</option>" +
-                        "<option value=musicVideos>${escaped(t(lang, "web.library.kind.musicVideos"))}</option>" +
-                        "<option value=documents>${escaped(t(lang, "web.library.kind.documents"))}</option></select>",
-                )
-                field(t(lang, "web.library.folder"), "<input name=folder id=folder required list=folder-list autocomplete=off spellcheck=false placeholder=\"${escaped(example)}\">")
-                if (admin) folderBrowser(lang)
-                append("<p class=muted>").esc(t(lang, "web.library.folderHint", mapOf("example" to example))).append("</p>")
-                if (trainC) append("<p class=muted>").esc(t(lang, "web.library.shares")).append("</p>")
-                append("<button>").esc(t(lang, "common.add")).append("</button></form>")
+        }
+    }
+
+    /** One of the six libraries on the server dashboard: its name, its folders (each can be removed), its rename form, and Add folder. */
+    private fun StringBuilder.librarySection(
+        lang: Language,
+        kind: LibraryKind,
+        ofKind: List<Library>,
+        admin: Boolean,
+        unreadable: Map<Long, List<String>>,
+        episodes: Map<Long, String>,
+        lost: Map<Long, List<String>>,
+    ) {
+        val id = kindId(kind)
+        val first = ofKind.firstOrNull()
+        append("<li class=card id=\"library-$id\">")
+        val name = first?.let { libraryName(lang, it) } ?: t(lang, kindKey(kind))
+        if (first != null && first.itemCount > 0) append("<a class=title href=\"/library/${first.id}\">").esc(name).append("</a>")
+        else append("<b class=title>").esc(name).append("</b>")
+        append("<span class=muted>").esc(t(lang, kindKey(kind))).append(" · ")
+            .esc(t(lang, countKey(kind), mapOf("count" to ofKind.sumOf { it.itemCount }))).append("</span>")
+        if (ofKind.none { it.folders.isNotEmpty() }) append("<span class=muted>").esc(t(lang, "web.library.unused")).append("</span>")
+        ofKind.forEach { library ->
+            // An older server may have several libraries of one kind; each keeps its own name and folders.
+            if (ofKind.size > 1) append("<b>").esc(libraryName(lang, library)).append("</b>")
+            if (library.folders.isNotEmpty()) {
+                append("<ul class=list>")
+                library.folders.forEach { folder ->
+                    append("<li><code>").esc(folder).append("</code>")
+                    val confirm = ApiV1.json.encodeToString(kotlinx.serialization.serializer<String>(), t(lang, "web.library.removeFolderConfirm", mapOf("folder" to folder)))
+                    append("<form method=post action=\"/libraries/${library.id}/folder/remove\" onsubmit=\"return confirm(").esc(confirm).append(")\">")
+                    append("<input type=hidden name=folder value=\"").esc(folder).append("\"><button class=ghost>").esc(t(lang, "common.remove")).append("</button></form></li>")
+                }
+                append("</ul>")
+            }
+            unreadable[library.id]?.takeIf { it.isNotEmpty() }?.let {
+                append("<div class=cant role=alert><b class=error>").esc(t(lang, "web.library.unreadableTitle")).append("</b>")
+                it.take(3).forEach { path -> append("<code>").esc(path).append("</code>") }
+                if (it.size > 3) append("<code>…</code>")
+                append("<span class=muted>").esc(t(lang, "web.library.unreadableHelp")).append("</span></div>")
+            }
+            episodes[library.id]?.let { episode ->
+                append("<span class=muted>").esc(t(lang, "web.library.episodesHint", mapOf("name" to episode))).append("</span>")
+            }
+            lost[library.id]?.forEach { folder ->
+                append("<div class=cant role=alert><b class=error>").esc(t(lang, "web.locate.missing")).append("</b><code>").esc(folder).append("</code>")
+                append("<a href=\"/libraries/${library.id}/locate?n=${library.folders.indexOf(folder)}\">").esc(t(lang, "web.locate.title")).append("…</a></div>")
+            }
+            // The library's own name: empty means the kind's default.
+            append("<form method=post action=\"/libraries/${library.id}/name\" class=stack>")
+            field(
+                t(lang, "web.library.displayName"),
+                "<input name=name maxlength=$LIBRARY_DISPLAY_NAME_MAX value=\"${escaped(library.displayName.orEmpty())}\" placeholder=\"${escaped(t(lang, kindKey(kind)))}\">",
+            )
+            append("<span class=muted>").esc(t(lang, "web.library.displayNameHint", mapOf("name" to t(lang, kindKey(kind))))).append("</span>")
+            append("<button class=secondary>").esc(t(lang, "common.save")).append("</button></form>")
+            if (library.folders.isNotEmpty()) {
+                append("<form method=post action=\"/libraries/${library.id}/scan\"><button class=secondary>").esc(t(lang, "web.library.scan")).append("</button></form>")
             }
         }
+        val example = if (System.getProperty("os.name").startsWith("Windows")) "D:\\Movies" else "/Users/me/Movies"
+        append("<form method=post action=\"/libraries/folder\" class=stack><input type=hidden name=kind value=\"$id\">")
+        field(t(lang, "web.library.folder"), "<input name=folder id=\"folder-$id\" required list=\"folder-list-$id\" autocomplete=off spellcheck=false placeholder=\"${escaped(example)}\">")
+        if (admin) folderBrowser(lang, "-$id")
+        append("<button>").esc(t(lang, "web.library.addFolder")).append("</button></form>")
+        append("</li>")
     }
 
     /** Where is [folder] of [library] now? With [refused], the folder tried did not match. */
@@ -471,7 +536,7 @@ private class Pages(private val core: Core, private val strings: Strings, privat
         val suggested = core.libraries.suggestedFolders(library.id, folder).take(10)
         val status = if (error != null || refused != null) HttpStatusCode.Conflict else HttpStatusCode.OK
         page(t(lang, "web.locate.title"), status) {
-            append("<h1>").esc(t(lang, "web.locate.title")).append(": ").esc(library.name).append("</h1>")
+            append("<h1>").esc(t(lang, "web.locate.title")).append(": ").esc(libraryName(lang, library)).append("</h1>")
             error?.let { append("<p class=error role=alert>").esc(t(lang, it)).append("</p>") }
             refused?.let {
                 append("<div class=cant role=alert><b class=error>").esc(t(lang, "web.locate.refused", mapOf("missing" to it.notFound.size, "files" to it.files))).append("</b>")
@@ -524,11 +589,11 @@ private class Pages(private val core: Core, private val strings: Strings, privat
      * Suggestions while a path is typed, and "Browse": the server computer's folders, from `/folders`.
      * Names are only ever set as text.
      */
-    private fun StringBuilder.folderBrowser(lang: Language) {
+    private fun StringBuilder.folderBrowser(lang: Language, key: String = "") {
         fun js(key: String) = ApiV1.json.encodeToString(kotlinx.serialization.serializer<String>(), t(lang, key)).replace("</", "<\\/")
-        append("<datalist id=folder-list></datalist><div><button type=button class=secondary id=browse>").esc(t(lang, "web.folder.browse")).append("</button></div>")
-        append("<div id=browser class=browser hidden></div><script>(()=>{")
-        append("const input=document.getElementById('folder'),list=document.getElementById('folder-list'),box=document.getElementById('browser');")
+        append("<datalist id=\"folder-list$key\"></datalist><div><button type=button class=secondary id=\"browse$key\">").esc(t(lang, "web.folder.browse")).append("</button></div>")
+        append("<div id=\"browser$key\" class=browser hidden></div><script>(()=>{")
+        append("const input=document.getElementById('folder$key'),list=document.getElementById('folder-list$key'),box=document.getElementById('browser$key');")
         append("const T={up:${js("web.folder.up")},empty:${js("web.folder.empty")},denied:${js("library.error.noAccess")}${if (trainC) ",share:${js("web.folder.share")}" else ""}};")
         append("const get=async p=>{const r=await fetch('/folders?path='+encodeURIComponent(p));if(!r.ok)throw new Error(r.status);return r.json()};")
         append("let timer,last=0;input.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(async()=>{const n=++last;try{const d=await get(input.value);if(n!==last)return;")
@@ -540,7 +605,7 @@ private class Pages(private val core: Core, private val strings: Strings, privat
         append("if(d.denied)parts.push(note(T.denied,'error'));else if(!d.folders.length)parts.push(note(T.empty,'muted'));")
         if (trainC) append("if(d.share)parts.push(note(T.share,'muted'));")
         append("d.folders.forEach(f=>parts.push(row(f.name,()=>show(f.path))));box.replaceChildren(...parts);box.hidden=false};")
-        append("document.getElementById('browse').onclick=()=>{if(box.hidden)show(input.value);else box.hidden=true}})()</script>")
+        append("document.getElementById('browse$key').onclick=()=>{if(box.hidden)show(input.value);else box.hidden=true}})()</script>")
     }
 
     /** The open pairing window: its PIN in large digits, until it pairs, expires or fails 3 times. */
@@ -623,6 +688,21 @@ private class Pages(private val core: Core, private val strings: Strings, privat
         append("<li><a class=item href=\"/watch/${item.id}\"><img class=thumb alt=\"\" loading=lazy src=\"/api/v1/items/${item.id}/image/poster?width=160\" onerror=\"this.remove()\">")
             .esc(displayTitle(lang, item)).append("</a>")
         append("<span class=muted>").esc(if (item.available) item.container.uppercase() else t(lang, "web.item.unavailable")).append("</span></li>")
+    }
+
+    /** The name shown for a library: the owner's own, else its kind's default in the page's language ("Series" for shows). */
+    private fun libraryName(lang: Language, library: Library): String = library.displayName ?: t(lang, kindKey(library.kind))
+
+    /** The kind as a form sends it (the kind's API ID), or null for any other. */
+    private fun kindOf(id: String?): LibraryKind? = KIND_ORDER.firstOrNull { kindId(it) == id }
+
+    private fun kindId(kind: LibraryKind) = when (kind) {
+        LibraryKind.MOVIES -> "movies"
+        LibraryKind.SHOWS -> "shows"
+        LibraryKind.SONGS -> "songs"
+        LibraryKind.MUSIC_VIDEOS -> "musicVideos"
+        LibraryKind.PHOTOS -> "photos"
+        LibraryKind.DOCUMENTS -> "documents"
     }
 
     /** How a library's card names its kind. */
@@ -719,6 +799,9 @@ private fun StringBuilder.esc(s: String): StringBuilder {
  * `light`, `dark`), kept in this browser. The server does not serve ks-utility's TypeScript, so
  * this follows `prefers-color-scheme` itself, in CSS, while the choice is `system`.
  */
+/** The six library kinds, in the order the dashboard lists them. */
+private val KIND_ORDER = listOf(LibraryKind.MOVIES, LibraryKind.SHOWS, LibraryKind.SONGS, LibraryKind.MUSIC_VIDEOS, LibraryKind.PHOTOS, LibraryKind.DOCUMENTS)
+
 private const val THEME_KEY = "theme"
 private const val THEME_APPLY =
     "(()=>{try{var m=localStorage.getItem('$THEME_KEY');if(m==='light'||m==='dark')document.documentElement.dataset.theme=m}catch(e){}})()"

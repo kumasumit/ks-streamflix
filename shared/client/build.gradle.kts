@@ -115,6 +115,8 @@ kotlin {
             // The activity of both apps lives here; app updates use ks-utility's rules.
             implementation(libs.ks.utility)
             implementation(libs.kotlinx.coroutines.android)
+            // PDFs in the Documents viewer: Android's own renderer (ks-utility's file-engine-android).
+            implementation(libs.ks.file.engine.android)
         }
     }
 }

@@ -1,0 +1,14 @@
+-- Library display names (owner, 2026-12-14): an optional name the owner gives a library, shown instead of the kind's default
+-- name ("Series" for shows). A name an older version gave that is only the kind's plain name stays the default (null); any
+-- other name the owner typed becomes the display name, so it is still shown. No library, folder or item is touched.
+ALTER TABLE library ADD COLUMN display_name TEXT;
+
+UPDATE library SET display_name = name;
+
+UPDATE library SET display_name = NULL WHERE
+    (kind = 'MOVIES' AND lower(trim(name)) IN ('movies')) OR
+    (kind = 'SHOWS' AND lower(trim(name)) IN ('series', 'tv shows', 'shows')) OR
+    (kind = 'SONGS' AND lower(trim(name)) IN ('songs', 'music')) OR
+    (kind = 'MUSIC_VIDEOS' AND lower(trim(name)) IN ('music videos')) OR
+    (kind = 'PHOTOS' AND lower(trim(name)) IN ('photos')) OR
+    (kind = 'DOCUMENTS' AND lower(trim(name)) IN ('documents', 'files', 'documents & files'));

@@ -2,7 +2,9 @@ CREATE TABLE library (
     id INTEGER NOT NULL PRIMARY KEY,
     name TEXT NOT NULL,
     kind TEXT NOT NULL,
-    created_at INTEGER NOT NULL
+    created_at INTEGER NOT NULL,
+    -- The name the owner gave it; null: the kind's default name (migration 2.sqm).
+    display_name TEXT
 );
 
 CREATE TABLE library_folder (
@@ -16,13 +18,19 @@ CREATE TABLE library_folder (
 );
 
 insertLibrary:
-INSERT INTO library(name, kind, created_at) VALUES (?, ?, ?);
+INSERT INTO library(name, kind, created_at, display_name) VALUES (?, ?, ?, ?);
+
+setDisplayName:
+UPDATE library SET display_name = ? WHERE id = ?;
+
+deleteFolder:
+DELETE FROM library_folder WHERE library_id = ? AND path = ?;
 
 insertFolder:
 INSERT OR IGNORE INTO library_folder(library_id, path) VALUES (?, ?);
 
 libraries:
-SELECT library.id, library.name, library.kind,
+SELECT library.id, library.name, library.kind, library.display_name,
        (SELECT COUNT(*) FROM item WHERE item.library_id = library.id) AS item_count
 FROM library ORDER BY name COLLATE NOCASE;
 
@@ -30,7 +38,7 @@ libraryCreatedAt:
 SELECT created_at FROM library WHERE id = ?;
 
 libraryById:
-SELECT library.id, library.name, library.kind,
+SELECT library.id, library.name, library.kind, library.display_name,
        (SELECT COUNT(*) FROM item WHERE item.library_id = library.id) AS item_count
 FROM library WHERE id = ?;
 

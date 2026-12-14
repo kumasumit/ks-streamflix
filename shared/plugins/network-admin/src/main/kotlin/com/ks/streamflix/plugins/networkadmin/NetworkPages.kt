@@ -217,7 +217,7 @@ internal class NetworkPages(private val core: Core, private val strings: Strings
         error?.takeIf(strings::has)?.let { body.append("<p class=e role=alert>${t(it)}</p>") }
         notice?.let { body.append("<p class=n role=status>${esc(it)}</p>") }
         body.append("<h2>${t("netadmin.libraries")}</h2><ul>")
-        core.libraries.libraries().forEach { body.append("<li><b>${esc(it.name)}</b>${button(SCAN, "netadmin.scan", hidden("library", it.id.toString()))}</li>") }
+        core.libraries.libraries().forEach { body.append("<li><b>${esc(it.displayName ?: it.name)}</b>${button(SCAN, "netadmin.scan", hidden("library", it.id.toString()))}</li>") }
         body.append("</ul><h2>${t("netadmin.devices")}</h2>")
         val devices = core.auth.devices()
         if (devices.isEmpty()) body.append("<p class=m>${t("netadmin.noDevices")}</p>")

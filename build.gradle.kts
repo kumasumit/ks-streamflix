@@ -135,6 +135,15 @@ subprojects {
                 targetCompatibility = JavaVersion.VERSION_17
             }
             androidResources { localeFilters += listOf("en", "hi") }
+            // file-engine's macOS PDF helper (and archive-engine's macOS RAR library) and the Windows
+            // PDF script are unused on Android: left out of the APK (owner decision, 2026-12-14,
+            // ks-utility specs/file-engine.md; checked by verifyNoDesktopNatives*).
+            packaging {
+                resources {
+                    excludes += "natives/macos-arm64/**"
+                    excludes += "com/ks/utility/file/pdf/ks-pdf-windows.ps1"
+                }
+            }
             // The only notification is the player's, tied to its media session (phase 2, train A),
             // which Android shows without POST_NOTIFICATIONS; lint cannot tell.
             lint { disable += "NotificationPermission" }
@@ -267,6 +276,38 @@ abstract class VerifyReleaseVersions : DefaultTask() {
         file.name == "Info.plist" -> Regex("""<key>CFBundleShortVersionString</key>\s*<string>([^<]*)</string>""").find(file.readText())?.groupValues?.get(1)
         file.name.endsWith(".cfg") -> Regex("""-Dstreamflix\.version=(\S+)""").find(file.readText())?.groupValues?.get(1)
         else -> Regex("""(\d+\.\d+\.\d+[^-_ ]*?)\.(dmg|msi)$""").find(file.name)?.groupValues?.get(1)
+    }
+}
+
+// ---- No desktop natives in the Android apps (ks-utility specs/file-engine.md, owner decision 3) -----
+// After each APK is assembled, its entries are read: a macOS helper (natives/…) or the Windows PDF
+// script fails the build, so the packaging exclude above can never silently stop working.
+abstract class VerifyNoDesktopNatives : DefaultTask() {
+    @get:InputFiles abstract val built: ConfigurableFileCollection
+
+    @TaskAction
+    fun verify() {
+        val apks = built.files.filter { it.isFile }
+        if (apks.isEmpty()) throw GradleException("No APK to check.")
+        val found = apks.flatMap { apk ->
+            java.util.zip.ZipFile(apk).use { zip ->
+                zip.entries().asSequence().map { it.name }.filter { it.startsWith("natives/") || it.endsWith(".ps1") }.map { "${apk.name}: $it" }.toList()
+            }
+        }
+        if (found.isNotEmpty()) throw GradleException("Desktop-only files in the APK: " + found.joinToString())
+        logger.lifecycle("No desktop natives in ${apks.joinToString { it.name }}.")
+    }
+}
+for (path in listOf(":mobile:android", ":tv:google-tv")) project(path) {
+    for (type in listOf("debug", "release")) {
+        val assemble = "assemble${type.replaceFirstChar(Char::uppercase)}"
+        val verify = tasks.register<VerifyNoDesktopNatives>("verifyNoDesktopNatives${type.replaceFirstChar(Char::uppercase)}") {
+            group = "verification"
+            description = "Fails when the $type APK carries desktop-only natives or scripts."
+            built.from(fileTree(layout.buildDirectory.dir("outputs/apk/$type")) { include("*.apk") })
+            mustRunAfter(assemble)
+        }
+        tasks.matching { it.name == assemble }.configureEach { finalizedBy(verify) }
     }
 }
 

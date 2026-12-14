@@ -171,6 +171,12 @@ interface PlatformHost {
     /** True when the app has its own player screen (Android); otherwise [openExternally] plays. */
     val hasPlayer: Boolean
 
+    /**
+     * Opens PDFs for the Documents viewer (the OS's own renderer, ks-utility's file-engine); null
+     * where there is none. Nothing starts until a PDF is opened.
+     */
+    val pdf: com.ks.streamflix.client.document.PdfOpener? get() = com.ks.streamflix.client.document.platformPdfOpener()
+
     /** The built-in player stays when another video takes its place, instead of a new one for each. */
     val keepsPlayer: Boolean get() = false
 

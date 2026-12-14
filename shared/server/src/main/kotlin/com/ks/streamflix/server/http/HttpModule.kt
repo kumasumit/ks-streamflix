@@ -11,6 +11,7 @@ import com.ks.streamflix.api.ItemKind
 import com.ks.streamflix.api.ItemList
 import com.ks.streamflix.api.LibraryKind
 import com.ks.streamflix.api.LibraryList
+import com.ks.streamflix.api.LibraryName
 import com.ks.streamflix.api.NewLibrary
 import com.ks.streamflix.api.ImageKind
 import com.ks.streamflix.api.Session
@@ -45,6 +46,7 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
+import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 
@@ -301,6 +303,10 @@ private fun Route.apiRoutes(core: Core) {
                 call.requireOwner()
                 core.libraries.removeLibrary(call.longParam("id"))
                 call.respond(HttpStatusCode.NoContent)
+            }
+            put("{id}/name") {
+                call.requireOwner()
+                call.respond(core.libraries.renameLibrary(call.longParam("id"), call.receive<LibraryName>().displayName))
             }
             post("{id}/scan") {
                 call.requireOwner()

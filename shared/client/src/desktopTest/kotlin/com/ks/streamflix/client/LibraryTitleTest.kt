@@ -25,35 +25,50 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
-/** SF-028: a library still called by its kind's plain English name shows in the app's language (Hindi on the Windows client). */
+/**
+ * SF-028: a library shows its kind's default name in the app's language (Hindi on the Windows client). Owner, 2026-12-14: the
+ * default name of the `shows` kind is "Series" (सीरीज़), and a name the owner gave the library on the server is shown as typed.
+ */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class LibraryTitleTest {
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
 
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
     @AfterTest fun tearDown() { Dispatchers.resetMain(); main.close() }
-    private fun shown(language: String, name: String, kind: LibraryKind, expected: String) = runDesktopComposeUiTest {
-        setContent { ProvideLanguage(language) { Text(libraryTitle(Library(1, name, kind, emptyList(), 0))) } }
+    private fun shown(language: String, kind: LibraryKind, expected: String, displayName: String? = null, name: String = kind.defaultName) = runDesktopComposeUiTest {
+        setContent { ProvideLanguage(language) { Text(libraryTitle(Library(1, name, kind, emptyList(), 0, displayName))) } }
         onNodeWithText(expected).assertExists()
     }
 
     // issue: SF-028
-    @Test fun theHomeAndPhotosTitlesFollowTheLanguage() {
-        shown("hi", "Movies", LibraryKind.MOVIES, "फ़िल्में")
-        shown("hi", "TV Shows", LibraryKind.SHOWS, "टीवी शो")
-        shown("hi", "Songs", LibraryKind.SONGS, "गाने")
-        shown("hi", "Photos", LibraryKind.PHOTOS, "फ़ोटो")
-        shown("en", "Photos", LibraryKind.PHOTOS, "Photos")
-        shown("hi", "Music Videos", LibraryKind.MUSIC_VIDEOS, "म्यूज़िक वीडियो")
-        shown("en", "Music Videos", LibraryKind.MUSIC_VIDEOS, "Music Videos")
-        shown("hi", "Documents", LibraryKind.DOCUMENTS, "दस्तावेज़ और फ़ाइलें")
-        shown("en", "Documents & Files", LibraryKind.DOCUMENTS, "Documents & Files")
+    @Test fun theDefaultNamesFollowTheLanguage() {
+        shown("en", LibraryKind.MOVIES, "Movies")
+        shown("hi", LibraryKind.MOVIES, "फ़िल्में")
+        shown("en", LibraryKind.SHOWS, "Series")
+        shown("hi", LibraryKind.SHOWS, "सीरीज़")
+        shown("en", LibraryKind.SONGS, "Songs")
+        shown("hi", LibraryKind.SONGS, "गाने")
+        shown("en", LibraryKind.PHOTOS, "Photos")
+        shown("hi", LibraryKind.PHOTOS, "फ़ोटो")
+        shown("hi", LibraryKind.MUSIC_VIDEOS, "म्यूज़िक वीडियो")
+        shown("en", LibraryKind.MUSIC_VIDEOS, "Music Videos")
+        shown("hi", LibraryKind.DOCUMENTS, "दस्तावेज़ और फ़ाइलें")
+        shown("en", LibraryKind.DOCUMENTS, "Documents & Files")
     }
 
-    // issue: SF-028
-    @Test fun aNameTheOwnerTypedIsShownAsTyped() {
-        shown("hi", "Family Trips", LibraryKind.PHOTOS, "Family Trips")
-        shown("hi", "Mumbai Movies", LibraryKind.MOVIES, "Mumbai Movies")
+    // issue: SF-078
+    @Test fun anOlderNameOfTheKindIsNotShownAsTheOwnersName() {
+        // "TV Shows" was the kind's old default: the server keeps it as the internal name only.
+        shown("en", LibraryKind.SHOWS, "Series", name = "TV Shows")
+        shown("hi", LibraryKind.SHOWS, "सीरीज़", name = "TV Shows")
+    }
+
+    // issue: SF-078
+    @Test fun aNameTheOwnerGaveIsShownAsTypedInEveryLanguage() {
+        shown("en", LibraryKind.SHOWS, "TV Shows", displayName = "TV Shows")
+        shown("hi", LibraryKind.SHOWS, "TV Shows", displayName = "TV Shows")
+        shown("hi", LibraryKind.PHOTOS, "Family Trips", displayName = "Family Trips")
+        shown("hi", LibraryKind.MOVIES, "मेरी फ़िल्में", displayName = "मेरी फ़िल्में")
     }
 
     @Test fun homeScreenShowsMyMediaWithEachSelectedLibraryNameAndKind() = runDesktopComposeUiTest(1200, 900) {
@@ -61,9 +76,9 @@ class LibraryTitleTest {
         val state = UiState(
             serverName = "Home",
             rows = listOf(
-                LibraryRow(Library(1, "Tv Series", LibraryKind.SHOWS, emptyList(), 0), emptyList()),
-                LibraryRow(Library(2, "My Clips", LibraryKind.MUSIC_VIDEOS, emptyList(), 0), emptyList()),
-                LibraryRow(Library(3, "Office Files", LibraryKind.DOCUMENTS, emptyList(), 0), emptyList()),
+                LibraryRow(Library(1, "Series", LibraryKind.SHOWS, emptyList(), 0, "Tv Series"), emptyList()),
+                LibraryRow(Library(2, "Music Videos", LibraryKind.MUSIC_VIDEOS, emptyList(), 0, "My Clips"), emptyList()),
+                LibraryRow(Library(3, "Documents", LibraryKind.DOCUMENTS, emptyList(), 0, "Office Files"), emptyList()),
             ),
         )
         setContent {

@@ -7,6 +7,7 @@ import com.ks.streamflix.api.Item
 import com.ks.streamflix.api.Library
 import com.ks.streamflix.api.LibraryKind
 import com.ks.streamflix.api.ScanResult
+import com.ks.streamflix.api.cleanLibraryDisplayName
 import com.ks.streamflix.api.Trains
 import com.ks.streamflix.api.User
 import com.ks.streamflix.server.data.Store
@@ -306,8 +307,49 @@ class LibraryService(
             if (libraryByName(clean) != null) throw DomainException("library.error.exists", DomainException.Kind.CONFLICT)
             // A video belongs to one library, so folders of two libraries never overlap.
             refuseOverlap(paths, libraries().flatMap { it.folders })
-            addLibrary(clean, kind, paths)
+            // A name that is only the kind's plain name is no name of the owner's own: the apps show the default in their language.
+            addLibrary(clean, kind, paths, clean.takeUnless { kind.isPlainName(it) }?.let(::cleanLibraryDisplayName))
         }
+    }
+
+    /**
+     * Sets the display name the owner gives the library (trimmed, 1 to 40 characters, no control characters),
+     * or with null goes back to the kind's default name. Only the name changes: the kind, ID, folders and items do not.
+     */
+    suspend fun renameLibrary(id: Long, displayName: String?): Library {
+        val clean = displayName?.let { cleanLibraryDisplayName(it) ?: throw DomainException("library.error.displayName", DomainException.Kind.BAD_REQUEST) }
+        library(id)
+        return store.run { setDisplayName(id, clean); library(id)!! }
+    }
+
+    /**
+     * Adds [folder] to the library of [kind] (the one with the lowest ID when an older server has several), creating the
+     * kind's library, named by its default name, when there is none yet. The six kinds' libraries are never removed.
+     */
+    suspend fun addFolder(kind: LibraryKind, folder: String): Library {
+        val path = io { checkedFolder(folder) }
+        val id = store.run {
+            refuseOverlap(listOf(path), libraries().flatMap { it.folders })
+            val existing = libraries().filter { it.kind == kind }.minByOrNull { it.id }
+            if (existing != null) {
+                addFolderTo(existing.id, path)
+                existing.id
+            } else {
+                var name = kind.defaultName
+                var n = 2
+                while (libraryByName(name) != null) name = "${kind.defaultName} ${n++}"
+                addLibrary(name, kind, listOf(path)).id
+            }
+        }
+        return library(id)
+    }
+
+    /** Takes [folder] out of the library and forgets its items there; the files stay where they are. The library stays, even without a folder. */
+    suspend fun removeFolder(libraryId: Long, folder: String): ScanResult {
+        val library = library(libraryId)
+        if (folder !in library.folders) throw DomainException("library.error.notFound", DomainException.Kind.NOT_FOUND)
+        store.run { removeFolderFrom(libraryId, folder) }
+        return scan(libraryId)
     }
 
     /** The real path of a folder typed for a library, if it is one the server can open. */

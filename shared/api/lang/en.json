@@ -9,6 +9,8 @@
   "auth.error.signIn": "Sign in first.",
   "library.error.notFound": "This library doesn’t exist.",
   "library.error.name": "Enter a library name of 1 to 100 characters.",
+  "library.error.displayName": "Enter a library name of 1 to 40 characters, without control characters.",
+  "library.error.kind": "This kind of library does not exist.",
   "library.error.noFolder": "Choose at least one folder.",
   "library.error.folder": "This folder doesn’t exist on the server.",
   "library.error.noAccess": "StreamFlix may not open this folder. On a Mac, open System Settings › Privacy & Security › Files and Folders and allow it for StreamFlix, then try again. Otherwise check the folder’s permissions.",

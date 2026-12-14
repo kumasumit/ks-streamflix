@@ -36,7 +36,7 @@ class DocumentsBackTest {
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
     @AfterTest fun tearDown() { Dispatchers.resetMain(); main.close() }
 
-    private class TestHost(override val settings: SettingsStore) : PlatformHost {
+    private class TestHost(override val settings: SettingsStore, override val pdf: com.ks.streamflix.client.document.PdfOpener? = null) : PlatformHost {
         override val isTv = true
         override val transport: HttpTransport = UrlConnectionTransport()
         override val preferredLanguages = listOf("en")
@@ -73,7 +73,8 @@ class DocumentsBackTest {
     @Test fun backFromTheDetailErrorAndTheReaderReturnsToTheListThenHome() = TestServer().use { s ->
         s.setupOwner()
         val dir = Files.createTempDirectory("sf-docs")
-        Files.write(dir.resolve("scan.pdf"), ByteArray(300))
+        // A PDF is read in the app now (plan-homehub); a file nothing reads stands for "no app".
+        Files.write(dir.resolve("scan.pptx"), ByteArray(300))
         Files.write(dir.resolve("broken.docx"), ByteArray(300) { (it * 37).toByte() })
         runBlocking { s.server.ensureLibrary("Documents", LibraryKind.DOCUMENTS, dir.toString()).also { s.server.libraries.scan(it.id) } }
         val settings = MemorySettings().apply { putString(SettingKeys.SERVER, s.base); putString(SettingKeys.TOKEN, s.token) }
@@ -81,10 +82,10 @@ class DocumentsBackTest {
         waitFor("home") { vm.state.value.screen == Screen.Home }
         vm.openLibrary(vm.state.value.rows.single().library)
         waitFor("the list") { vm.state.value.libraryItems.size == 2 }
-        val pdf = vm.state.value.libraryItems.first { it.container == "pdf" }
+        val pdf = vm.state.value.libraryItems.first { it.container == "pptx" }
         val docx = vm.state.value.libraryItems.first { it.container == "docx" }
 
-        // The PDF is handed to the system, which has nothing: the page says so in words for a file.
+        // The file is handed to the system, which has nothing: the page says so in words for a file.
         vm.openItem(pdf)
         assertTrue(vm.state.value.screen is Screen.Detail)
         vm.play(pdf)
@@ -117,5 +118,59 @@ class DocumentsBackTest {
         assertTrue(vm.state.value.screen is Screen.LibraryPage)
         assertTrue(vm.back())
         assertEquals(Screen.Home, vm.state.value.screen)
+    }
+
+    // feature: plan-homehub PDF
+    @Test fun aPdfOpensInTheAppAndItsRendererClosesWhenBackLeavesIt() = TestServer().use { s ->
+        s.setupOwner()
+        val dir = Files.createTempDirectory("sf-pdf")
+        Files.write(dir.resolve("manual.pdf"), TestPdf.twoPages())
+        Files.write(dir.resolve("locked.pdf"), TestPdf.twoPages())
+        runBlocking { s.server.ensureLibrary("Documents", LibraryKind.DOCUMENTS, dir.toString()).also { s.server.libraries.scan(it.id) } }
+        val settings = MemorySettings().apply { putString(SettingKeys.SERVER, s.base); putString(SettingKeys.TOKEN, s.token) }
+        val opened = mutableListOf<FakePdf>()
+        var opens = 0
+        val opener = com.ks.streamflix.client.document.PdfOpener { bytes ->
+            opens++
+            assertTrue(String(bytes, 0, 5) == "%PDF-", "the file's own bytes")
+            if (opens == 2) com.ks.streamflix.client.document.PdfOpenResult.Failed(com.ks.streamflix.client.document.PdfProblem.PASSWORD)
+            else com.ks.streamflix.client.document.PdfOpenResult.Opened(FakePdf(12).also { opened += it })
+        }
+        val vm = AppViewModel(TestHost(settings, opener), emptyList())
+        waitFor("home") { vm.state.value.screen == Screen.Home }
+        assertEquals(0, opens, "nothing is opened at the start")
+        vm.openLibrary(vm.state.value.rows.single().library)
+        waitFor("the list") { vm.state.value.libraryItems.size == 2 }
+        val manual = vm.state.value.libraryItems.first { it.title == "manual" }
+        val locked = vm.state.value.libraryItems.first { it.title == "locked" }
+
+        vm.openItem(manual)
+        vm.play(manual)
+        waitFor("the viewer") { (vm.state.value.screen as? Screen.Document)?.view is com.ks.streamflix.client.document.DocumentView.Pdf }
+        val session = ((vm.state.value.screen as Screen.Document).view as com.ks.streamflix.client.document.DocumentView.Pdf).session
+        assertEquals(12, session.pageCount)
+        assertTrue(opened.single().rendered.isEmpty(), "no page before the screen asks")
+        assertEquals(null, vm.state.value.error)
+        assertTrue(vm.back())
+        waitFor("the renderer closed") { opened.single().closed }
+        assertTrue(vm.state.value.screen is Screen.Detail)
+        assertTrue(vm.back())
+        assertTrue(vm.state.value.screen is Screen.LibraryPage)
+        assertEquals(manual.id, vm.state.value.lastFocused.values.firstOrNull() ?: manual.id)
+
+        // A password-protected PDF says so, with the button for another app; never "no app".
+        vm.openItem(locked)
+        vm.play(locked)
+        waitFor("the refusal") { (vm.state.value.screen as? Screen.Document)?.view is com.ks.streamflix.client.document.DocumentView.PdfFailed }
+        assertEquals(com.ks.streamflix.client.document.PdfProblem.PASSWORD, ((vm.state.value.screen as Screen.Document).view as com.ks.streamflix.client.document.DocumentView.PdfFailed).problem)
+        assertEquals(null, vm.state.value.error)
+
+        // Opened again: the new one is a new renderer, and Back closes it too.
+        assertTrue(vm.back())
+        vm.play(manual)
+        waitFor("the viewer again") { (vm.state.value.screen as? Screen.Document)?.view is com.ks.streamflix.client.document.DocumentView.Pdf }
+        assertEquals(2, opened.size)
+        assertTrue(vm.back())
+        waitFor("the second renderer closed") { opened.last().closed }
     }
 }

@@ -103,7 +103,7 @@ internal class DashboardPages(private val core: Core, private val strings: Strin
             if (ffmpeg.ffmpeg == null || ffmpeg.ffprobe == null) append("<p class=e>${t("marks.page.noFfmpeg")}</p>")
             if (seasons.all { it.second.isEmpty() }) append("<p class=m>${t("marks.page.noSeries")}</p>")
             seasons.filter { it.second.isNotEmpty() }.forEach { (library, found) ->
-                append("<h2>${esc(library.name)}</h2><ul>")
+                append("<h2>${esc(library.displayName ?: library.name)}</h2><ul>")
                 found.forEach { s ->
                     append("<li><a href=\"${esc(link(s))}\">${esc(s.series)} · ${t("marks.page.season", mapOf("season" to s.season))}</a></li>")
                 }
