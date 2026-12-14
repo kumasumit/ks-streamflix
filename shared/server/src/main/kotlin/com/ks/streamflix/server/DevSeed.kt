@@ -137,4 +137,25 @@ object DevSeeds {
         Files.writeString(config.dataDir.resolve(INFO_FILE), ApiV1.json.encodeToString(info))
         log("DEV TEST SERVER: enter address ${addresses.firstOrNull() ?: info.localAddress}; test viewer \"${info.viewer}\"; PIN ${info.pin}; owner \"${info.owner}\"; details in ${config.dataDir.resolve(INFO_FILE)}")
     }
+
+    /**
+     * SF-066: when a seeded DEV server starts again on its data folder (e.g. after DHCP gave this computer a new LAN IP),
+     * refresh [DevServerInfo.addresses], [DevServerInfo.localAddress], and [DevServerInfo.serverId] in [INFO_FILE].
+     */
+    fun refreshAddresses(server: StreamflixServer, ports: ServerPorts, config: ServerConfig, log: (String) -> Unit = {}) {
+        if (!config.dev) return
+        val file = config.dataDir.resolve(INFO_FILE)
+        if (!Files.isRegularFile(file)) return
+        val existing = runCatching { ApiV1.json.decodeFromString<DevServerInfo>(Files.readString(file)) }.getOrNull() ?: return
+        val addresses = localAddresses().map { "$it:${ports.network}" }
+        val updated = existing.copy(
+            addresses = addresses,
+            localAddress = "localhost:${ports.network}",
+            serverId = server.identity.id,
+        )
+        if (updated != existing) {
+            Files.writeString(file, ApiV1.json.encodeToString(updated))
+            log("DEV TEST SERVER: updated addresses ${addresses.joinToString()} in $file")
+        }
+    }
 }

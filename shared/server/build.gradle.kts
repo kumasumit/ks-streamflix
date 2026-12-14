@@ -42,6 +42,8 @@ dependencies {
     api(libs.sqldelight.sqlite.driver)
     // The language-file look-up (Translator) from the suite's shared helpers.
     implementation(libs.ks.utility)
+    // Safe document parsing and chunked AES-GCM utilities.
+    api(libs.ks.file.engine)
     testImplementation(kotlin("test"))
     testImplementation(testFixtures(project(":shared:secrets")))
     testFixturesImplementation(kotlin("test"))

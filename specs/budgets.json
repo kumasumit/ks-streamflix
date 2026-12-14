@@ -1,0 +1,11 @@
+{
+  "note": "Reference release artifact sizes in bytes (per specs/quality-budgets.md, no hard failing build budgets; CI checks size-budgets only when explicitly configured).",
+  "budgets": {
+    "androidApk": 15000000,
+    "googleTvApk": 15000000,
+    "server:macosArm64Dmg": 95000000,
+    "macosArm64Dmg": 110000000,
+    "server:windowsMsi": 85000000,
+    "windowsMsi": 100000000
+  }
+}

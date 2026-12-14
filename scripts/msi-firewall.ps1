@@ -55,10 +55,27 @@ if ($dir.Count -eq 0) { throw "The .msi has no INSTALLDIR directory: the firewal
 
 $program = "[INSTALLDIR]$product.exe"
 $netsh = '"[SystemFolder]netsh.exe" advfirewall firewall'
+$suffix = if ($product -like '* DEV') { ' DEV' } else { '' }
+$legacy = @("KS StreamFlix Server$suffix", "KS StreamFlix$suffix") | Where-Object { $_ -ne $product }
 $actions = @(
     # name, command, condition, sequence
-    # SF-061: a deferred action must sit between InstallInitialize (1500) and InstallFinalize (6600), or the installer stops with
+    # On install or upgrade: delete any prior rule with this product name (or the pre-rename legacy name) before adding so upgrades never duplicate rules.
+    # On DEV vs PROD: DEV only cleans legacy DEV rules; PROD only cleans legacy PROD rules.
+    # SF-061: every deferred action must sit between InstallInitialize (1500) and InstallFinalize (6600), or the installer stops with
     # error 2762 and the .msi cannot be uninstalled (1603). The delete rows go before RemoveFiles (3500).
+    @("KsFirewallTcpPreDel", "$netsh delete rule name=""$product (TCP)""", 'NOT (REMOVE="ALL")', 6580),
+    @("KsFirewallUdpPreDel", "$netsh delete rule name=""$product (UDP)""", 'NOT (REMOVE="ALL")', 6581)
+)
+$seqPre = 6582
+$legacyIndex = 1
+foreach ($oldName in $legacy) {
+    $actions += ,@("KsFirewallLegacy$($legacyIndex)TcpDel", "$netsh delete rule name=""$oldName (TCP)""", 'NOT (REMOVE="ALL")', $seqPre)
+    $seqPre++
+    $actions += ,@("KsFirewallLegacy$($legacyIndex)UdpDel", "$netsh delete rule name=""$oldName (UDP)""", 'NOT (REMOVE="ALL")', $seqPre)
+    $seqPre++
+    $legacyIndex++
+}
+$actions += @(
     @("KsFirewallTcpAdd", "$netsh add rule name=""$product (TCP)"" dir=in action=allow program=""$program"" enable=yes profile=any remoteip=LocalSubnet protocol=TCP", 'NOT (REMOVE="ALL")', 6590),
     @("KsFirewallUdpAdd", "$netsh add rule name=""$product (UDP)"" dir=in action=allow program=""$program"" enable=yes profile=any remoteip=LocalSubnet protocol=UDP", 'NOT (REMOVE="ALL")', 6591),
     @("KsFirewallTcpDel", "$netsh delete rule name=""$product (TCP)""", 'REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE', 3400),
@@ -70,12 +87,14 @@ if ($Check) {
     foreach ($a in $actions) {
         $row = Rows $db "SELECT ``Type``,``Target`` FROM ``CustomAction`` WHERE ``Action``='$($a[0])'" 2
         if ($row.Count -eq 0) { $missing += "CustomAction $($a[0])"; continue }
+        $wantType = if ($a[0] -like '*Del') { 3170 } else { 3106 }
+        if ([int]$row[0][0] -ne $wantType) { $missing += "CustomAction $($a[0]) has type $($row[0][0]), expected $wantType" }
         if ($row[0][1] -ne $a[1]) { $missing += "CustomAction $($a[0]) has another command: $($row[0][1])" }
         $seq = Rows $db "SELECT ``Sequence`` FROM ``InstallExecuteSequence`` WHERE ``Action``='$($a[0])'" 1
         if ($seq.Count -eq 0) { $missing += "InstallExecuteSequence $($a[0])" }
         elseif ($seq[0][0] -ne $a[3]) { $missing += "InstallExecuteSequence $($a[0]) is at $($seq[0][0]), expected $($a[3])" }
     }
-    # SF-061: every one of the four sits strictly between InstallInitialize and InstallFinalize (error 2762 otherwise).
+    # SF-061: every firewall action sits strictly between InstallInitialize and InstallFinalize (error 2762 otherwise).
     $first = [int](Rows $db "SELECT ``Sequence`` FROM ``InstallExecuteSequence`` WHERE ``Action``='InstallInitialize'" 1)[0][0]
     $last = [int](Rows $db "SELECT ``Sequence`` FROM ``InstallExecuteSequence`` WHERE ``Action``='InstallFinalize'" 1)[0][0]
     foreach ($a in $actions) {
@@ -83,11 +102,11 @@ if ($Check) {
         if ($n -le $first -or $n -ge $last) { $missing += "$($a[0]) is at $n, outside InstallInitialize ($first) and InstallFinalize ($last): error 2762 on uninstall" }
     }
     foreach ($t in @(@('KsFirewallTcpAdd', 'protocol=TCP'), @('KsFirewallUdpAdd', 'protocol=UDP'))) {
-        $cmd = ($actions | Where-Object { $_[0] -eq $t[0] })[1]
+        $cmd = ($actions | Where-Object { $_[0] -eq $t[0] } | Select-Object -First 1)[1]
         foreach ($need in @($t[1], 'profile=any', 'remoteip=LocalSubnet', 'dir=in', 'action=allow')) { if ($cmd -notlike "*$need*") { $missing += "$($t[0]) lacks $need" } }
     }
     if ($missing) { $missing | ForEach-Object { Write-Error $_ }; exit 1 }
-    Write-Host "Firewall rows present: TCP and UDP, all profiles, LocalSubnet, removed on uninstall ($product)"
+    Write-Host "Firewall rows present: TCP and UDP, all profiles, LocalSubnet, deduplicated on upgrade, removed on uninstall ($product)"
     exit 0
 }
 

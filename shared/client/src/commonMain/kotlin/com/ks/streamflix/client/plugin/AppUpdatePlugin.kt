@@ -9,7 +9,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -94,10 +96,14 @@ class AppUpdatePlugin(private val updater: AppUpdater) : ClientPlugin {
     }
 }
 
+/** Set when Settings was opened via the desktop Help/Tray "Check for updates" menu item (SF-057). */
+internal val LocalDevUpdateChecked = compositionLocalOf { false }
+
 @Composable
 internal fun Section(u: AppUpdater) {
     val status by u.status.collectAsState()
     val auto by u.autoCheck.collectAsState()
+    val checkedFromMenu = LocalDevUpdateChecked.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(Res.string.common_app_update_section), style = MaterialTheme.typography.titleMedium)
@@ -107,7 +113,9 @@ internal fun Section(u: AppUpdater) {
             if (version != null) Text(stringResource(Res.string.common_app_update_current, version), color = muted)
             Text(stringResource(Res.string.client_app_update_dev_build), color = muted)
             // The owner's rule (2026-12-06): the action is visible on every platform; here its answer is that a DEV build has no production version to compare.
-            var checked by remember { mutableStateOf(false) }
+            // SF-057: Help/tray Check for updates runs the check in DEV builds as well when opening Settings.
+            var checked by remember { mutableStateOf(checkedFromMenu) }
+            LaunchedEffect(checkedFromMenu) { if (checkedFromMenu) checked = true }
             ChoiceButton(stringResource(Res.string.common_app_update_check_button), false) { checked = true }
             if (checked) Text(stringResource(Res.string.client_app_update_dev_checked), color = muted)
             return@Column

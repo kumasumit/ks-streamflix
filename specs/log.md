@@ -1,3 +1,7 @@
+# 2026-12-14
+
+- SF-057, SF-062 to SF-066, SF-068 fixed with regression tests; Windows firewall rules deduplicated on upgrade; Windows no longer Beta; ks-utility pinned to `dev` `1997936` (file-engine) with the release caller at `@dev` for the DEV build (Claude, taking over from neon's worker).
+
 # 2026-12-13
 - [Progress](progress.md): 1.9.0 (`f212615`: SF-069..071, My Media, Music Videos & Documents library kinds, Grid/List layout, per-season tabs) and 1.10.0 (`3992694`: profile avatars, `/plugins/users` expandable dashboard UX, client profile picker cards, Photo timeline link gated on Photos libraries) released on all platforms; all 4 hardware devices clean on production 1.10.0 (servers on Windows & Mac, clients on Lumio TV & Pixel, no DEV builds).
 - [Issues](issues.md): SF-069, SF-070 and SF-071 marked shipped in 1.9.0.

@@ -142,4 +142,22 @@ class DevPairServersTest {
         waitFor("the pairing", again) { !again.state.value.busy && again.state.value.screen !is Screen.Loading && list.byServerId("old-id-of-the-same-name") == null }
         assertEquals(listOf(fresh.server.identity.id), list.all().map { it.serverId })
     }
+
+    // issue: SF-062
+    @Test fun devPairAppliesOnlyToTheNamedServerAndNotToAnotherServerChosenLater() = TestServer(dev = true).use { first ->
+        first.ready()
+        TestServer(dev = true).use { second ->
+            second.ready()
+            val settings = MemorySettings()
+            val pinned = PinnedServer()
+            val vm = AppViewModel(Host(settings, PinPairing("Test computer", pinned), pinned), emptyList(), trainB = true)
+            vm.devAutoPair(file(first))
+            waitFor("first server", vm) { !vm.state.value.busy && (vm.state.value.screen is Screen.Home || vm.state.value.screen is Screen.Profiles) && vm.state.value.error == null }
+            vm.changeServer()
+            vm.addServer()
+            vm.connect("127.0.0.1:${second.ports.network}")
+            waitFor("second server PIN screen (${vm.state.value.error})", vm) { vm.state.value.screen == Screen.Pair && !vm.state.value.busy }
+            assertNull(vm.state.value.error)
+        }
+    }
 }

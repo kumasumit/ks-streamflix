@@ -320,7 +320,8 @@ internal fun ConnectScreen(vm: AppViewModel, state: UiState) {
     // Always scrolls (specs/responsive-ui.md): a low window, a large font or the explanation of the
     // local network question must never push the address field or Connect out of reach.
     val scroll = rememberScrollState()
-    Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // SF-065: keep compact spacing so the Connect button fits cleanly without scrolling at 125% / 150% in small desktop windows.
+    Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Heading(stringResource(Res.string.client_connect_heading))
         Muted(stringResource(Res.string.client_connect_found))
         when {
@@ -334,7 +335,6 @@ internal fun ConnectScreen(vm: AppViewModel, state: UiState) {
         OutlinedButton(onClick = { vm.discover(userAsked = true) }, modifier = Modifier.focusRing(PillShape), enabled = !state.searching) {
             Text(stringResource(if (state.searchNeedsAsking) Res.string.client_connect_find_servers else Res.string.client_connect_search_again))
         }
-        Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             value = address, onValueChange = { address = it },
             label = { Text(stringResource(Res.string.client_connect_address)) },
@@ -1017,7 +1017,9 @@ internal fun SettingsScreen(vm: AppViewModel, state: UiState) {
         }
         // Once: the app updates section says it where there is one.
         if (!vm.plugins.showsVersion) Muted(stringResource(Res.string.client_settings_version, vm.host.appVersion))
-        vm.plugins.settingsSections.forEach { it() }
+        androidx.compose.runtime.CompositionLocalProvider(com.ks.streamflix.client.plugin.LocalDevUpdateChecked provides state.devUpdateChecked) {
+            vm.plugins.settingsSections.forEach { it() }
+        }
         // SF-049: room under the last section. A maximized or full-screen Windows window at 125% measured its content taller than what was
         // visible, so the end of the page stayed under the screen edge; with this room the last line (the update result) can always be scrolled clear.
         Spacer(Modifier.height(SCROLL_END_ROOM))

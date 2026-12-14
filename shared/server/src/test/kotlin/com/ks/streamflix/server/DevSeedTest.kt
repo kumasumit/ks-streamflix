@@ -101,4 +101,33 @@ class DevSeedTest {
         val server = StreamflixServer(ServerConfig(dataDir = Files.createTempDirectory("sf-nodev"), port = 0, localPort = 0, host = "127.0.0.1", passwordIterations = 1_000), emptyList())
         override fun close() = server.close()
     }
+
+    // issue: SF-066
+    @Test fun restartingSeededDevServerRefreshesAddressesInDevTestServerJson() {
+        val media = mediaFolder("Film (2022).mp4" to 500)
+        val data = Files.createTempDirectory("sf-dev-refresh")
+        val initial = ServerMain.parse(
+            arrayOf("--seed", seedFile(media).toString(), "--data", data.toString(), "--port", "0", "--local-port", "0", "--bind", "127.0.0.1", "--headless"),
+            Files.createTempDirectory("sf-default"), dev = true,
+        )
+        ServerMain.start(initial, emptyList()).first.close()
+        val infoFile = data.resolve(DevSeeds.INFO_FILE)
+        val seeded = ApiV1.json.decodeFromString<DevServerInfo>(Files.readString(infoFile))
+        Files.writeString(infoFile, ApiV1.json.encodeToString(seeded.copy(addresses = listOf("192.168.1.99:8752"), localAddress = "localhost:9999")))
+
+        // Restart DEV server without passing --seed again (the normal Mac/Windows DEV launch path after DHCP renewal).
+        val relaunch = ServerMain.parse(
+            arrayOf("--data", data.toString(), "--port", "0", "--local-port", "0", "--bind", "127.0.0.1", "--headless"),
+            Files.createTempDirectory("sf-default"), dev = true,
+        )
+        val (restarted, newPorts) = ServerMain.start(relaunch, emptyList())
+        restarted.use {
+            val updated = ApiV1.json.decodeFromString<DevServerInfo>(Files.readString(infoFile))
+            assertEquals("localhost:${newPorts.network}", updated.localAddress)
+            assertTrue(updated.addresses.none { it == "192.168.1.99:8752" }, "stale DHCP address was replaced: ${updated.addresses}")
+            assertTrue(updated.addresses.all { it.endsWith(":${newPorts.network}") }, "refreshed addresses carry current port: ${updated.addresses}")
+            assertEquals(seeded.pin, updated.pin)
+            assertEquals(seeded.viewer, updated.viewer)
+        }
+    }
 }

@@ -141,6 +141,8 @@ data class UiState(
     val layout: LayoutMode = LayoutMode.Grid,
     /** SF-047: counts the "Check for updates" menu items; Settings then scrolls to its last section (App updates), at any window size. */
     val settingsToUpdates: Int = 0,
+    /** SF-057: set when Help / tray "Check for updates" ran in a DEV build. */
+    val devUpdateChecked: Boolean = false,
     /** The item that had focus on each screen, so going back restores it (D-pad). */
     val lastFocused: Map<String, Long> = emptyMap(),
     /** Bumped when the home screen is refreshed, so plugin sections reload. */
@@ -713,7 +715,38 @@ class AppViewModel(
             }
             _state.update { if (it.error == LOCAL_NETWORK_REFUSED) it.copy(error = null) else it }
             val found = runCatching { host.discover() }.getOrDefault(emptyList())
-            _state.update { it.copy(found = found, searching = false) }
+            var refreshed = false
+            servers?.let { list ->
+                val port = if (host.isDev) com.ks.streamflix.api.DiscoveryApi.DEV_PORT else com.ks.streamflix.api.DiscoveryApi.PORT
+                // SF-064: a saved server follows its one discovered address. Two copies with one ID
+                // (a moved server whose old copy still runs) are never chosen between here: the
+                // connection refuses them (client.error.twoCopies), so the saved address stays.
+                val single = found.filter { it.serverId.isNotEmpty() }.groupBy({ it.serverId }, { it.address }).filterValues { it.distinct().size == 1 }
+                for (f in found) {
+                    if (f.serverId !in single) continue
+                    val saved = list.byServerId(f.serverId) ?: continue
+                    val addr = normaliseServer(f.address, port, "https") ?: continue
+                    if (saved.address != addr) {
+                        list.reached(saved.key, addr)
+                        if (saved.key == list.current && _state.value.server != addr) {
+                            _state.update { it.copy(server = addr) }
+                        }
+                        if (client?.serverKey == saved.key && host.pairing != null) {
+                            val currentClient = client!!
+                            client = StreamflixClient(host.pairing!!.transport(saved.serverId), addr, currentClient.token, saved.key)
+                                .apply { profileSession = currentClient.profileSession }
+                        }
+                        refreshed = true
+                    }
+                }
+            }
+            _state.update { s ->
+                s.copy(
+                    found = found,
+                    searching = false,
+                    servers = if (refreshed || s.screen == Screen.Servers) serverRows() else s.servers,
+                )
+            }
         }
     }
 
@@ -749,45 +782,62 @@ class AppViewModel(
      */
     private var workRound = 0
     private var pairJob: Job? = null
+    private var connectingServer: String? = null
+    private var connectingExpectedServerId: String? = null
 
     private fun refuse(code: String) {
         job?.cancel()
         workRound++
+        connectingServer = null
+        connectingExpectedServerId = null
         _state.update { it.copy(error = code, busy = false) }
     }
 
-    fun connect(address: String) {
+    fun connect(address: String) = connect(address, expectedServerId = null)
+
+    internal fun connect(address: String, expectedServerId: String? = null) {
         val port = if (host.isDev) com.ks.streamflix.api.DiscoveryApi.DEV_PORT else com.ks.streamflix.api.DiscoveryApi.PORT
         val pairing = host.pairing
         val server = normaliseServer(address, port, if (pairing != null) "https" else "http") ?: return refuse("client.error.address")
         // SF-025: the server app has no pairing and speaks plain HTTP, which a paired server never answers;
         // it reaches only its own computer. Say so instead of "can't reach the server".
         if (pairing == null && !host.isTv && !isThisComputer(server)) return refuse(SERVER_APP_ONLY)
+        // SF-068: an address sent twice in a row keeps the connection already in progress.
+        if (job?.isActive == true && connectingServer == server && connectingExpectedServerId == expectedServerId) return
         val c = StreamflixClient(host.transport, server)
+        connectingServer = server
+        connectingExpectedServerId = expectedServerId
         work {
-            requireLocalNetwork()
-            pairing?.begin(server)
-            val info = c.info()
-            // A server from before pairing has no key to pin: it needs an update first.
-            if (pairing != null && info.serverId.isEmpty()) throw ApiException(0, "client.error.oldServer")
-            requireSameApi(info.apiVersion)
-            // A DEV app never reads or changes a production server's data (specs/dev-variant.md).
-            if (host.isDev && !info.dev) throw ApiException(0, "client.error.devOnly")
-            // SF-034: an automatic DEV pairing names its server; any other is refused.
-            devExpectServerId?.let { if (info.serverId != it) throw ApiException(0, "client.error.devPair") }
-            if (info.setupNeeded) throw ApiException(0, "client.error.setupNeeded")
-            if (openSaved(info.serverId, server)) return@work
-            client = c
-            // While another server is in use, nothing is forgotten until this one is paired or signed in.
-            // With several servers the saved settings stay with the one in use until another is paired.
-            if (kept == null && servers?.all().isNullOrEmpty()) {
-                settings.putString(SettingKeys.SERVER, server)
-                settings.putString(SettingKeys.SERVER_ID, null)
-                settings.putString(SettingKeys.TOKEN, null)
-                forgetProfile()
+            try {
+                requireLocalNetwork()
+                pairing?.begin(server)
+                val info = c.info()
+                // A server from before pairing has no key to pin: it needs an update first.
+                if (pairing != null && info.serverId.isEmpty()) throw ApiException(0, "client.error.oldServer")
+                requireSameApi(info.apiVersion)
+                // A DEV app never reads or changes a production server's data (specs/dev-variant.md).
+                if (host.isDev && !info.dev) throw ApiException(0, "client.error.devOnly")
+                // SF-034, SF-062: an automatic DEV pairing names its server for this attempt only.
+                expectedServerId?.let { if (info.serverId != it) throw ApiException(0, "client.error.devPair") }
+                if (info.setupNeeded) throw ApiException(0, "client.error.setupNeeded")
+                if (openSaved(info.serverId, server)) return@work
+                client = c
+                // While another server is in use, nothing is forgotten until this one is paired or signed in.
+                // With several servers the saved settings stay with the one in use until another is paired.
+                if (kept == null && servers?.all().isNullOrEmpty()) {
+                    settings.putString(SettingKeys.SERVER, server)
+                    settings.putString(SettingKeys.SERVER_ID, null)
+                    settings.putString(SettingKeys.TOKEN, null)
+                    forgetProfile()
+                }
+                _state.update { it.copy(server = server, serverName = info.name) }
+                show(signInScreen())
+            } finally {
+                if (connectingServer == server && connectingExpectedServerId == expectedServerId) {
+                    connectingServer = null
+                    connectingExpectedServerId = null
+                }
             }
-            _state.update { it.copy(server = server, serverName = info.name) }
-            show(signInScreen())
         }
     }
 
@@ -840,10 +890,7 @@ class AppViewModel(
         }
     }
 
-    // ---- Automatic pairing in a DEV client (SF-034): the code is in the DEV-only source set (src/devPairMain), absent from production ----
-
-    /** The server a DEV auto-pairing may speak to; always null in a production build, where nothing sets it. */
-    internal var devExpectServerId: String? = null
+    // ---- Navigation / Automatic pairing ---------------------------------------------------------
 
     // ---- Pairing by QR code or link (phase 2, train B) --------------------------------------------
 
@@ -1055,11 +1102,30 @@ class AppViewModel(
 
     /** Chooses another server: among the saved ones when there are any (several servers), else a new one. */
     fun changeServer() {
+        val currentScreen = _state.value.screen
         // From the search for a server: it stops, and does not pull the screen back.
-        if (_state.value.screen == Screen.Loading && _state.value.link == ServerLink.SEARCHING) {
+        if (currentScreen == Screen.Loading && _state.value.link == ServerLink.SEARCHING) {
             val several = !servers?.all().isNullOrEmpty()
             if (several) showServers(root = true) else addServer()
             job?.cancel()
+            return
+        }
+        val serverList = servers
+        // SF-063: leaving PIN/Pair/Sign-in via Change server pops out of pairing so Back returns Home (never back to PIN).
+        if ((currentScreen == Screen.Pair || currentScreen is Screen.PairLink || currentScreen == Screen.SignIn) && !serverList?.all().isNullOrEmpty()) {
+            val hadHome = backStack.contains(Screen.Home)
+            kept?.let { old ->
+                job?.cancel()
+                client = old.client
+                kept = null
+                old.client.serverKey?.let { key -> serverList.get(key) }?.let { host.pairing?.trustOnly(it.serverId) }
+                _state.update { it.copy(server = old.client.server, serverName = old.serverName, busy = false) }
+            }
+            backStack.clear()
+            if (hadHome) backStack.addLast(Screen.Home)
+            val focus = client?.serverKey ?: serverList.current
+            _state.update { it.copy(screen = Screen.Servers, error = null, servers = serverRows(), removing = null, serverFocus = focus, focusRemove = false) }
+            if (!_state.value.searching && host.localNetworkAllowed()) discover(userAsked = false)
             return
         }
         if (!servers?.all().isNullOrEmpty()) showServers() else addServer()
@@ -1084,6 +1150,7 @@ class AppViewModel(
         val focus = client?.serverKey ?: servers?.current
         _state.update { it.copy(servers = serverRows(), removing = null, serverFocus = focus, focusRemove = false) }
         if (_state.value.screen != Screen.Servers) show(Screen.Servers, root)
+        if (!_state.value.searching && host.localNetworkAllowed()) discover(userAsked = false)
     }
 
     /**
@@ -1230,8 +1297,8 @@ class AppViewModel(
 
     /** The menu's "Check for updates": Settings, scrolled to App updates so that the result is seen. */
     fun openSettingsAtUpdates() {
-        show(Screen.Settings)
-        _state.update { it.copy(settingsToUpdates = it.settingsToUpdates + 1) }
+        if (_state.value.screen != Screen.Settings) show(Screen.Settings)
+        _state.update { it.copy(settingsToUpdates = it.settingsToUpdates + 1, devUpdateChecked = host.isDev || it.devUpdateChecked) }
     }
 
     /** The server of this window was renamed here: its new name is shown at once. */

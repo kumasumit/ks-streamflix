@@ -65,4 +65,21 @@ class ConnectScreenSizeTest {
             check(480, 360, 1.5f, needs, error = "client.error.serverAppOnly")  // Windows at 150%
         }
     }
+
+    // issue: SF-065
+    @Test fun connectButtonFitsWithoutScrollingAt125And150PercentInSmallWindows() {
+        for (scale in listOf(1f, 1.25f, 1.5f)) runDesktopComposeUiTest((480 * scale).toInt(), (360 * scale).toInt()) {
+            val vm = AppViewModel(LocalNetworkHost(), emptyList())
+            val state = UiState(searchNeedsAsking = false)
+            setContent {
+                CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides Density(scale, fontScale = 1f)) {
+                    StreamflixTheme(isTv = false) { ConnectScreen(vm, state) }
+                }
+            }
+            val connect = onNodeWithText("Connect", useUnmergedTree = true)
+            connect.assertIsDisplayed()
+            val bounds = connect.getBoundsInRoot()
+            assertTrue(bounds.bottom.value <= 360f + 0.5f, "Connect clipped at scale $scale: bottom=${bounds.bottom}")
+        }
+    }
 }

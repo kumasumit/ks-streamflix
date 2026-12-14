@@ -52,7 +52,10 @@ kotlin {
         val jvmSharedMain = create("jvmSharedMain") {
             dependsOn(commonMain.get())
             // ks-utility's app-update rules (JVM only, so not in commonMain).
-            dependencies { implementation(libs.ks.utility) }
+            dependencies {
+                implementation(libs.ks.utility)
+                implementation(libs.ks.file.engine)
+            }
         }
         val desktopMain = getByName("desktopMain") {
             dependsOn(jvmSharedMain)

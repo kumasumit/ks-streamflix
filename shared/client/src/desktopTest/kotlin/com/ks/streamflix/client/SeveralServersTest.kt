@@ -506,4 +506,53 @@ class SeveralServersTest {
         back.switchServer(second)
         back.home("Beta")
     }
+
+    // issue: SF-063
+    @Test fun onPinScreenChangeServerOpensServersAndBackReturnsHome() = withTwo { a, b ->
+        val settings = released(a)
+        val vm = app(settings)
+        vm.home("Alpha")
+        vm.changeServer()
+        assertEquals(Screen.Servers, vm.state.value.screen)
+        vm.addServer()
+        assertEquals(Screen.Connect, vm.state.value.screen)
+        vm.connect(b.address)
+        waitFor("PIN screen (${vm.state.value.error})") { vm.state.value.screen == Screen.Pair }
+        vm.changeServer()
+        assertEquals(Screen.Servers, vm.state.value.screen)
+        assertTrue(vm.back(), "Back from Servers returns Home")
+        assertEquals(Screen.Home, vm.state.value.screen)
+        assertEquals(a.address, vm.state.value.server)
+    }
+
+    // issue: SF-064
+    @Test fun savedServerAddressRefreshesFromDiscovery() = withTwo { a, b ->
+        val settings = released(a)
+        val saved = SavedServers(settings).apply { sync() }
+        val key = saved.all().single().key
+        // Simulate server moving IP (stored .3 stale address, discovery answers with real address).
+        saved.reached(key, "https://127.0.0.1:1")
+        val discovered = CopyOnWriteArrayList<FoundServer>()
+        val pairing = Pairing()
+        val customHost = object : PlatformHost {
+            override val settings: SettingsStore = settings
+            override val pairing: DevicePairing = pairing
+            override val transport: HttpTransport = pairing
+            override val isTv = false
+            override val preferredLanguages = listOf("en")
+            override val appVersion = "test"
+            override val hasPlayer = true
+            override suspend fun allowLocalNetwork() = true
+            override fun localNetworkAllowed() = true
+            override suspend fun discover(): List<FoundServer> = discovered.toList()
+            @Composable override fun Player(request: PlayRequest, onProgress: (Long, Long) -> Unit, onExit: (Long, Long) -> Unit, onFailure: (PlaybackProblem, Long) -> Boolean, onNext: (Long, Viewer) -> Unit) = Unit
+            override fun openExternally(url: String) = false
+        }
+        discovered += FoundServer("Server A", a.address, a.id)
+        val vm = apps.keep(AppViewModel(customHost, emptyList(), trainB = true, trainD = false))
+        vm.openSettings()
+        vm.changeServer()
+        waitFor("saved address refreshed (${saved.get(key)?.address})") { saved.get(key)?.address == a.address }
+        assertEquals(a.address, vm.state.value.servers.single { it.key == key }.address)
+    }
 }

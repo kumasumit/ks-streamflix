@@ -19,7 +19,6 @@ import androidx.lifecycle.viewModelScope
 fun AppViewModel.devAutoPair(text: String, profile: String? = null) {
     if (!host.isDev || host.pairing == null) return
     val file = DevPairFile.parse(text) ?: return _state.update { it.copy(error = "client.error.devPair") }
-    devExpectServerId = file.serverId
     viewModelScope.launch {
         try {
             devPairSteps(file, profile)
@@ -50,7 +49,7 @@ private suspend fun AppViewModel.devPairSteps(file: DevPairFile, profile: String
     devPairLog("start ${file.address}")
     withTimeoutOrNull(5_000) { _state.first { it.screen != Screen.Loading && !it.busy } }
     _state.update { it.copy(error = null, identityChanged = false, link = com.ks.streamflix.client.ui.ServerLink.OK) }
-    connect(file.address)
+    connect(file.address, expectedServerId = file.serverId)
     var s = settled() ?: return fail("client.error.devPairStuck")
     devPairLog("connected: ${s.screen::class.simpleName} error=${s.error}")
     if (s.error != null) return

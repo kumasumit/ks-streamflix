@@ -73,6 +73,7 @@ object ServerMain {
         val ports = server.start()
         options.seed?.let { DevSeeds.applyProfilePins(server, it, ports, log) }
         options.seed?.let { DevSeeds.announce(server, it, ports, options.config, log) }
+            ?: DevSeeds.refreshAddresses(server, ports, options.config, log)
         log("KS StreamFlix ${options.config.version} is running: http://localhost:${ports.local}/ on this computer, https on port ${ports.network} for paired devices (server ID ${server.identity.id.take(16)}…, data: ${options.config.dataDir})")
         Thread({
             runBlocking {

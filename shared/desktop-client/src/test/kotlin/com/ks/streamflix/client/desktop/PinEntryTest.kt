@@ -65,7 +65,12 @@ class PinEntryTest {
     private class Counting(private val inner: DevicePairing) : DevicePairing by inner {
         val begun = java.util.concurrent.atomic.AtomicInteger()
         val pinsSent = java.util.concurrent.CopyOnWriteArrayList<String>()
-        override suspend fun begin(server: String) { begun.incrementAndGet(); inner.begin(server) }
+        @Volatile var beginGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+        override suspend fun begin(server: String) {
+            begun.incrementAndGet()
+            beginGate?.await()
+            inner.begin(server)
+        }
         override suspend fun pair(client: StreamflixClient, pin: String, name: String): PairedServer { pinsSent += pin; return inner.pair(client, pin, name) }
     }
 
@@ -181,14 +186,18 @@ class PinEntryTest {
         assertNull(vm.state.value.error)
     }
 
+    // issue: SF-068
     @Test fun anAddressSentTwiceInARowConnectsOnce() = run {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        pairing.beginGate = gate
         settle("the connect screen") { screen == Screen.Connect }
         type("client.connect.address", address)
         field("client.connect.address").performImeAction()
         field("client.connect.address").performImeAction()
+        gate.complete(Unit)
         settle("the PIN screen") { screen == Screen.Pair }
         idle()
-        assertTrue(pairing.begun.get() <= 2, "no more than one connection per Enter: ${pairing.begun}")
+        assertEquals(1, pairing.begun.get(), "no more than one connection per consecutive Enter: ${pairing.begun}")
         assertEquals(Screen.Pair, screen)
     }
 

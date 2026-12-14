@@ -23,6 +23,8 @@ includeBuild("ks-utility/kotlin")
 includeBuild("ks-utility/kotlin/playback-engine")
 // ks-utility’s shared player screen (com.ks:playback-ui, specs/playback-ui.md there), for the phone and TV.
 includeBuild("ks-utility/kotlin/playback-ui")
+// ks-utility's safe document parsing and chunked AES-GCM storage (com.ks:file-engine, specs/file-engine.md there).
+includeBuild("ks-utility/kotlin/file-engine")
 
 include(":shared:api", ":shared:server", ":shared:pairing")
 include(":shared:ffmpeg", ":shared:secrets")

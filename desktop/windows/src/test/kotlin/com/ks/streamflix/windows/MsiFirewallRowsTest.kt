@@ -70,4 +70,26 @@ class MsiFirewallRowsTest {
         assertContains(gradle, "finalizedBy(addFirewallRules, allowDevUpgrade)")
         assertContains(File(root, ".github/workflows/ci.yml").readText(), "Get-NetFirewallRule")
     }
+
+    @Test fun upgradeDeduplicatesCurrentAndLegacyFirewallRulesWithoutMixingDevAndProd() {
+        val preDelRules = Regex("""@\("KsFirewall(Tcp|Udp)PreDel", "(.*?)", '(.*?)', (\d+)\)""").findAll(script).toList()
+        assertEquals(listOf("Tcp", "Udp"), preDelRules.map { it.groupValues[1] })
+        for (rule in preDelRules) {
+            assertContains(rule.groupValues[2], "delete rule")
+            assertContains(rule.groupValues[3], "NOT (REMOVE=\"ALL\")")
+            val seq = rule.groupValues[4].toInt()
+            assertTrue(seq in 1501 until 6590, "pre-delete at $seq runs after InstallInitialize (1500) and before Add (6590)")
+        }
+        assertContains(script, $$"""$suffix = if ($product -like '* DEV') { ' DEV' } else { '' }""")
+        assertContains(script, $$"""$legacy = @("KS StreamFlix Server$suffix", "KS StreamFlix$suffix") | Where-Object { $_ -ne $product }""")
+        assertContains(script, "if ([int]\$row[0][0] -ne \$wantType)")
+        assertContains(script, "\$wantType = if (\$a[0] -like '*Del') { 3170 } else { 3106 }")
+    }
+
+    // issue: SF-067
+    @Test fun releaseVerifyWaitsForProcessTreeAndLogsWindowsUninstall() {
+        val releaseVerify = File(root, "ks-utility/typescript/tools/release-verify.mjs").readText()
+        assertContains(releaseVerify, "export async function stopProcessTree")
+        assertContains(releaseVerify, "/l*v")
+    }
 }

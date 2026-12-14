@@ -53,7 +53,7 @@ concurrency:
 
 jobs:
   release:
-    uses: kumasumit/ks-utility/.github/workflows/kotlin-app-release.yml@main
+    uses: kumasumit/ks-utility/.github/workflows/kotlin-app-release.yml@dev
     permissions:
       contents: write
       id-token: write
@@ -83,7 +83,9 @@ jobs:
       ci-tested: "android windows"
       native-cache-env: "STREAMFLIX_FFMPEG_CACHE"
       native-cache-files: "gradle/bundled-ffmpeg.gradle.kts"
-      # Added to the release notes; Windows is labelled Beta there (specs/constraints.md).
+      # Windows graduated out of beta after real Sumit-PC verification (owner approval 2026-12-08, verified 2026-12-13).
+      beta-platforms: ""
+      # Added to the release notes.
       known-limits: |
         windows: Without an NVIDIA or AMD graphics card, video conversion may run in software (slower); Intel Quick Sync is not used.
     secrets:

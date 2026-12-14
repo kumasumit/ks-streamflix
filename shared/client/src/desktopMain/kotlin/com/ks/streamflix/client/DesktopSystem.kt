@@ -67,8 +67,10 @@ interface FirewallRule {
  */
 fun applyStartAtLoginDefault(system: DesktopSystem, settings: SettingsStore, variant: DesktopVariant) {
     if (variant.dev || !system.canStartAtLogin || settings.getString(LOGIN_DEFAULT_SET) != null) return
-    runCatching { system.setStartAtLogin(true) }
-    settings.putString(LOGIN_DEFAULT_SET, "true")
+    // Record that the default was applied only once enabling start-at-login succeeded, so a transient error cannot silently turn it off forever.
+    if (runCatching { system.setStartAtLogin(true) }.isSuccess) {
+        settings.putString(LOGIN_DEFAULT_SET, "true")
+    }
 }
 
 private const val LOGIN_DEFAULT_SET = "desktop.startAtLogin.defaultSet"

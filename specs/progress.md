@@ -11,6 +11,8 @@ Updated 2026-12-13. How it is kept: KS-Suite [working method](https://github.com
 
 ## Checkpoint, 2026-12-13: 1.9.0 and 1.10.0 released; all 4 devices clean on production 1.10.0
 
+Windows hands-on pass: 2026-12-13 (Sumit-PC verified on production `v1.10.0`; Windows graduated out of beta on 2026-12-08 owner approval).
+
 **Latest production release: `v1.10.0`** (released 2026-12-13 04:12 UTC from `3992694`, ks-utility v0.26.0, run [49060421829](https://github.com/kumasumit/ks-streamflix/actions/runs/49060421829), all four platforms — Android, Google TV, macOS arm64, Windows x64 — owner approved and verified against `SHA256SUMS`). `dev` and `main` are aligned at `3992694`.
 
 **What shipped in `v1.9.0` (`f212615`, run [49000576715](https://github.com/kumasumit/ks-streamflix/actions/runs/49000576715)):**
