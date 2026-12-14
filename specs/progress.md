@@ -7,7 +7,18 @@ tags: [plan, progress, tracker]
 
 # Progress
 
-Updated 2026-12-13. How it is kept: KS-Suite [working method](https://github.com/kumasumit/ks-suite/blob/dev/specs/working-method.md#checkpoints).
+Updated 2026-12-14. How it is kept: KS-Suite [working method](https://github.com/kumasumit/ks-suite/blob/dev/specs/working-method.md#checkpoints).
+
+## Checkpoint, 2026-12-14 (22:10 IST): 1.11.0 DEV Windows pass (`Sumit-PC`); `SF-096` and `platformStatus: {}` on `dev`
+
+- **Code integrated on `dev` (`30da762`, pinned to `ks-utility v0.30.0`, release caller `@main`):**
+  - `c7fd0c0`: Settings choices as drop-downs, profile drop-down with PIN gate, Kids label, Manage profiles, and Hindi profile names (`SF-096`).
+  - `30da762`: added `"platformStatus": {}` to `ks-suite.json` (AST-006 rule for Windows Beta graduation) and `scripts/windows/sf-checks.ps1` (AST-008 status producer; fixed `GET /api/v1/libraries?include=photos&include=songs&include=musicVideos&include=documents` query in follow-up commit).
+  - `./scripts/prepush.sh` passed (`178 s`).
+- **DEV release rehearsal (`49331981401`, `1.11.0-dev+30da762`):**
+  - **Android & Google TV:** built cleanly (`success`).
+  - **Windows (`Sumit-PC` via `win-test.mjs run-ui-task`):** **VERDICT=PASS (EXIT=0)** on `ks-streamflix-dev-1.11.0-dev+30da762-server-windows-x64.msi` + `ks-streamflix-dev-1.11.0-dev+30da762-windows-x64.msi`. Verified DEV server MSI install, firewall rules (TCP/UDP LocalSubnet), bundled FFmpeg, seeded server TLS + no plain HTTP, owner sees `PC Movies` (1 item), `PC Songs` (1 item), `PC Photos` (5 items), viewer SF-088 folder-path hiding, browser home page, DEV client install & paired window (`client.png` shows `Sumit-PC DEV` with all three libraries), clean uninstall of both DEV MSIs, and production `KS StreamFlix Server 1.10.0` untouched.
+  - **Pending before 1.11.0 production click:** hosted `macos-15` runner in `49331981401` (re-queued after runner shortage), Mac DEV check, and Google TV overnight `device-round.sh` (`DEVICES=tv NO_PIXEL=1`; `adb connect 192.168.1.7:5555` returned `Operation not permitted` from this session).
 
 ## Checkpoint, 2026-12-13: 1.9.0 and 1.10.0 released; all 4 devices clean on production 1.10.0
 

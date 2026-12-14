@@ -147,8 +147,8 @@ $ownerTok = $null; $viewerTok = $null; $ownerLibs = $null; $viewerLibs = $null
 Check 'the owner signs in and sees the movies, songs and photos libraries with their folders' {
     $script:ownerTok = (Json 'POST' "$base/login" @{ name = $seedJson.owner.name; password = $seedJson.owner.password } $null).token
     # The seed adds its folders after the server starts: give it a minute.
-    Wait-Until 60 { @((Json 'GET' "$base/libraries" $null $script:ownerTok).libraries | Where-Object { @($_.folders).Count -gt 0 }).Count -ge 3 } | Out-Null
-    $script:ownerLibs = @((Json 'GET' "$base/libraries" $null $script:ownerTok).libraries)
+    Wait-Until 60 { @((Json 'GET' "$base/libraries?include=photos&include=songs&include=musicVideos&include=documents" $null $script:ownerTok).libraries | Where-Object { @($_.folders).Count -gt 0 }).Count -ge 3 } | Out-Null
+    $script:ownerLibs = @((Json 'GET' "$base/libraries?include=photos&include=songs&include=musicVideos&include=documents" $null $script:ownerTok).libraries)
     $summary = ($ownerLibs | ForEach-Object { "$($_.name)/$($_.kind)/folders=$(@($_.folders).Count)/items=$($_.itemCount)" }) -join '; '
     Log "NOTE  libraries as the owner sees them: $summary"
     foreach ($k in 'movies', 'songs', 'photos') {
@@ -159,13 +159,13 @@ Check 'the owner signs in and sees the movies, songs and photos libraries with t
 }
 Check 'the viewer signs in and is never sent a folder path (SF-088)' {
     $script:viewerTok = (Json 'POST' "$base/login" @{ name = $seedJson.viewer.name; password = $seedJson.viewer.password } $null).token
-    $raw = Invoke-WebRequest -UseBasicParsing -Uri "$base/libraries" -Headers @{ Authorization = "Bearer $($script:viewerTok)" } -TimeoutSec 20
+    $raw = Invoke-WebRequest -UseBasicParsing -Uri "$base/libraries?include=photos&include=songs&include=musicVideos&include=documents" -Headers @{ Authorization = "Bearer $($script:viewerTok)" } -TimeoutSec 20
     if ($raw.Content -match '[A-Za-z]:\\\\|ks-windows-test|aiDevTest') { return 'the answer contains a folder path' }
     $true
 }
 Check 'the libraries scan: every seeded library with a folder holds its test files' {
     $ok = Wait-Until 90 {
-        $libs = @((Json 'GET' "$base/libraries" $null $ownerTok).libraries | Where-Object { @($_.folders).Count -gt 0 })
+        $libs = @((Json 'GET' "$base/libraries?include=photos&include=songs&include=musicVideos&include=documents" $null $ownerTok).libraries | Where-Object { @($_.folders).Count -gt 0 })
         $libs.Count -ge 3 -and @($libs | Where-Object { [int]$_.itemCount -eq 0 }).Count -eq 0
     }
     if ($ok) { $true } else { 'a library with a folder still has no item after 90 s' }
