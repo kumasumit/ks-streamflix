@@ -216,6 +216,21 @@ class ProfileAvatarsTest {
         }
     }
 
+    // issue: SF-093
+    @Test fun aWebpAvatarIsConvertedWithAnEncoderTheBundledFfmpegHas() {
+        // The desktop apps' bundled FFmpeg writes MJPEG only (no PNG encoder): the command must ask for nothing else.
+        val cmd = Avatars.webpToJpegCommand("ffmpeg", "in.webp", "out.jpg")
+        assertTrue(cmd.windowed(2).any { it == listOf("-c:v", "mjpeg") }, "writes MJPEG: $cmd")
+        assertEquals("out.jpg", cmd.last())
+        assertFalse(cmd.any { it.contains("png", ignoreCase = true) }, "no PNG anywhere: $cmd")
+        // With a real FFmpeg on the test machine, a 64x48 WebP becomes a 256x256 JPEG avatar.
+        if (com.ks.streamflix.ffmpeg.Ffmpeg.locate().ffmpeg == null) return
+        val webp = java.util.Base64.getDecoder().decode(WEBP_64X48)
+        val img = ImageIO.read(ByteArrayInputStream(Avatars.processUpload(webp)))
+        assertEquals(256, img.width)
+        assertEquals(256, img.height)
+    }
+
     @Test fun deletedProfileAvatarIsRemovedAndNeverInheritedByReusedId() = TestServer(plugins = listOf(UsersPlugin(true, pinIterations = 1_000))).use { s ->
         s.setupOwner()
         val guestId = s.send(UsersApi.BASE, "POST", NewUser("Guest", "").json()).body().decode<UserSettings>().id
@@ -307,5 +322,10 @@ class ProfileAvatarsTest {
         val hiPage = s.send("/plugins/users?saved=avatar", headers = mapOf("Cookie" to cookies, "Accept-Language" to "hi")).body()
         assertContains(hiPage, "तस्वीर अपडेट हो गई।")
         assertContains(hiPage, "तस्वीर हटाएं")
+    }
+
+    private companion object {
+        /** A 64x48 WebP test picture (made with cwebp from an FFmpeg test source). */
+        const val WEBP_64X48 = "UklGRsADAABXRUJQVlA4ILQDAAAwFwCdASpAADAAPpFAmkmlo6KhKqgAsBIJbACdMoRwN7N5jFP/q/4D3HE0nXH+085f+A9jv/g9QD/R9AD9gPUB+pv+3/wHui/2z9XvcB5rv9J9U7+4exf+rvsS/rl6SP7M/Bb+5f7ge1FmgH9N6sfQHofzAHeA2di5iZNJQ/9APTZ/xv7Z+Lvt3+ffYI/Tjq9CURzj7ldqSUJqTzocbFX285hY51kiPbdz+nIrXXe0/QrHYa5mbuLveyN36tc/w49oeAD8z2lMtqoBw2QtSxrJusIWMT4UiVGEQRXblBgyqZ+Xuwb1eqBM4PpaAf4f96nToyGg54Bc1bOsXMUq59yczp9cffYqg0AK+ZvxU2dckT7/xJrZYhW8Szom4nihqlBWu58V9xyQmfmfTh/KkYXFLiP6+HYVH21omL00igZTRTPsNPLrk0rJwPGmVd6KQsSz3f7woBw1o/B1IJXQP/HxUlnEkI6QYr8HEOK+g/GZBg8k0t0j0rWWIAdtDaN5TEUVN552lSD0de+SC1T7+98EWu34vm7zfMdQrL21FlqFJP0yL0mr+kGfYJzZ+0CEOOycRz0h8QUzg3mc4WoV0fT9lukiXkD4iRzVB6Qr8QOJCPrp2V85rPng5FLaKqCi7b+MuosQjUMYOHfnxPAjtOJecFaf92vl7Tte+IlGvEg76rDkay736vvpfxNQpDVJ8LFQsg+4yGfSbBVnnvMpOBEvXA7s2VXB5ErCGBhvj5SYtgThRQaHGP1h9jwb2gONpTqk6pPCiJkmb5Bapeu/CWl/3IGsH/cH8N3DcDF1ftqfODGwcju6PUExzGtCT6trkLPoNFO+QYaDFMS+wAVcunl5pBvBy2m4KkJ9cWOT117QPN3pxYZugD+FfT9oy50obNbLM6VfN2RCzVnskWCxFV2IyIufloShn7JPTY5wAhd4CTGBDQPedIG/C6XR/56PMTqJvlE7/AaYDpA1/oAn0HuD0t00XjvM2ue7QI0OWb+Hd24+uySPtmo/bDLlCqBrj198P2iwuAuGwXmjShttc0RYxMXG7bh66wCfkOBxQG+C5vPGz/hMk4GG/hFBn2hmhX+UQSlV2jJSKT6SUKveanScUYuTB1K4VBNNSaRcBSkCpsUXRL5jn/gCUMJBPjmP1Gd4D9fwxIhtzP8+0JLIe+Ab2aRrMjgc5PUUsRXp4cx3aXF1lHr96BedTi/6FCpO6ZZMJUmFOMSlEwTxSbVRpSDbXlLUBfJqvCT4HpfyPLwzVz3v+AA="
     }
 }

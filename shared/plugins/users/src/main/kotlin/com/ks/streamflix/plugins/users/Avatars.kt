@@ -227,16 +227,23 @@ internal class Avatars(
             return baos.toByteArray()
         }
 
+        /** The FFmpeg command that turns a WebP into a JPEG, using only an encoder the bundled FFmpeg has (MJPEG). */
+        internal fun webpToJpegCommand(ffmpeg: String, input: String, output: String): List<String> = listOf(
+            ffmpeg, "-y", "-v", "error", "-i", input, "-frames:v", "1", "-an", "-sn", "-dn",
+            "-vf", "format=yuvj420p", "-c:v", "mjpeg", "-q:v", "2", "-map_metadata", "-1", "-f", "image2", "-update", "1", output,
+        )
+
         private fun decodeImage(raw: ByteArray, format: String): BufferedImage? {
             runCatching { ImageIO.read(ByteArrayInputStream(raw)) }.getOrNull()?.let { return it }
             if (format != "webp") return null
-            // JVM ImageIO may not ship a WebP decoder: convert to PNG via bundled FFmpeg when present.
+            // JVM ImageIO has no WebP decoder: convert to JPEG via FFmpeg (the desktop apps' bundled build
+            // can write only MJPEG, no PNG encoder: SF-093).
             val ff = Ffmpeg.locate().ffmpeg ?: return null
             val inFile = Files.createTempFile("sf-avatar-in-", ".webp")
-            val outFile = Files.createTempFile("sf-avatar-out-", ".png")
+            val outFile = Files.createTempFile("sf-avatar-out-", ".jpg")
             return try {
                 inFile.writeBytes(raw)
-                val proc = ProcessBuilder(ff.toString(), "-y", "-v", "error", "-i", inFile.toString(), "-frames:v", "1", outFile.toString())
+                val proc = ProcessBuilder(webpToJpegCommand(ff.toString(), inFile.toString(), outFile.toString()))
                     .redirectErrorStream(true).start()
                 val done = proc.waitFor(15, java.util.concurrent.TimeUnit.SECONDS)
                 if (!done) { proc.destroyForcibly(); return null }
