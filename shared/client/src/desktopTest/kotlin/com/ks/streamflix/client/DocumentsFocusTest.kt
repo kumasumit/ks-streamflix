@@ -40,7 +40,6 @@ import kotlin.test.Test
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import java.util.concurrent.Executors
 import kotlin.test.AfterTest
@@ -65,14 +64,15 @@ internal class TvHost : PlatformHost {
 class DocumentsFocusTest {
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
 
+    private val apps = TestApps()
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
-    @AfterTest fun tearDown() { Dispatchers.resetMain(); main.close() }
+    @AfterTest fun tearDown() = apps.release(main)
 
     private val library = Library(1, "Documents", LibraryKind.DOCUMENTS, emptyList(), 0)
     private val documents = (1..60).map { Item(it.toLong(), 1, ItemKind.DOCUMENT, "Document %02d".format(it), size = 2_000, container = "pdf") }
 
     private fun listFocus(layout: LayoutMode) = runDesktopComposeUiTest(1280, 720) {
-        val vm = AppViewModel(TvHost(), emptyList())
+        val vm = apps.keep(AppViewModel(TvHost(), emptyList()))
         // Back from a document: the list is shown again with the item last opened far down it.
         val state = UiState(libraryItems = documents, layout = layout, lastFocused = mapOf("library-1" to 45L))
         setContent { ProvideLanguage("en") { StreamflixTheme(isTv = true) { LibraryScreen(vm, state, Screen.LibraryPage(library)) } } }
@@ -161,7 +161,7 @@ class DocumentsFocusTest {
     }
 
     private fun reader(view: DocumentView, check: androidx.compose.ui.test.ComposeUiTest.() -> Unit) = runDesktopComposeUiTest(1100, 700) {
-        val vm = AppViewModel(TvHost(), emptyList())
+        val vm = apps.keep(AppViewModel(TvHost(), emptyList()))
         val item = Item(1, 1, ItemKind.DOCUMENT, "notes", size = 1_000, container = "md")
         setContent { ProvideLanguage("en") { StreamflixTheme(isTv = true) { DocumentScreen(vm, UiState(), Screen.Document(item, view)) } } }
         waitForIdle()

@@ -33,7 +33,6 @@ import com.ks.streamflix.server.TestServer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -56,8 +55,9 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class, ExperimentalTestApi::class)
 class PinEntryTest {
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+    private val apps = TestApps()
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
-    @AfterTest fun tearDown() { Dispatchers.resetMain(); main.close() }
+    @AfterTest fun tearDown() = apps.release(main)
 
     private val pin = "4821"
 
@@ -98,7 +98,7 @@ class PinEntryTest {
         val settings = MemorySettings()
         private val pinned = PinnedServer()
         val pairing = Counting(PinPairing("Test computer", pinned))
-        val vm = AppViewModel(Host(settings, pairing, pinned, language), emptyList(), trainB = false)
+        val vm = apps.keep(AppViewModel(Host(settings, pairing, pinned, language), emptyList(), trainB = false))
         val text = if (language == "hi") hi else en
         val address = "127.0.0.1:${server.ports.network}"
 

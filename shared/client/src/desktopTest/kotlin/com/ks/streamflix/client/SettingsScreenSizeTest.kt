@@ -17,7 +17,6 @@ import com.ks.streamflix.client.ui.UiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import java.util.concurrent.Executors
 import kotlin.test.AfterTest
@@ -40,8 +39,9 @@ import androidx.compose.foundation.layout.padding
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class SettingsScreenSizeTest {
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+    private val apps = TestApps()
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
-    @AfterTest fun tearDown() { Dispatchers.resetMain(); main.close() }
+    @AfterTest fun tearDown() = apps.release(main)
 
     private val sizes = listOf(
         Triple(480, 360, 1f), Triple(480, 360, 1.5f),      // the desktop minimum
@@ -52,7 +52,7 @@ class SettingsScreenSizeTest {
 
     private fun run(widthDp: Int, heightDp: Int, scale: Float, toUpdates: Int = 0, block: androidx.compose.ui.test.ComposeUiTest.() -> Unit) =
         runDesktopComposeUiTest((widthDp * scale).toInt(), (heightDp * scale).toInt()) {
-            val vm = AppViewModel(LocalNetworkHost(), emptyList())
+            val vm = apps.keep(AppViewModel(LocalNetworkHost(), emptyList()))
             val state = UiState(serverName = "Test server", server = "https://192.168.1.3:8752", settingsToUpdates = toUpdates)
             setContent {
                 CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides Density(scale, fontScale = 1f)) {
@@ -95,7 +95,7 @@ class SettingsScreenSizeTest {
     // area changes while Settings is open: the scroll container must follow, and the wheel and the scroll-to must still reach the end.
     @Test fun settingsStillScrollsAfterTheWindowIsMaximizedWhileItIsOpen() = runDesktopComposeUiTest(1920, 1020) {
         val scale = 1.25f
-        val vm = AppViewModel(LocalNetworkHost(), emptyList())
+        val vm = apps.keep(AppViewModel(LocalNetworkHost(), emptyList()))
         val state = UiState(serverName = "Test server", server = "https://192.168.1.3:8752")
         var widthPx by androidx.compose.runtime.mutableStateOf(1382)
         var heightPx by androidx.compose.runtime.mutableStateOf(903)

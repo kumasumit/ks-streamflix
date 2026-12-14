@@ -18,7 +18,6 @@ import com.ks.streamflix.server.TestServer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import java.util.concurrent.Executors
 import kotlin.test.AfterTest
@@ -36,8 +35,9 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class DevPairServersTest {
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+    private val apps = TestApps()
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
-    @AfterTest fun tearDown() { Dispatchers.resetMain(); main.close() }
+    @AfterTest fun tearDown() = apps.release(main)
 
     private val pin = "4821"
 
@@ -66,7 +66,7 @@ class DevPairServersTest {
     @Test fun theFilesServerIsAddedAndUsedWhileAnotherServerWasInUse() = TestServer(dev = true).use { first -> TestServer(dev = true).use { second ->
         first.ready(); second.ready()
         val pinned = PinnedServer()
-        val vm = AppViewModel(Host(MemorySettings(), PinPairing("Test computer", pinned), pinned), emptyList(), trainB = true)
+        val vm = apps.keep(AppViewModel(Host(MemorySettings(), PinPairing("Test computer", pinned), pinned), emptyList(), trainB = true))
         fun landed() = !vm.state.value.busy && (vm.state.value.screen is Screen.Home || vm.state.value.screen is Screen.Profiles)
         vm.devAutoPair(file(first))
         waitFor("the first server", vm) { landed() && vm.state.value.server?.endsWith(":${first.ports.network}") == true }
@@ -85,7 +85,7 @@ class DevPairServersTest {
         val settings = MemorySettings()
         val pinned = PinnedServer()
         // The first run pairs with the old server.
-        val first = AppViewModel(Host(settings, PinPairing("Test computer", pinned), pinned), emptyList(), trainB = true)
+        val first = apps.keep(AppViewModel(Host(settings, PinPairing("Test computer", pinned), pinned), emptyList(), trainB = true))
         first.devAutoPair(file(old))
         waitFor("the old server", first) { !first.state.value.busy && (first.state.value.screen is Screen.Home || first.state.value.screen is Screen.Profiles) }
         // The old entry now stands at the new server's address (a new data folder on the same computer).
@@ -93,7 +93,7 @@ class DevPairServersTest {
         list.save(old.server.identity.id, "https://127.0.0.1:${fresh.ports.network}", "old", "credential-of-the-old-server")
         // The next launch: the start opens the saved server and finds another identity; then the file's pairing runs.
         val pinned2 = PinnedServer()
-        val vm = AppViewModel(Host(settings, PinPairing("Test computer", pinned2), pinned2), emptyList(), trainB = true, watchServer = true)
+        val vm = apps.keep(AppViewModel(Host(settings, PinPairing("Test computer", pinned2), pinned2), emptyList(), trainB = true, watchServer = true))
         vm.devAutoPair(file(fresh))
         waitFor("the new server", vm) { !vm.state.value.busy && (vm.state.value.screen is Screen.Home || vm.state.value.screen is Screen.Profiles) && vm.state.value.error == null }
         assertTrue(list.all().any { it.serverId == fresh.server.identity.id }, "the new server is saved")
@@ -109,7 +109,7 @@ class DevPairServersTest {
         val deadAddress = "https://127.0.0.1:1"
         list.save("mac-server-id", deadAddress, "Kumars-Air DEV", "credential-of-the-mac")
         val pinned = PinnedServer()
-        val vm = AppViewModel(Host(settings, PinPairing("Test computer", pinned), pinned), emptyList(), trainB = true, watchServer = true)
+        val vm = apps.keep(AppViewModel(Host(settings, PinPairing("Test computer", pinned), pinned), emptyList(), trainB = true, watchServer = true))
         vm.devAutoPair(file(fresh))
         waitFor("the new server", vm) { !vm.state.value.busy && (vm.state.value.screen is Screen.Home || vm.state.value.screen is Screen.Profiles) && vm.state.value.error == null }
         val own = "https://127.0.0.1:${fresh.ports.network}"
@@ -119,7 +119,7 @@ class DevPairServersTest {
         assertEquals(listOf(deadAddress), list.byServerId("mac-server-id")?.addresses, "the other entry keeps its own address")
         // A restart opens the server from the file, at its own address.
         val pinned2 = PinnedServer()
-        val again = AppViewModel(Host(settings, PinPairing("Test computer", pinned2), pinned2), emptyList(), trainB = true)
+        val again = apps.keep(AppViewModel(Host(settings, PinPairing("Test computer", pinned2), pinned2), emptyList(), trainB = true))
         waitFor("the restart", again) { !again.state.value.busy && again.state.value.server == own && again.state.value.screen !is Screen.Loading }
     }
 
@@ -130,14 +130,14 @@ class DevPairServersTest {
         val settings = MemorySettings()
         val list = com.ks.streamflix.client.settings.SavedServers(settings)
         val pinned = PinnedServer()
-        val vm = AppViewModel(Host(settings, PinPairing("Test computer", pinned), pinned), emptyList(), trainB = true)
+        val vm = apps.keep(AppViewModel(Host(settings, PinPairing("Test computer", pinned), pinned), emptyList(), trainB = true))
         vm.devAutoPair(file(fresh))
         waitFor("the server", vm) { !vm.state.value.busy && (vm.state.value.screen is Screen.Home || vm.state.value.screen is Screen.Profiles) }
         val name = list.byServerId(fresh.server.identity.id)?.name
         list.save("old-id-of-the-same-name", "https://127.0.0.1:1", name, "credential-of-the-old-one")
         list.use(list.byServerId(fresh.server.identity.id)!!.key)
         val pinned2 = PinnedServer()
-        val again = AppViewModel(Host(settings, PinPairing("Test computer", pinned2), pinned2), emptyList(), trainB = true)
+        val again = apps.keep(AppViewModel(Host(settings, PinPairing("Test computer", pinned2), pinned2), emptyList(), trainB = true))
         again.devAutoPair(file(fresh))
         waitFor("the pairing", again) { !again.state.value.busy && again.state.value.screen !is Screen.Loading && list.byServerId("old-id-of-the-same-name") == null }
         assertEquals(listOf(fresh.server.identity.id), list.all().map { it.serverId })
@@ -150,7 +150,7 @@ class DevPairServersTest {
             second.ready()
             val settings = MemorySettings()
             val pinned = PinnedServer()
-            val vm = AppViewModel(Host(settings, PinPairing("Test computer", pinned), pinned), emptyList(), trainB = true)
+            val vm = apps.keep(AppViewModel(Host(settings, PinPairing("Test computer", pinned), pinned), emptyList(), trainB = true))
             vm.devAutoPair(file(first))
             waitFor("first server", vm) { !vm.state.value.busy && (vm.state.value.screen is Screen.Home || vm.state.value.screen is Screen.Profiles) && vm.state.value.error == null }
             vm.changeServer()

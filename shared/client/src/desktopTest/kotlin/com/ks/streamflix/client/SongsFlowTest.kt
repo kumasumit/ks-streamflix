@@ -26,7 +26,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 
 /** The songs screens' behaviour against a real server: the lists, the queue and playlists. */
@@ -34,8 +33,9 @@ import kotlinx.coroutines.test.setMain
 class SongsFlowTest {
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
 
+    private val apps = TestApps()
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
-    @AfterTest fun tearDown() { Dispatchers.resetMain(); main.close() }
+    @AfterTest fun tearDown() = apps.release(main)
 
     private class TestHost(override val settings: SettingsStore) : PlatformHost {
         override val isTv = true
@@ -68,7 +68,7 @@ class SongsFlowTest {
         runBlocking { s.server.ensureLibrary("Music", LibraryKind.SONGS, root.toString()).also { s.server.libraries.scan(it.id) } }
         waitFor("indexed") { s.send("${com.ks.streamflix.api.SongsApi.SONGS}?limit=10").body().split("\"durationMs\"").size == 4 }
         val settings = MemorySettings().apply { putString(SettingKeys.SERVER, s.base); putString(SettingKeys.TOKEN, s.token) }
-        val vm = AppViewModel(TestHost(settings), listOf(SongsClient()))
+        val vm = apps.keep(AppViewModel(TestHost(settings), listOf(SongsClient())))
         waitFor("home") { vm.state.value.screen == Screen.Home }
 
         vm.openLibrary(vm.state.value.rows.single().library)

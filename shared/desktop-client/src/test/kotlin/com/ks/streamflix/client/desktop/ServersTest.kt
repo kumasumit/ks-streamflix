@@ -1,6 +1,5 @@
 package com.ks.streamflix.client.desktop
 
-import androidx.lifecycle.viewModelScope
 import com.ks.streamflix.api.ApiV1
 import com.ks.streamflix.api.OpenPairing
 import com.ks.streamflix.api.PairingApi
@@ -19,10 +18,7 @@ import com.ks.utility.playbackengine.vlc.VlcPlayerEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.jsonObject
@@ -42,9 +38,9 @@ import kotlin.test.assertTrue
 class ServersTest {
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
-    private val apps = mutableListOf<AppViewModel>()
+    private val apps = TestApps()
     // An app may still be looking for a server: it is stopped before the main dispatcher is given back.
-    @AfterTest fun tearDown() { runBlocking { apps.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() } }; Dispatchers.resetMain(); main.close() }
+    @AfterTest fun tearDown() = apps.release(main)
 
     private fun waitFor(what: String, condition: () -> Boolean) {
         val end = System.currentTimeMillis() + 15_000
@@ -79,7 +75,7 @@ class ServersTest {
                 try {
                     val host = DesktopClientHost("test", settings, engine, "Test computer")
                     // Train B on its own; train D’s signed addresses are HomeAwayTest’s.
-                    val vm = AppViewModel(host, clientPlugins(), trainB = true, trainD = false).also { apps += it }
+                    val vm = apps.keep(AppViewModel(host, clientPlugins(), trainB = true, trainD = false))
                     vm.pairWith(first, at.base)
                     vm.changeServer()
                     vm.addServer()

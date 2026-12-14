@@ -39,7 +39,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 
 /** The photo screens' behaviour against a real server: paging, months, stepping, and an older server. */
@@ -47,8 +46,9 @@ import kotlinx.coroutines.test.setMain
 class PhotosFlowTest {
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
 
+    private val apps = TestApps()
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
-    @AfterTest fun tearDown() { Dispatchers.resetMain(); main.close() }
+    @AfterTest fun tearDown() = apps.release(main)
 
     private class TestHost(override val settings: SettingsStore) : PlatformHost {
         override val isTv = true
@@ -88,7 +88,7 @@ class PhotosFlowTest {
 
     private fun TestServer.app(): AppViewModel {
         val settings = MemorySettings().apply { putString(SettingKeys.SERVER, base); putString(SettingKeys.TOKEN, token) }
-        return AppViewModel(TestHost(settings), listOf(PhotosClient(pageSize = 2))).also { vm -> waitFor("home") { vm.state.value.screen == Screen.Home } }
+        return apps.keep(AppViewModel(TestHost(settings), listOf(PhotosClient(pageSize = 2)))).also { vm -> waitFor("home") { vm.state.value.screen == Screen.Home } }
     }
 
     private fun AppViewModel.page() = (state.value.screen as? Screen.Page)?.page

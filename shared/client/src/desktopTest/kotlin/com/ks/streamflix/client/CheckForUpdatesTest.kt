@@ -19,7 +19,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import java.util.concurrent.Executors
 import kotlin.test.AfterTest
@@ -33,11 +32,11 @@ class CheckForUpdatesTest {
     // ProvideLanguage sets the JVM's default language: put it back, so other tests see their own.
     private val before = java.util.Locale.getDefault()
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+    private val apps = TestApps()
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
     @AfterTest fun restoreLanguage() {
         java.util.Locale.setDefault(before)
-        Dispatchers.resetMain()
-        main.close()
+        apps.release(main)
     }
 
     private class Updater(override val shownVersion: String?) : AppUpdater {
@@ -88,7 +87,7 @@ class CheckForUpdatesTest {
                 override val isDev = true
                 override val preferredLanguages = listOf(language)
             }
-            val vm = AppViewModel(devHost, listOf(AppUpdatePlugin(updater)))
+            val vm = apps.keep(AppViewModel(devHost, listOf(AppUpdatePlugin(updater))))
             setContent {
                 ProvideLanguage(language) {
                     StreamflixTheme(isTv = false) {

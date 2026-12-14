@@ -16,7 +16,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import java.nio.file.Files
 import java.util.concurrent.Executors
@@ -32,8 +31,9 @@ import com.ks.streamflix.client.plugin.TranscodePlugin as TranscodeClient
 @OptIn(ExperimentalCoroutinesApi::class)
 class TranscodeFlowTest {
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+    private val apps = TestApps()
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
-    @AfterTest fun tearDown() { Dispatchers.resetMain(); main.close() }
+    @AfterTest fun tearDown() = apps.release(main)
 
     private class Host(
         override val settings: SettingsStore, override val deviceProfile: DeviceProfile, override val pinnedPlayback: Boolean = false,
@@ -70,7 +70,7 @@ class TranscodeFlowTest {
                 putString(SettingKeys.SERVER, s.base); putString(SettingKeys.TOKEN, s.token); putString(SettingKeys.SERVER_ID, key)
             }
             val chromeLike = DeviceProfile(listOf("mp4"), listOf("h264"), listOf("aac"))
-            val vm = AppViewModel(Host(settings, chromeLike, pinnedPlayback = true), listOf(TranscodeClient()))
+            val vm = apps.keep(AppViewModel(Host(settings, chromeLike, pinnedPlayback = true), listOf(TranscodeClient())))
             waitFor("home") { vm.state.value.screen == Screen.Home }
             val film = vm.state.value.rows.single().items.single()
 
@@ -111,7 +111,7 @@ class TranscodeFlowTest {
             runBlocking { s.server.ensureLibrary("Films", LibraryKind.MOVIES, media.toString()).also { s.server.libraries.scan(it.id) } }
             val settings = MemorySettings().apply { putString(SettingKeys.SERVER, s.base); putString(SettingKeys.TOKEN, s.token) }
             val chromeLike = DeviceProfile(listOf("mp4"), listOf("h264"), listOf("aac"))
-            val vm = AppViewModel(Host(settings, chromeLike), listOf(TranscodeClient()))
+            val vm = apps.keep(AppViewModel(Host(settings, chromeLike), listOf(TranscodeClient())))
             waitFor("home") { vm.state.value.screen == Screen.Home }
             val film = vm.state.value.rows.single().items.single()
 

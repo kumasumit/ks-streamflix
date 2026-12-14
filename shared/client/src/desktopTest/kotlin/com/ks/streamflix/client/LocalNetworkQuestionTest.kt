@@ -9,7 +9,6 @@ import com.ks.streamflix.client.ui.Screen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
@@ -45,8 +44,9 @@ internal class LocalNetworkHost(private val allowed: Boolean = false) : Platform
 class LocalNetworkQuestionTest {
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
 
+    private val apps = TestApps()
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
-    @AfterTest fun tearDown() { Dispatchers.resetMain(); main.close() }
+    @AfterTest fun tearDown() = apps.release(main)
 
     private fun waitFor(what: String, condition: () -> Boolean) {
         val end = System.currentTimeMillis() + 5_000
@@ -56,7 +56,7 @@ class LocalNetworkQuestionTest {
     // issue: SF-023
     @Test fun theQuestionIsNotAskedAtFirstLaunchAndAddressEntryStaysUsable() {
         val host = LocalNetworkHost(allowed = false)
-        val vm = AppViewModel(host, emptyList())
+        val vm = apps.keep(AppViewModel(host, emptyList()))
         waitFor("Connect screen") { vm.state.value.screen == Screen.Connect }
         // Nothing asked, nothing searched; the screen explains and offers the tap.
         assertEquals(0, host.questions.get())

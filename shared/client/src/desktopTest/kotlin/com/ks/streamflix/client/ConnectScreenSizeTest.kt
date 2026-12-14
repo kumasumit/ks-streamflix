@@ -16,7 +16,6 @@ import com.ks.streamflix.client.ui.UiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import java.util.concurrent.Executors
 import kotlin.test.AfterTest
@@ -33,11 +32,12 @@ import kotlin.test.assertTrue
 class ConnectScreenSizeTest {
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
 
+    private val apps = TestApps()
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
-    @AfterTest fun tearDown() { Dispatchers.resetMain(); main.close() }
+    @AfterTest fun tearDown() = apps.release(main)
 
     private fun check(widthDp: Int, heightDp: Int, scale: Float, needsAsking: Boolean, error: String? = null) = runDesktopComposeUiTest((widthDp * scale).toInt(), (heightDp * scale).toInt()) {
-        val vm = AppViewModel(LocalNetworkHost(), emptyList())
+        val vm = apps.keep(AppViewModel(LocalNetworkHost(), emptyList()))
         val state = UiState(searchNeedsAsking = needsAsking, error = error)
         setContent {
             CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides Density(scale, fontScale = 1f)) {
@@ -69,7 +69,7 @@ class ConnectScreenSizeTest {
     // issue: SF-065
     @Test fun connectButtonFitsWithoutScrollingAt125And150PercentInSmallWindows() {
         for (scale in listOf(1f, 1.25f, 1.5f)) runDesktopComposeUiTest((480 * scale).toInt(), (360 * scale).toInt()) {
-            val vm = AppViewModel(LocalNetworkHost(), emptyList())
+            val vm = apps.keep(AppViewModel(LocalNetworkHost(), emptyList()))
             val state = UiState(searchNeedsAsking = false)
             setContent {
                 CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides Density(scale, fontScale = 1f)) {

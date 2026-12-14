@@ -14,7 +14,6 @@ import com.ks.streamflix.client.ui.UiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import java.util.concurrent.Executors
 import kotlin.test.AfterTest
@@ -27,13 +26,14 @@ import kotlin.test.assertEquals
 class DetailTitleTest {
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
 
+    private val apps = TestApps()
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
-    @AfterTest fun tearDown() { Dispatchers.resetMain(); main.close() }
+    @AfterTest fun tearDown() = apps.release(main)
 
     // issue: SF-032
     @Test fun aFilmsTitleIsShownOnce() = runDesktopComposeUiTest(360, 640) {
         val item = Item(1, 1, ItemKind.MOVIE, "Adarsha Kutumbam House No 47-AK47", size = 1_000, container = "mp4")
-        val vm = AppViewModel(LocalNetworkHost(), emptyList())
+        val vm = apps.keep(AppViewModel(LocalNetworkHost(), emptyList()))
         setContent { StreamflixTheme(isTv = false) { DetailScreen(vm, UiState(), item) } }
         assertEquals(1, onAllNodesWithText("Adarsha Kutumbam House No 47-AK47", substring = true).fetchSemanticsNodes().size)
     }
@@ -41,7 +41,7 @@ class DetailTitleTest {
     // issue: SF-038
     @Test fun playIsOffWithAReasonWhileTheServerIsOffline() = runDesktopComposeUiTest(360, 640) {
         val item = Item(1, 1, ItemKind.MOVIE, "Alpha", size = 1_000, container = "mp4")
-        val vm = AppViewModel(LocalNetworkHost(), emptyList())
+        val vm = apps.keep(AppViewModel(LocalNetworkHost(), emptyList()))
         setContent { StreamflixTheme(isTv = false) { DetailScreen(vm, UiState(offline = true), item) } }
         onNodeWithText("Play").assertIsNotEnabled()
         onNodeWithText("Play is not available while the server is offline.").assertExists()

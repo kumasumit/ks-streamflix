@@ -20,7 +20,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import java.util.concurrent.Executors
 import kotlin.test.AfterTest
@@ -35,8 +34,9 @@ import com.ks.streamflix.client.plugin.WatchStatePlugin as WatchStateClient
 @OptIn(ExperimentalCoroutinesApi::class)
 class NextEpisodeFlowTest {
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+    private val apps = TestApps()
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
-    @AfterTest fun tearDown() { Dispatchers.resetMain(); main.close() }
+    @AfterTest fun tearDown() = apps.release(main)
 
     private class Host(override val settings: SettingsStore) : PlatformHost {
         override val isTv = true
@@ -60,7 +60,7 @@ class NextEpisodeFlowTest {
             val media = mediaFolder(*(1..5).map { "Show/Season 1/Show S01E0$it.mkv" to 1000 + it }.toTypedArray())
             runBlocking { s.server.ensureLibrary("Shows", LibraryKind.SHOWS, media.toString()).also { s.server.libraries.scan(it.id) } }
             val settings = MemorySettings().apply { putString(SettingKeys.SERVER, s.base); putString(SettingKeys.TOKEN, s.token) }
-            val vm = AppViewModel(Host(settings), listOf(WatchStateClient(), MarksClient(enabled)))
+            val vm = apps.keep(AppViewModel(Host(settings), listOf(WatchStateClient(), MarksClient(enabled))))
             waitFor("home") { vm.state.value.screen == Screen.Home }
             block(s, vm, settings)
         }

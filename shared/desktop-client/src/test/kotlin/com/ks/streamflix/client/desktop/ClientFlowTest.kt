@@ -31,7 +31,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -83,8 +82,9 @@ internal class Forwarder(@Volatile var target: Int) : AutoCloseable {
 @OptIn(ExperimentalCoroutinesApi::class)
 class ClientFlowTest {
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+    private val apps = TestApps()
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
-    @AfterTest fun tearDown() { Dispatchers.resetMain(); main.close() }
+    @AfterTest fun tearDown() = apps.release(main)
 
     private fun waitFor(what: String, ms: Long = 15_000, condition: () -> Boolean) {
         val end = System.currentTimeMillis() + ms
@@ -129,7 +129,7 @@ class ClientFlowTest {
             val settings = MemorySettings()
             val engine = engine()
             try {
-                val vm = AppViewModel(DesktopClientHost("test", settings, engine, "Test computer"), clientPlugins(), trainB = true, qr = true)
+                val vm = apps.keep(AppViewModel(DesktopClientHost("test", settings, engine, "Test computer"), clientPlugins(), trainB = true, qr = true))
                 waitFor("connect screen") { vm.state.value.screen == Screen.Connect }
                 vm.openPairingLink(link.encode(dev = false))
                 assertEquals(Screen.PairLink::class, vm.state.value.screen::class)
@@ -153,7 +153,7 @@ class ClientFlowTest {
                 val engine = engine()
                 val pinned = PinnedServer()
                 val host = DesktopClientHost("test", settings, engine, "Test computer", server = pinned)
-                val vm = AppViewModel(host, clientPlugins())
+                val vm = apps.keep(AppViewModel(host, clientPlugins()))
                 pairedClient(vm, first, at.base)
                 assertEquals(first.server.identity.id, settings.getString(SettingKeys.SERVER_ID))
                 val credential = settings.getString(SettingKeys.TOKEN)!!
@@ -199,7 +199,7 @@ class ClientFlowTest {
                 var profile: DeviceProfile? = null
                 lateinit var host: DesktopClientHost
                 host = DesktopClientHost("test", MemorySettings(), engine, "Test computer", profile = { profile ?: desktopProfile(engine) })
-                val vm = AppViewModel(host, clientPlugins())
+                val vm = apps.keep(AppViewModel(host, clientPlugins()))
                 pairedClient(vm, server, server.networkBase)
                 val film = vm.state.value.rows.single().items.single()
 

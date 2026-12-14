@@ -7,7 +7,6 @@ import com.ks.streamflix.client.ui.AppViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import java.util.concurrent.Executors
 import kotlin.test.AfterTest
@@ -22,13 +21,14 @@ import kotlin.test.assertTrue
 class ServerAppConnectTest {
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
 
+    private val apps = TestApps()
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
-    @AfterTest fun tearDown() { Dispatchers.resetMain(); main.close() }
+    @AfterTest fun tearDown() = apps.release(main)
 
     // issue: SF-025
     @Test fun theServerAppSaysItReachesOnlyThisComputerInsteadOfCantReach() {
         val host = LocalNetworkHost(allowed = true)
-        val vm = AppViewModel(host, emptyList())
+        val vm = apps.keep(AppViewModel(host, emptyList()))
         vm.connect("192.168.1.3:8752")
         assertEquals("client.error.serverAppOnly", vm.state.value.error)
         assertFalse(vm.state.value.busy)

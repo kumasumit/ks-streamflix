@@ -24,7 +24,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
 import java.net.URI
@@ -41,8 +40,9 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class QrPairFlowTest {
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+    private val apps = TestApps()
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
-    @AfterTest fun tearDown() { Dispatchers.resetMain(); main.close() }
+    @AfterTest fun tearDown() = apps.release(main)
 
     /** The apps' pairing with its link half on the real client; the pinned transport trusts what was paired. */
     private class Pairing : DevicePairing, HttpTransport {
@@ -107,7 +107,7 @@ class QrPairFlowTest {
     }
 
     private fun app(settings: SettingsStore = MemorySettings(), pairing: Pairing = Pairing(), tv: Boolean = false, dev: Boolean = false, trainB: Boolean = true, qr: Boolean = true) =
-        AppViewModel(Host(settings, pairing, tv, dev), emptyList(), trainB = trainB, qr = qr)
+        apps.keep(AppViewModel(Host(settings, pairing, tv, dev), emptyList(), trainB = trainB, qr = qr))
 
     private fun AppViewModel.screen() = state.value.screen
 

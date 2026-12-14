@@ -19,7 +19,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import java.util.concurrent.Executors
 import kotlin.test.AfterTest
@@ -33,8 +32,9 @@ import kotlin.test.assertNull
 class LibraryNamesFlowTest {
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
 
+    private val apps = TestApps()
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
-    @AfterTest fun tearDown() { Dispatchers.resetMain(); main.close() }
+    @AfterTest fun tearDown() = apps.release(main)
 
     private class Host(override val settings: SettingsStore, override val isTv: Boolean = false) : PlatformHost {
         override val transport: HttpTransport = UrlConnectionTransport()
@@ -48,7 +48,7 @@ class LibraryNamesFlowTest {
 
     private fun home(s: TestServer): AppViewModel {
         val settings = MemorySettings().apply { putString(SettingKeys.SERVER, s.base); putString(SettingKeys.TOKEN, s.token) }
-        val vm = AppViewModel(Host(settings), emptyList())
+        val vm = apps.keep(AppViewModel(Host(settings), emptyList()))
         val end = System.currentTimeMillis() + 5_000
         while (vm.state.value.screen != Screen.Home || vm.state.value.rows.isEmpty()) {
             check(System.currentTimeMillis() < end) { "Timed out waiting for the home screen" }
@@ -99,7 +99,7 @@ class LibraryNamesFlowTest {
         assertEquals(shown, state.rows.map { it.library.kind }, "a kind with files is shown, in the fixed order; one with none is not")
 
         runDesktopComposeUiTest(1200, 4000) {
-            setContent { ProvideLanguage("en") { StreamflixTheme(isTv = true) { HomeScreen(AppViewModel(Host(MemorySettings()), emptyList()), state) } } }
+            setContent { ProvideLanguage("en") { StreamflixTheme(isTv = true) { HomeScreen(apps.keep(AppViewModel(Host(MemorySettings()), emptyList())), state) } } }
             for (name in listOf("Movies", "Series", "Songs", "Photos", "Documents & Files")) {
                 assertEquals(2, onAllNodesWithText(name).fetchSemanticsNodes().size, "$name has a My Media tile and a shelf")
             }

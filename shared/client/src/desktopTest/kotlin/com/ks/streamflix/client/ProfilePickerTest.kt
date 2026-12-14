@@ -18,7 +18,6 @@ import com.ks.streamflix.client.ui.UiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import java.util.concurrent.Executors
 import kotlin.test.AfterTest
@@ -31,11 +30,12 @@ import kotlin.test.assertTrue
 class ProfilePickerTest {
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
 
+    private val apps = TestApps()
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
-    @AfterTest fun tearDown() { Dispatchers.resetMain(); main.close() }
+    @AfterTest fun tearDown() = apps.release(main)
 
     @Test fun profilePickerRendersAvatarCardsHorizontallyAndLoadsUploadedAvatarsOnly() = runDesktopComposeUiTest(1200, 800) {
-        val vm = AppViewModel(LocalNetworkHost(), emptyList())
+        val vm = apps.keep(AppViewModel(LocalNetworkHost(), emptyList()))
         val requested = mutableListOf<Long>()
         val profiles = listOf(
             Profile(1, "Kumar Sumit", pin = false, avatar = "img-abcdef123456"),
@@ -76,7 +76,7 @@ class ProfilePickerTest {
     }
 
     @Test fun activeProfileAvatarDisplaysOnHomeAndSettings() = runDesktopComposeUiTest(1200, 900) {
-        val vm = AppViewModel(LocalNetworkHost(), emptyList())
+        val vm = apps.keep(AppViewModel(LocalNetworkHost(), emptyList()))
         val active = Profile(1, "Kumar Sumit", pin = false, avatar = "preset:indigo")
         val state = UiState(serverName = "Home", profile = active.name, activeProfile = active)
         setContent {

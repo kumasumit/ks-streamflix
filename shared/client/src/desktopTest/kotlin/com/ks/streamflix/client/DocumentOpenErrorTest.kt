@@ -14,7 +14,6 @@ import com.ks.streamflix.client.ui.UiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import java.util.concurrent.Executors
 import kotlin.test.AfterTest
@@ -29,13 +28,14 @@ import kotlin.test.Test
 class DocumentOpenErrorTest {
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
 
+    private val apps = TestApps()
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
-    @AfterTest fun tearDown() { Dispatchers.resetMain(); main.close() }
+    @AfterTest fun tearDown() = apps.release(main)
 
     private val doc = Item(1, 1, ItemKind.DOCUMENT, "old", size = 1_000, container = "doc")
 
     private fun reader(language: String, error: String, expected: String) = runDesktopComposeUiTest(360, 640) {
-        val vm = AppViewModel(LocalNetworkHost(), emptyList())
+        val vm = apps.keep(AppViewModel(LocalNetworkHost(), emptyList()))
         setContent {
             ProvideLanguage(language) {
                 StreamflixTheme(isTv = false) { DocumentScreen(vm, UiState(error = error), Screen.Document(doc, DocumentView.Legacy)) }

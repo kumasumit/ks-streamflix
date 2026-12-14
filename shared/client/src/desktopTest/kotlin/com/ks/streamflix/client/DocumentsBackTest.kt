@@ -25,7 +25,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 
 /** The Documents library on a TV: what is said when nothing opens a file, and Back from every screen on the way. */
@@ -33,8 +32,9 @@ import kotlinx.coroutines.test.setMain
 class DocumentsBackTest {
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
 
+    private val apps = TestApps()
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
-    @AfterTest fun tearDown() { Dispatchers.resetMain(); main.close() }
+    @AfterTest fun tearDown() = apps.release(main)
 
     private class TestHost(override val settings: SettingsStore, override val pdf: com.ks.streamflix.client.document.PdfOpener? = null) : PlatformHost {
         override val isTv = true
@@ -78,7 +78,7 @@ class DocumentsBackTest {
         Files.write(dir.resolve("broken.docx"), ByteArray(300) { (it * 37).toByte() })
         runBlocking { s.server.ensureLibrary("Documents", LibraryKind.DOCUMENTS, dir.toString()).also { s.server.libraries.scan(it.id) } }
         val settings = MemorySettings().apply { putString(SettingKeys.SERVER, s.base); putString(SettingKeys.TOKEN, s.token) }
-        val vm = AppViewModel(TestHost(settings), emptyList())
+        val vm = apps.keep(AppViewModel(TestHost(settings), emptyList()))
         waitFor("home") { vm.state.value.screen == Screen.Home }
         vm.openLibrary(vm.state.value.rows.single().library)
         waitFor("the list") { vm.state.value.libraryItems.size == 2 }
@@ -136,7 +136,7 @@ class DocumentsBackTest {
             if (opens == 2) com.ks.streamflix.client.document.PdfOpenResult.Failed(com.ks.streamflix.client.document.PdfProblem.PASSWORD)
             else com.ks.streamflix.client.document.PdfOpenResult.Opened(FakePdf(12).also { opened += it })
         }
-        val vm = AppViewModel(TestHost(settings, opener), emptyList())
+        val vm = apps.keep(AppViewModel(TestHost(settings, opener), emptyList()))
         waitFor("home") { vm.state.value.screen == Screen.Home }
         assertEquals(0, opens, "nothing is opened at the start")
         vm.openLibrary(vm.state.value.rows.single().library)

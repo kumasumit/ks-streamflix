@@ -31,7 +31,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.encodeToString
 import java.io.IOException
@@ -162,7 +161,7 @@ class HomeAwayTest {
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
     private val apps = TestApps()
-    @AfterTest fun tearDown() { apps.stop(); Dispatchers.resetMain(); main.close() }
+    @AfterTest fun tearDown() = apps.release(main)
 
     private data class Probe(val port: Int, val connectMillis: Int, val readMillis: Int)
 

@@ -22,7 +22,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import java.util.concurrent.Executors
 import kotlin.test.AfterTest
@@ -36,8 +35,9 @@ import kotlin.test.assertTrue
 class AppFlowTest {
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
 
+    private val apps = TestApps()
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
-    @AfterTest fun tearDown() { Dispatchers.resetMain(); main.close() }
+    @AfterTest fun tearDown() = apps.release(main)
 
     private class TestHost(override val settings: SettingsStore, var played: String? = null, override val isTv: Boolean = false) : PlatformHost {
         override val transport: HttpTransport = UrlConnectionTransport()
@@ -70,7 +70,7 @@ class AppFlowTest {
                 )
             }
             fun app(settings: SettingsStore) =
-                AppViewModel(object : PlatformHost by TestHost(settings) { override val transport = other }, emptyList(), trainA = trainA)
+                apps.keep(AppViewModel(object : PlatformHost by TestHost(settings) { override val transport = other }, emptyList(), trainA = trainA))
 
             // Choosing the server.
             val vm = app(MemorySettings())
@@ -93,7 +93,7 @@ class AppFlowTest {
         val media = mediaFolder("Show/Season 01/Show S01E01.mp4" to 1000, "Show/Season 01/Show S01E02.mp4" to 1001)
         runBlocking { s.server.ensureLibrary("Series", LibraryKind.SHOWS, media.toString()).also { s.server.libraries.scan(it.id) } }
         val settings = MemorySettings().apply { putString(SettingKeys.SERVER, s.base); putString(SettingKeys.TOKEN, s.token) }
-        val vm = AppViewModel(TestHost(settings), listOf(WatchStateClient()))
+        val vm = apps.keep(AppViewModel(TestHost(settings), listOf(WatchStateClient())))
         waitFor("home") { vm.state.value.screen == Screen.Home }
         val (one, two) = vm.state.value.rows.single().items.sortedBy { it.episode }
         vm.openItem(one)
@@ -119,7 +119,7 @@ class AppFlowTest {
         val media = mediaFolder("Show/Season 01/Show S01E01.mp4" to 1000, "Show/Season 01/Show S01E02.mp4" to 1001)
         runBlocking { s.server.ensureLibrary("Series", LibraryKind.SHOWS, media.toString()).also { s.server.libraries.scan(it.id) } }
         val settings = MemorySettings().apply { putString(SettingKeys.SERVER, s.base); putString(SettingKeys.TOKEN, s.token) }
-        val vm = AppViewModel(TestHost(settings), listOf(WatchStateClient(), SearchPlugin()))
+        val vm = apps.keep(AppViewModel(TestHost(settings), listOf(WatchStateClient(), SearchPlugin())))
         waitFor("home") { vm.state.value.screen == Screen.Home }
         val (one, two) = vm.state.value.rows.single().items.sortedBy { it.episode }
 
@@ -159,7 +159,7 @@ class AppFlowTest {
 
         val settings = MemorySettings()
         val host = TestHost(settings)
-        val vm = AppViewModel(host, listOf(WatchStateClient()))
+        val vm = apps.keep(AppViewModel(host, listOf(WatchStateClient())))
         waitFor("connect screen") { vm.state.value.screen == Screen.Connect }
 
         vm.connect("127.0.0.1:1") // nothing listens there
@@ -194,14 +194,14 @@ class AppFlowTest {
         waitFor("resume position") { vm.state.value.resumeMs == 100_000L }
 
         // A new start of the app goes straight to the home screen with the saved session.
-        val again = AppViewModel(TestHost(settings), listOf(WatchStateClient()))
+        val again = apps.keep(AppViewModel(TestHost(settings), listOf(WatchStateClient())))
         waitFor("home on restart") { again.state.value.screen == Screen.Home }
 
         // A server that cannot be reached at start: still signed in, on the home screen, to try again.
         val away = MemorySettings().apply {
             putString(SettingKeys.SERVER, "http://127.0.0.1:1"); putString(SettingKeys.TOKEN, "kept")
         }
-        val offline = AppViewModel(TestHost(away), emptyList())
+        val offline = apps.keep(AppViewModel(TestHost(away), emptyList()))
         waitFor("home with the error") { offline.state.value.screen == Screen.Home && offline.state.value.error == "client.error.unreachable" }
         assertEquals("kept", away.getString(SettingKeys.TOKEN))
 
@@ -222,7 +222,7 @@ class AppFlowTest {
         val settings = MemorySettings().apply { putString(SettingKeys.SERVER, s.base); putString(SettingKeys.TOKEN, s.token) }
         val metadata = com.ks.streamflix.client.plugin.MetadataPlugin()
         val subtitles = com.ks.streamflix.client.plugin.SubtitlesPlugin()
-        val vm = AppViewModel(TestHost(settings), listOf(metadata, subtitles))
+        val vm = apps.keep(AppViewModel(TestHost(settings), listOf(metadata, subtitles)))
         waitFor("home") { vm.state.value.screen == Screen.Home }
         val film = vm.state.value.rows.single().items.single()
 
@@ -252,7 +252,7 @@ class AppFlowTest {
         val settings = MemorySettings().apply { putString(SettingKeys.SERVER, s.base); putString(SettingKeys.TOKEN, s.token) }
         val host = object : PlatformHost by TestHost(settings) { override val hasPlayer = false; var url: String? = null
             override fun openExternally(url: String): Boolean { this.url = url; return true } }
-        val vm = AppViewModel(host, emptyList())
+        val vm = apps.keep(AppViewModel(host, emptyList()))
         waitFor("home") { vm.state.value.screen == Screen.Home }
         vm.play(vm.state.value.rows.single().items.single())
         waitFor("stream link opened") { host.url != null }
@@ -264,7 +264,7 @@ class AppFlowTest {
     @Test fun changingServerKeepsTheOneInUseUntilTheNewOneIsUsed() = TestServer().use { first -> TestServer().use { second ->
         first.setupOwner(); second.setupOwner()
         val settings = MemorySettings().apply { putString(SettingKeys.SERVER, first.base); putString(SettingKeys.TOKEN, first.token) }
-        val vm = AppViewModel(TestHost(settings), emptyList())
+        val vm = apps.keep(AppViewModel(TestHost(settings), emptyList()))
         waitFor("home") { vm.state.value.screen == Screen.Home }
 
         vm.changeServer()
@@ -311,7 +311,7 @@ class AppFlowTest {
             }
         }
         val host = object : PlatformHost by TestHost(settings) { override val pairing: DevicePairing = pairing }
-        val vm = AppViewModel(host, emptyList())
+        val vm = apps.keep(AppViewModel(host, emptyList()))
         waitFor("connect") { vm.state.value.screen == Screen.Connect }
         vm.connect(s.base)
         waitFor("pairing screen") { vm.state.value.screen == Screen.Pair }
@@ -332,7 +332,7 @@ class AppFlowTest {
         val media = mediaFolder("Show A/Show A S01E02.mkv" to 1000, "Show A/Show A S01E01.mkv" to 1000, "Show A/Show A S02E01.mkv" to 1000, "Show B/Show B S01E01.mkv" to 1000)
         val library = runBlocking { s.server.ensureLibrary("Series", LibraryKind.SHOWS, media.toString()).also { s.server.libraries.scan(it.id) } }
         val settings = MemorySettings().apply { putString(SettingKeys.SERVER, s.base); putString(SettingKeys.TOKEN, s.token) }
-        val vm = AppViewModel(TestHost(settings), emptyList())
+        val vm = apps.keep(AppViewModel(TestHost(settings), emptyList()))
         waitFor("home") { vm.state.value.screen == Screen.Home && vm.state.value.rows.isNotEmpty() }
         val groups = com.ks.streamflix.client.ui.groupSeries(vm.state.value.rows.single().items)
         assertEquals(listOf("Show A" to 3, "Show B" to 1), groups.map { it.name to it.episodes.size })
@@ -355,7 +355,7 @@ class AppFlowTest {
         val media = mediaFolder("Film (2020).mp4" to 1000)
         runBlocking { s.server.ensureLibrary("Films", LibraryKind.MOVIES, media.toString()).also { s.server.libraries.scan(it.id) } }
         val settings = MemorySettings().apply { putString(SettingKeys.SERVER, s.base); putString(SettingKeys.TOKEN, s.token) }
-        val vm = AppViewModel(TestHost(settings), listOf(WatchStateClient()))
+        val vm = apps.keep(AppViewModel(TestHost(settings), listOf(WatchStateClient())))
         waitFor("home") { vm.state.value.screen == Screen.Home && vm.state.value.rows.isNotEmpty() }
         val film = vm.state.value.rows.single().items.single()
         vm.play(film)
@@ -370,7 +370,7 @@ class AppFlowTest {
         s.setupOwner()
         runBlocking { s.server.auth.signOut(s.token!!) } // revoked while the app was closed
         val settings = MemorySettings().apply { putString(SettingKeys.SERVER, s.base); putString(SettingKeys.TOKEN, s.token) }
-        val vm = AppViewModel(TestHost(settings), emptyList())
+        val vm = apps.keep(AppViewModel(TestHost(settings), emptyList()))
         waitFor("sign-in with the reason") { vm.state.value.screen == Screen.SignIn && vm.state.value.error != null }
         assertEquals(null, settings.getString(SettingKeys.TOKEN))
     }

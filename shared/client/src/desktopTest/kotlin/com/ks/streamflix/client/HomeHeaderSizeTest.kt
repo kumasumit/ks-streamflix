@@ -16,7 +16,6 @@ import com.ks.streamflix.client.ui.UiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import java.util.concurrent.Executors
 import kotlin.test.AfterTest
@@ -29,12 +28,13 @@ import kotlin.test.assertTrue
 class HomeHeaderSizeTest {
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
 
+    private val apps = TestApps()
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
-    @AfterTest fun tearDown() { Dispatchers.resetMain(); main.close() }
+    @AfterTest fun tearDown() = apps.release(main)
 
     private fun check(language: String, profile: String, search: String, settings: String, widthDp: Int, fontScale: Float) =
         runDesktopComposeUiTest(widthDp * 2, 1600) {
-            val vm = AppViewModel(LocalNetworkHost(), listOf(SearchPlugin()))
+            val vm = apps.keep(AppViewModel(LocalNetworkHost(), listOf(SearchPlugin())))
             val state = UiState(serverName = "Kumars-Air DEV", profile = "dev-viewer")
             setContent {
                 CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides Density(2f, fontScale = fontScale)) {

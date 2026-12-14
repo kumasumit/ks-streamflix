@@ -19,7 +19,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
@@ -36,8 +35,9 @@ import com.ks.streamflix.client.plugin.WatchStatePlugin as WatchStateClient
 @OptIn(ExperimentalCoroutinesApi::class)
 class WatchNextFlowTest {
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+    private val apps = TestApps()
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
-    @AfterTest fun tearDown() { Dispatchers.resetMain(); main.close() }
+    @AfterTest fun tearDown() = apps.release(main)
 
     private class Row : WatchNextRow {
         val entries = ConcurrentHashMap<String, WatchNextEntry>()
@@ -71,7 +71,7 @@ class WatchNextFlowTest {
             runBlocking { s.server.ensureLibrary("Shows", LibraryKind.SHOWS, media.toString()).also { s.server.libraries.scan(it.id) } }
             val settings = MemorySettings().apply { putString(SettingKeys.SERVER, s.base); putString(SettingKeys.TOKEN, s.token) }
             val row = Row()
-            val vm = AppViewModel(Host(settings), listOf(WatchStateClient(), MarksClient(true), WatchNextPlugin(row, enabled)))
+            val vm = apps.keep(AppViewModel(Host(settings), listOf(WatchStateClient(), MarksClient(true), WatchNextPlugin(row, enabled))))
             waitFor("home") { vm.state.value.screen == Screen.Home }
             block(s, vm, row)
         }
@@ -121,7 +121,7 @@ class WatchNextFlowTest {
         assertEquals(Screen.Home, vm.state.value.screen)
 
         val settings = MemorySettings().apply { putString(SettingKeys.SERVER, s.base); putString(SettingKeys.TOKEN, s.token) }
-        val starting = AppViewModel(Host(settings), listOf(WatchStateClient()))
+        val starting = apps.keep(AppViewModel(Host(settings), listOf(WatchStateClient())))
         starting.openFromOutside(second.id)
         waitFor("page after start") { (starting.state.value.screen as? Screen.Detail)?.item?.id == second.id }
     }

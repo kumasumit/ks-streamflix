@@ -17,7 +17,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import java.nio.file.Files
 import java.nio.file.Path
@@ -32,8 +31,9 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalCoroutinesApi::class)
 class MovedServerTest {
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+    private val apps = TestApps()
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
-    @AfterTest fun tearDown() { Dispatchers.resetMain(); main.close() }
+    @AfterTest fun tearDown() = apps.release(main)
 
     /** The paired app's side: it accepts only the pinned key. */
     private class Pairing(private val id: String) : DevicePairing, HttpTransport {
@@ -107,7 +107,7 @@ class MovedServerTest {
     }
 
     private fun app(settings: MemorySettings, id: String, trainB: Boolean, vararg sites: Site, trainC: Boolean = true) =
-        AppViewModel(Host(settings, Pairing(id)) { sites.filter { it.up }.map { it.found() } }, emptyList(), trainB = trainB, trainC = trainC)
+        apps.keep(AppViewModel(Host(settings, Pairing(id)) { sites.filter { it.up }.map { it.found() } }, emptyList(), trainB = trainB, trainC = trainC))
 
     private fun AppViewModel.waitFor(what: String, condition: () -> Boolean) {
         val end = System.currentTimeMillis() + 10_000

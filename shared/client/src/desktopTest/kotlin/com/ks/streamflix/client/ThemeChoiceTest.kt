@@ -10,7 +10,6 @@ import com.ks.utility.theme.ThemeMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import java.util.concurrent.Executors
 import kotlin.test.AfterTest
@@ -23,8 +22,13 @@ import kotlin.test.assertEquals
 class ThemeChoiceTest {
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
 
+    private val apps = TestApps()
+
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
-    @AfterTest fun tearDown() { Dispatchers.resetMain(); main.close() }
+    // Every view model's work is cancelled and joined before Main is reset: a view model left running on
+    // Main while it is reset failed the test on Windows CI (SF-092).
+    // issue: SF-092
+    @AfterTest fun tearDown() = apps.release(main)
 
     private class Host(override val settings: SettingsStore) : PlatformHost {
         override val transport: HttpTransport = UrlConnectionTransport()
@@ -38,26 +42,26 @@ class ThemeChoiceTest {
     }
 
     @Test fun startsOnSystemDefault() {
-        assertEquals(ThemeMode.SYSTEM, AppViewModel(Host(MemorySettings()), emptyList()).state.value.theme)
+        assertEquals(ThemeMode.SYSTEM, apps.keep(AppViewModel(Host(MemorySettings()), emptyList())).state.value.theme)
     }
 
     @Test fun aChoiceAppliesAtOnceIsSavedAndComesBack() {
         val settings = MemorySettings()
-        val vm = AppViewModel(Host(settings), emptyList())
+        val vm = apps.keep(AppViewModel(Host(settings), emptyList()))
         vm.chooseTheme(ThemeMode.DARK)
         assertEquals(ThemeMode.DARK, vm.state.value.theme)
         assertEquals("dark", settings.getString(SettingKeys.THEME))
         vm.chooseTheme(ThemeMode.LIGHT)
         assertEquals("light", settings.getString(SettingKeys.THEME))
         // The next start of the app keeps it.
-        assertEquals(ThemeMode.LIGHT, AppViewModel(Host(settings), emptyList()).state.value.theme)
+        assertEquals(ThemeMode.LIGHT, apps.keep(AppViewModel(Host(settings), emptyList())).state.value.theme)
         vm.chooseTheme(ThemeMode.SYSTEM)
         assertEquals("system", settings.getString(SettingKeys.THEME))
     }
 
     @Test fun anUnknownSavedValueCountsAsSystemDefault() {
         val settings = MemorySettings().apply { putString(SettingKeys.THEME, "sepia") }
-        assertEquals(ThemeMode.SYSTEM, AppViewModel(Host(settings), emptyList()).state.value.theme)
+        assertEquals(ThemeMode.SYSTEM, apps.keep(AppViewModel(Host(settings), emptyList())).state.value.theme)
     }
 
     @Test fun systemDefaultFollowsTheOsAndAChoiceDoesNot() {

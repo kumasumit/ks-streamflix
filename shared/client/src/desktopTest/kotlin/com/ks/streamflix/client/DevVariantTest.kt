@@ -13,7 +13,6 @@ import com.ks.streamflix.server.TestServer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import java.nio.file.Paths
 import java.util.concurrent.Executors
@@ -31,8 +30,9 @@ import kotlin.test.assertTrue
 class DevVariantTest {
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
 
+    private val apps = TestApps()
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
-    @AfterTest fun tearDown() { Dispatchers.resetMain(); main.close() }
+    @AfterTest fun tearDown() = apps.release(main)
 
     private class Host(override val isDev: Boolean) : PlatformHost {
         override val settings: SettingsStore = MemorySettings()
@@ -83,7 +83,7 @@ class DevVariantTest {
     @Test fun aDevAppRefusesAProductionServer() = TestServer().use { s ->
         s.setupOwner()
         val host = Host(isDev = true)
-        val vm = AppViewModel(host, emptyList())
+        val vm = apps.keep(AppViewModel(host, emptyList()))
         waitFor("connect screen") { vm.state.value.screen == Screen.Connect }
         vm.connect(s.base)
         waitFor("refusal") { vm.state.value.error == "client.error.devOnly" }
@@ -92,7 +92,7 @@ class DevVariantTest {
 
     @Test fun aDevAppConnectsToADevServer() = TestServer(dev = true).use { s ->
         s.setupOwner()
-        val vm = AppViewModel(Host(isDev = true), emptyList())
+        val vm = apps.keep(AppViewModel(Host(isDev = true), emptyList()))
         waitFor("connect screen") { vm.state.value.screen == Screen.Connect }
         vm.connect(s.base)
         waitFor("sign-in screen") { vm.state.value.screen == Screen.SignIn }

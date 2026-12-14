@@ -25,7 +25,6 @@ import com.ks.streamflix.client.ui.UiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import java.util.concurrent.Executors
 import kotlin.test.AfterTest
@@ -45,19 +44,20 @@ class LayoutModeTest {
         Item(4, 1, ItemKind.EPISODE, "Last Stop", null, "Slow Horses", 2, 1, 600L shl 20, "mkv"),
     )
 
+    private val apps = TestApps()
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
-    @AfterTest fun tearDown() { Dispatchers.resetMain(); main.close() }
+    @AfterTest fun tearDown() = apps.release(main)
 
     @Test fun layoutChoicePersistsAcrossRestarts() {
         val host = LocalNetworkHost()
-        val first = AppViewModel(host, emptyList())
+        val first = apps.keep(AppViewModel(host, emptyList()))
         assertEquals(LayoutMode.Grid, first.state.value.layout)
 
         first.chooseLayout(LayoutMode.List)
         assertEquals(LayoutMode.List, first.state.value.layout)
         assertEquals("list", host.settings.getString(SettingKeys.LAYOUT))
 
-        val reopened = AppViewModel(host, emptyList())
+        val reopened = apps.keep(AppViewModel(host, emptyList()))
         assertEquals(LayoutMode.List, reopened.state.value.layout)
 
         reopened.chooseLayout(LayoutMode.Grid)
@@ -66,7 +66,7 @@ class LayoutModeTest {
     }
 
     @Test fun libraryScreenSwitchesBetweenGridAndList() = runDesktopComposeUiTest(1200, 900) {
-        val vm = AppViewModel(LocalNetworkHost(), emptyList())
+        val vm = apps.keep(AppViewModel(LocalNetworkHost(), emptyList()))
         val base = UiState(libraryItems = episodes)
         setContent {
             val vmState by vm.state.collectAsState()
@@ -95,7 +95,7 @@ class LayoutModeTest {
     }
 
     @Test fun seriesScreenShowsEpisodesInListModeWithDetails() = runDesktopComposeUiTest(1200, 900) {
-        val vm = AppViewModel(LocalNetworkHost(), emptyList())
+        val vm = apps.keep(AppViewModel(LocalNetworkHost(), emptyList()))
         vm.chooseLayout(LayoutMode.List)
         val state = UiState(libraryItems = episodes, layout = LayoutMode.List)
         setContent {
@@ -123,7 +123,7 @@ class LayoutModeTest {
     }
 
     @Test fun settingsShowsLayoutOptionInEnglishAndHindi() = runDesktopComposeUiTest(900, 900) {
-        val vm = AppViewModel(LocalNetworkHost(), emptyList())
+        val vm = apps.keep(AppViewModel(LocalNetworkHost(), emptyList()))
         setContent {
             val state by vm.state.collectAsState()
             ProvideLanguage("hi") {

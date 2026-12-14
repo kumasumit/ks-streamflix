@@ -19,7 +19,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import java.util.concurrent.Executors
 import kotlin.test.AfterTest
@@ -34,8 +33,9 @@ import com.ks.streamflix.client.plugin.WatchStatePlugin as WatchStateClient
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProfilesFlowTest {
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+    private val apps = TestApps()
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
-    @AfterTest fun tearDown() { Dispatchers.resetMain(); main.close() }
+    @AfterTest fun tearDown() = apps.release(main)
 
     private class Host(override val settings: SettingsStore) : PlatformHost {
         override val isTv = true
@@ -80,7 +80,7 @@ class ProfilesFlowTest {
     }
 
     private fun app(settings: SettingsStore, trainB: Boolean = true, outside: Outside = Outside()) =
-        AppViewModel(Host(settings), listOf(WatchStateClient(), outside), trainB = trainB)
+        apps.keep(AppViewModel(Host(settings), listOf(WatchStateClient(), outside), trainB = trainB))
 
     private fun AppViewModel.screen() = state.value.screen
     private fun AppViewModel.choose(name: String) = chooseProfile(state.value.profiles.first { it.name == name })

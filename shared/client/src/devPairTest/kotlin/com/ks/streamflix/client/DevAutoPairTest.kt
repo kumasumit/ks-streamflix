@@ -14,7 +14,6 @@ import com.ks.streamflix.server.pinnedContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import java.util.concurrent.Executors
 import javax.net.ssl.HttpsURLConnection
@@ -30,8 +29,9 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class DevAutoPairTest {
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+    private val apps = TestApps()
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
-    @AfterTest fun tearDown() { Dispatchers.resetMain(); main.close() }
+    @AfterTest fun tearDown() = apps.release(main)
 
     /** Pairing that records the PIN it is given and answers as the server would. */
     private class Pairing : DevicePairing, HttpTransport {
@@ -82,7 +82,7 @@ class DevAutoPairTest {
     private fun file(t: TestServer, pin: String = "4821", serverId: String = t.server.identity.id) =
         """{"addresses":["127.0.0.1:${t.ports.network}"],"viewer":"dev-viewer","pin":"$pin","serverId":"$serverId"}"""
 
-    private fun app(settings: SettingsStore, pairing: Pairing, dev: Boolean) = AppViewModel(Host(settings, pairing, dev), emptyList(), trainB = false)
+    private fun app(settings: SettingsStore, pairing: Pairing, dev: Boolean) = apps.keep(AppViewModel(Host(settings, pairing, dev), emptyList(), trainB = false))
 
     // issue: SF-034
     @Test fun aDevClientPairsWithThePinFromTheFileAndRemembersTheServer() = TestServer(dev = true).use { t ->
@@ -163,7 +163,7 @@ class DevAutoPairTest {
         }
         val pairing = Pairing()
         val host = object : PlatformHost by Host(settings, pairing, true) { override val transport: HttpTransport = slow }
-        val vm = AppViewModel(host, emptyList(), trainB = false)
+        val vm = apps.keep(AppViewModel(host, emptyList(), trainB = false))
         vm.connect("127.0.0.1:1")
         waitFor("busy") { vm.state.value.busy }
         vm.connect("")
@@ -182,7 +182,7 @@ class DevAutoPairTest {
                 throw NoSuchMethodError("test")
         }
         val host = object : PlatformHost by Host(MemorySettings(), Pairing(), true) { override val transport: HttpTransport = failing }
-        val vm = AppViewModel(host, emptyList(), trainB = false)
+        val vm = apps.keep(AppViewModel(host, emptyList(), trainB = false))
         vm.connect("127.0.0.1:1")
         waitFor("a message") { vm.state.value.error != null && !vm.state.value.busy }
         assertEquals("client.error.unreachable", vm.state.value.error)

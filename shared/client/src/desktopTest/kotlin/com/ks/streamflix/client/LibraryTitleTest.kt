@@ -17,7 +17,6 @@ import com.ks.streamflix.client.ui.libraryTitle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import java.util.concurrent.Executors
 import kotlin.test.AfterTest
@@ -33,8 +32,9 @@ import kotlin.test.assertTrue
 class LibraryTitleTest {
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
 
+    private val apps = TestApps()
     @BeforeTest fun setUp() = Dispatchers.setMain(main)
-    @AfterTest fun tearDown() { Dispatchers.resetMain(); main.close() }
+    @AfterTest fun tearDown() = apps.release(main)
     private fun shown(language: String, kind: LibraryKind, expected: String, displayName: String? = null, name: String = kind.defaultName) = runDesktopComposeUiTest {
         setContent { ProvideLanguage(language) { Text(libraryTitle(Library(1, name, kind, emptyList(), 0, displayName))) } }
         onNodeWithText(expected).assertExists()
@@ -72,7 +72,7 @@ class LibraryTitleTest {
     }
 
     @Test fun homeScreenShowsMyMediaWithEachSelectedLibraryNameAndKind() = runDesktopComposeUiTest(1200, 900) {
-        val vm = AppViewModel(LocalNetworkHost(), emptyList())
+        val vm = apps.keep(AppViewModel(LocalNetworkHost(), emptyList()))
         val state = UiState(
             serverName = "Home",
             rows = listOf(
