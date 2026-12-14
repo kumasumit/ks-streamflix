@@ -173,6 +173,7 @@ class SubtitlesPlugin : ClientPlugin {
 
         context.addDetailSection(object : DetailSection {
             override suspend fun load(client: StreamflixClient, item: Item) {
+                if (!com.ks.streamflix.client.ui.hasTracks(item.kind)) { forItem = null; return }
                 forItem = item.id
                 forServer = client.serverKey
                 tracks = null
@@ -194,7 +195,7 @@ class SubtitlesPlugin : ClientPlugin {
 
             @Composable
             override fun Content(item: Item) {
-                if (forItem != item.id) return
+                if (forItem != item.id || !com.ks.streamflix.client.ui.hasTracks(item.kind)) return
                 val subtitles = tracks
                 if (subtitles == null && audio.isEmpty()) return
                 var open by remember(item.id) { mutableStateOf<String?>(null) }

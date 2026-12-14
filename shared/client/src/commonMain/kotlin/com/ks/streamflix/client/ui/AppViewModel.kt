@@ -655,7 +655,7 @@ class AppViewModel(
             _state.update { it.copy(pinFor = null, error = null) }
             return true
         }
-        val previous = backStack.removeLastOrNull() ?: return false
+        val previous = backStack.removeLastOrNull() ?: return backFromOrphan()
         _state.update { it.copy(screen = previous, error = null) }
         if (previous == Screen.Servers) _state.update { it.copy(servers = serverRows(), removing = null) }
         // Back out of choosing another server: the one in use is as it was.
@@ -668,6 +668,22 @@ class AppViewModel(
             _state.update { it.copy(server = old.client.server, serverName = old.serverName, busy = false) }
         }
         if (previous == Screen.Home) refreshHome()
+        return true
+    }
+
+    /**
+     * SF-074: a file's page or reader with nothing behind it (opened from outside, or the stack lost) must not close the app
+     * on Back: it goes to the file's library list (home under it), else to home.
+     */
+    private fun backFromOrphan(): Boolean {
+        val item = when (val screen = _state.value.screen) {
+            is Screen.Detail -> screen.item
+            is Screen.Document -> screen.item
+            else -> return false
+        }
+        show(Screen.Home, root = true)
+        val library = _state.value.rows.firstOrNull { it.library.id == item.libraryId }?.library
+        if (library != null) openLibrary(library) else refreshHome()
         return true
     }
 
@@ -1552,7 +1568,7 @@ class AppViewModel(
         } else if (host.hasPlayer && item.kind != ItemKind.DOCUMENT) {
             work { show(Screen.Playing(item, playRequest(c, item, startMs))) }
         } else {
-            work { if (!host.openExternally(c.streamLink(item.id))) throw ApiException(0, "client.error.noPlayer") }
+            work { if (!host.openExternally(c.streamLink(item.id))) throw ApiException(0, cannotOpenError(item.kind)) }
         }
     }
 
@@ -1580,7 +1596,7 @@ class AppViewModel(
     fun openDocumentElsewhere(item: Item) {
         val c = client ?: return
         if (_state.value.offline) return
-        work { if (!host.openExternally(c.streamLink(item.id))) throw ApiException(0, "client.error.noPlayer") }
+        work { if (!host.openExternally(c.streamLink(item.id))) throw ApiException(0, cannotOpenError(item.kind)) }
     }
 
     private suspend fun playRequest(c: StreamflixClient, item: Item, startMs: Long, convert: Boolean = false): PlayRequest {
@@ -1826,3 +1842,12 @@ class AppViewModel(
         }.also { job = it }
     }
 }
+
+/** SF-074: the words for "nothing could open it" follow what the item is: a video has a player, a document or photo an app. */
+internal fun cannotOpenError(kind: ItemKind): String = when (kind) {
+    ItemKind.DOCUMENT, ItemKind.PHOTO -> "client.error.noApp"
+    ItemKind.MOVIE, ItemKind.EPISODE, ItemKind.VIDEO, ItemKind.SONG, ItemKind.MUSIC_VIDEO -> "client.error.noPlayer"
+}
+
+/** SF-074: only these have audio and subtitle tracks to choose. */
+internal fun hasTracks(kind: ItemKind): Boolean = kind != ItemKind.DOCUMENT && kind != ItemKind.PHOTO

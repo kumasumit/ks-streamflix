@@ -77,6 +77,7 @@
   "client.error.devPairStuck": "ऑटो-पेयरिंग पूरी नहीं हुई। खुद पेयर करें।",
   "client.error.devPairProfile": "ऑटो-पेयरिंग के लिए बताया गया प्रोफ़ाइल इस सर्वर पर नहीं है, या उसका PIN फ़ाइल में नहीं है।",
   "client.error.noPlayer": "कोई प्लेयर यह वीडियो नहीं खोल सका।",
+  "client.error.noApp": "इस डिवाइस पर कोई ऐप इस फ़ाइल को नहीं खोल सकता।",
   "client.player.audio": "ऑडियो",
   "client.player.speed": "स्पीड",
   "client.player.play": "चलाएं",

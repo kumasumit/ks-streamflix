@@ -77,6 +77,7 @@
   "client.error.devPairStuck": "The automatic pairing did not finish. Pair by hand.",
   "client.error.devPairProfile": "The profile named for automatic pairing is not on this server, or its PIN is missing from the file.",
   "client.error.noPlayer": "No player could open this video.",
+  "client.error.noApp": "No app on this device can open this file.",
   "client.player.audio": "Audio",
   "client.player.speed": "Speed",
   "client.player.play": "Play",

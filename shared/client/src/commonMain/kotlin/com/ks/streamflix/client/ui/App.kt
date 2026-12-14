@@ -1507,7 +1507,8 @@ fun formatTime(ms: Long): String {
 internal fun formatSize(bytes: Long): String = when {
     bytes >= 1L shl 30 -> "${(bytes * 10 / (1L shl 30)) / 10.0} GB"
     bytes >= 1L shl 20 -> "${bytes / (1L shl 20)} MB"
-    else -> "${bytes / 1024} KB"
+    bytes >= 1024 -> "${bytes / 1024} KB"
+    else -> "$bytes B" // SF-074: a small file is not "0 KB"
 }
 
 
