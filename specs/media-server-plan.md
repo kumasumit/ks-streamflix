@@ -54,6 +54,7 @@ Every app keeps a bare-minimum core and adds every other feature as a plugin (ow
 | Subtitles | `subtitles` | Side-car and embedded text subtitles as WebVTT | 3 |
 | TMDB | `tmdb` | Online metadata with the owner's own key; answers and images kept at most six months | 3 |
 | Photos | `photos` | The pictures of a photo library (HEIC and WebP through the bundled FFmpeg) | 5 |
+| Documents | `documents` | A Documents library's names and contents searchable (TXT, MD, CSV, DOCX, XLSX), and a thumbnail per document ([plan](plan-homehub.md)) | 1.11 (flag H) |
 | Frame posters | `frame-posters` | A poster cut from the video two minutes in, else earlier (bundled FFmpeg), when no other plugin has one | 5 |
 | Transcoding | `transcode` | Remux and FFmpeg HLS transcoding, hardware encoding | 4 |
 | Users | `users` | More users, per-library access, parental ratings | 5 |
