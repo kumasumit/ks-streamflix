@@ -70,11 +70,17 @@ class DocumentViewTest {
         assertTrue(listOf("txt", "MD", "csv", "docx", "xlsx", "doc", "xls").all { previewedInApp(it) })
     }
 
-    @Test fun withoutAnOfficeReaderWordAndExcelGoToTheSystemViewer() {
-        // Android: file-engine's DOCX and XLSX parsers need javax.xml.stream, which it lacks.
-        assertFalse(previewedInApp("docx", office = false))
-        assertFalse(previewedInApp("xlsx", office = false))
-        assertTrue(listOf("txt", "md", "csv", "doc", "xls").all { previewedInApp(it, office = false) })
+    // issue: SF-073
+    @Test fun wordAndExcelArePreviewedInTheAppOnEveryPlatform() {
+        assertTrue(listOf("docx", "xlsx", "DOCX", "XLSX").all { previewedInApp(it) })
+        assertTrue(listOf("txt", "md", "csv", "doc", "xls").all { previewedInApp(it) })
+    }
+
+    // issue: SF-073
+    @Test fun noClientSourceReliesOnStaxWhichAndroidLacks() {
+        val dirs = java.io.File("src").listFiles { f -> f.isDirectory && f.name.endsWith("Main") }.orEmpty()
+        val offenders = dirs.flatMap { it.walkTopDown().filter { f -> f.isFile && f.extension == "kt" && "javax.xml.stream" in f.readText() }.toList() }
+        assertTrue(dirs.isNotEmpty() && offenders.isEmpty(), "javax.xml.stream referenced in: $offenders")
     }
 
     private fun zip(vararg entries: Pair<String, String>): ByteArray = ByteArrayOutputStream().also { out ->

@@ -1,5 +1,6 @@
 # 2026-12-14
 
+- SF-073 fixed: ks-utility pinned to `f78daba` (KU-041, no StAX); the Android stopgap is removed and Word and Excel are previewed in the app on every platform.
 - SF-057, SF-062 to SF-066, SF-068 fixed with regression tests; Windows firewall rules deduplicated on upgrade; Windows no longer Beta; ks-utility pinned to `dev` `1997936` (file-engine) with the release caller at `@dev` for the DEV build (Claude, taking over from neon's worker).
 
 # 2026-12-13

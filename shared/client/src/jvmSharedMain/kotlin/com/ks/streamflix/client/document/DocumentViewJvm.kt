@@ -10,11 +10,6 @@ import com.ks.utility.file.doc.RichDocument
 import com.ks.utility.file.doc.TableDocument
 import com.ks.utility.file.doc.TextSpan
 
-/** file-engine reads DOCX and XLSX with StAX; Android has none (its release build drops the references). */
-internal actual val documentReaderHasOffice: Boolean by lazy {
-    runCatching { Class.forName("javax.xml.stream.XMLInputFactory") }.isSuccess
-}
-
 /**
  * file-engine does the reading (size, zip-bomb and XXE limits, no macros run, no links followed);
  * this only turns its result into what the screens show. A link keeps its label as plain text.

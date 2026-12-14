@@ -42,15 +42,9 @@ private val PREVIEWED = setOf("txt", "text", "md", "markdown", "csv")
 private val OFFICE = setOf("docx", "xlsx")
 private val LEGACY = setOf("doc", "xls")
 
-/**
- * True when the client shows this file itself; false sends it to the system's viewer (PDF, anything
- * else). DOCX and XLSX only where file-engine can read them: it needs StAX, which Android lacks.
- */
-fun previewedInApp(container: String, office: Boolean = documentReaderHasOffice): Boolean =
-    container.lowercase().let { it in PREVIEWED || it in LEGACY || (office && it in OFFICE) }
-
-/** False on Android until ks-utility's file-engine reads DOCX and XLSX without javax.xml.stream. */
-internal expect val documentReaderHasOffice: Boolean
+/** True when the client shows this file itself; false sends it to the system's viewer (PDF, anything else). */
+fun previewedInApp(container: String): Boolean =
+    container.lowercase().let { it in PREVIEWED || it in OFFICE || it in LEGACY }
 
 /** True for the old binary Office formats, which are never fetched for a preview. */
 fun isLegacyOffice(container: String): Boolean = container.lowercase() in LEGACY
