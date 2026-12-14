@@ -77,6 +77,7 @@ class GitHubUpdater(
     private val file: Regex? = null,
     /** Downloads a release file; tests give their own. */
     private val fetchFile: (url: String, to: File, maxBytes: Long) -> Unit = GitHubUpdater::download,
+    private val clock: () -> Long = System::currentTimeMillis,
 ) : AppUpdater {
     private val repo = requireNotNull(GitHubRepo.parse(repo)) { "Not owner/name: $repo" }
     /** A DEV build (`X.Y.Z-dev+commit`) or a build from source: it never looks for production versions (SF-028). */
@@ -90,6 +91,9 @@ class GitHubUpdater(
     /** The release [found] belongs to: its checksums and their signature are read from it. */
     private var foundIn: Release? = null
     private var job: Job? = null
+    private var periodicJob: Job? = null
+    private var closed = false
+    private val jobLock = Any()
 
     /**
      * Deletes the installers of this version and older from the download folder (ks-utility KU-037,
@@ -98,24 +102,30 @@ class GitHubUpdater(
     fun cleanUp(): Int = runCatching { AppUpdate.removeInstalledDownloads(installer.downloadDir(), currentVersion) }.getOrDefault(0)
 
     fun start() {
-        scope.launch {
-            cleanUp()
-            delay(AppUpdate.STARTUP_DELAY_MS)
-            while (isActive) {
-                checkIfDue()
-                delay(AppUpdate.RECHECK_EVERY_MS)
+        synchronized(jobLock) {
+            if (closed || periodicJob?.isActive == true) return
+            periodicJob = scope.launch {
+                cleanUp()
+                delay(AppUpdate.STARTUP_DELAY_MS)
+                while (isActive && !closed) {
+                    checkIfDue()
+                    delay(AppUpdate.RECHECK_EVERY_MS)
+                }
             }
         }
     }
 
     /** Android and TV: also when the app comes back to the foreground. */
-    fun onForeground() {
-        scope.launch { checkIfDue() }
+    override fun onForeground() {
+        checkIfDue()
     }
 
     private fun checkIfDue() {
-        val last = settings.getString(LAST_CHECK)?.toLongOrNull()
-        if (!devBuild && job?.isActive != true && AppUpdate.isCheckDue(_auto.value, currentVersion, last, System.currentTimeMillis())) check(silent = true)
+        synchronized(jobLock) {
+            val last = settings.getString(LAST_CHECK)?.toLongOrNull()
+            if (closed || devBuild || job?.isActive == true || !AppUpdate.isCheckDue(_auto.value, currentVersion, last, clock())) return
+            job = scope.launch { check(silent = true) }
+        }
     }
 
     override fun setAutoCheck(enabled: Boolean) {
@@ -124,20 +134,33 @@ class GitHubUpdater(
     }
 
     override fun checkNow() {
-        if (devBuild || job?.isActive == true) return
-        job = scope.launch { check(silent = false) }
+        synchronized(jobLock) {
+            if (closed || devBuild || job?.isActive == true) return
+            job = scope.launch { check(silent = false) }
+        }
+    }
+
+    override fun close() {
+        synchronized(jobLock) {
+            closed = true
+            periodicJob?.cancel()
+            periodicJob = null
+            job?.cancel()
+            job = null
+        }
     }
 
     /** One check; [silent] (the automatic one) shows only a newer version, never errors. */
     fun check(silent: Boolean) {
         if (!silent) _status.value = UpdateStatus.Checking
+        // Record the attempt timestamp first (SF-099) so transient I/O errors remain daily-throttled across resumes.
+        settings.putString(LAST_CHECK, clock().toString())
         val body = try {
             fetch(repo)
         } catch (e: IOException) {
             if (!silent) _status.value = UpdateStatus.Failed(UpdateFailure.Check, e.message ?: e.javaClass.simpleName)
             return
         }
-        settings.putString(LAST_CHECK, System.currentTimeMillis().toString())
         when (val outcome = evaluate(body)) {
             null -> if (!silent) _status.value = UpdateStatus.Failed(UpdateFailure.Unreadable)
             is UpdateOutcome.UpToDate -> if (!silent) _status.value = UpdateStatus.UpToDate(outcome.version)
@@ -158,12 +181,13 @@ class GitHubUpdater(
 
     override fun install() {
         val (version, asset) = found ?: return
-        if (job?.isActive == true) return
         if (!installer.canInstall()) {
             _status.value = UpdateStatus.NeedsPermission
             return
         }
-        job = scope.launch {
+        synchronized(jobLock) {
+            if (closed || job?.isActive == true) return
+            job = scope.launch {
             _status.value = UpdateStatus.Downloading(version)
             val dir = installer.downloadDir().apply { deleteRecursively(); mkdirs() }
             val file = File(dir, asset.name.substringAfterLast('/'))
@@ -198,6 +222,7 @@ class GitHubUpdater(
                 UpdateStatus.Failed(UpdateFailure.Refused)
             } catch (e: Exception) {
                 UpdateStatus.Failed(UpdateFailure.Open, e.message ?: e.javaClass.simpleName)
+            }
             }
         }
     }

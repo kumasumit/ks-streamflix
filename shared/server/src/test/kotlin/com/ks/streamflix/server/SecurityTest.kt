@@ -277,4 +277,46 @@ class SecurityTest {
         // The PIN is 4 digits and may appear by chance in numbers; only the longer secrets are checked strictly.
         secrets.filter { it.length > 8 }.forEach { assertFalse(log.contains(it), "a secret in the output") }
     }
+
+    // issue: SF-097
+    @Test
+    fun `untrusted HTML and document streams force attachment download and sandboxed CSP`() {
+        val docs = mediaFolder("evil.html" to 64)
+        java.nio.file.Files.writeString(docs.resolve("evil.html"), "<script>alert(1)</script>")
+        TestServer().use { t ->
+            t.setupOwner()
+            val lib = runBlocking { t.server.ensureLibrary("Docs", LibraryKind.DOCUMENTS, docs.toString()) }
+            t.send(ApiV1.libraryScan(lib.id), "POST")
+            val itemId = runBlocking { t.server.libraries.items(lib.id).single().id }
+
+            // Loopback session request
+            val local = t.send(ApiV1.stream(itemId))
+            assertEquals(200, local.statusCode())
+            assertEquals("nosniff", local.headers().firstValue("X-Content-Type-Options").orElse(null))
+            assertTrue(local.headers().firstValue("Content-Disposition").orElse("").startsWith("attachment"))
+            assertEquals("sandbox", local.headers().firstValue("Content-Security-Policy").orElse(null))
+
+            // Home-network TLS request via paired device + stream key
+            val client = t.pinnedClient()
+            val cred = pairedCredential(t, client)
+            val link = json.decodeFromString<StreamLink>(t.networkSend(client, "${ApiV1.item(itemId)}/link", cred, "POST").body())
+            val remote = client.send(HttpRequest.newBuilder(URI("${t.networkBase}${link.path}")).build(), HttpResponse.BodyHandlers.ofString())
+            assertEquals(200, remote.statusCode())
+            assertEquals("nosniff", remote.headers().firstValue("X-Content-Type-Options").orElse(null))
+            assertTrue(remote.headers().firstValue("Content-Disposition").orElse("").startsWith("attachment"))
+            assertEquals("sandbox", remote.headers().firstValue("Content-Security-Policy").orElse(null))
+        }
+    }
+
+    // issue: SF-101
+    @Test
+    fun `server build narrows file-engine out of its exported api while documents plugin keeps it`() {
+        val root = java.nio.file.Paths.get("").toAbsolutePath().let { cwd ->
+            generateSequence(cwd) { it.parent }.firstOrNull { java.nio.file.Files.isRegularFile(it.resolve("settings.gradle.kts")) }
+        } ?: error("repo root not found")
+        val serverBuild = java.nio.file.Files.readString(root.resolve("shared/server/build.gradle.kts"))
+        val docsBuild = java.nio.file.Files.readString(root.resolve("shared/plugins/documents/build.gradle.kts"))
+        assertFalse(serverBuild.contains("api(libs.ks.file.engine)"), "shared/server must not re-export ks-file-engine")
+        assertTrue(docsBuild.contains("implementation(libs.ks.file.engine)"), "documents plugin declares ks-file-engine directly")
+    }
 }

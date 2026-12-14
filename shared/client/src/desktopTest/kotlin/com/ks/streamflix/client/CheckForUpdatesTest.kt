@@ -25,6 +25,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** Owner rule, 2026-12-06: every app shows a "Check for updates" action in Settings, with its answer in English and Hindi, DEV builds included. */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
@@ -44,9 +45,13 @@ class CheckForUpdatesTest {
         override val status = MutableStateFlow<UpdateStatus>(UpdateStatus.Idle)
         override val autoCheck = MutableStateFlow(true)
         var checks = 0
+        var foregrounds = 0
+        var closed = false
         override fun setAutoCheck(enabled: Boolean) { autoCheck.value = enabled }
         override fun checkNow() { checks++; status.value = UpdateStatus.UpToDate("1.8.0") }
         override fun install() = Unit
+        override fun onForeground() { foregrounds++ }
+        override fun close() { closed = true }
     }
 
     // issue: SF-041
@@ -103,5 +108,16 @@ class CheckForUpdatesTest {
             waitUntil(timeoutMillis = 10_000) { onAllNodesWithText(answer, substring = true).fetchSemanticsNodes().isNotEmpty() }
             assertEquals(0, updater.checks, "a DEV build still never looks for production versions")
         }
+    }
+
+    // issue: SF-099
+    @Test fun viewModelOwnsUpdaterForegroundAndClearedLifecycleEvenWithoutServer() {
+        val updater = Updater("1.8.0")
+        val vm = apps.keep(AppViewModel(LocalNetworkHost(), listOf(AppUpdatePlugin(updater))))
+        vm.onForeground()
+        vm.onForeground()
+        assertEquals(2, updater.foregrounds)
+        vm.clearForTest()
+        assertTrue(updater.closed)
     }
 }

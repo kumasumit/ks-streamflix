@@ -30,7 +30,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.ks.streamflix.client.AndroidHost
 import com.ks.streamflix.client.AndroidSettings
-import com.ks.streamflix.client.GitHubUpdater
 import com.ks.streamflix.client.LocalNetworkPermission
 import com.ks.streamflix.client.androidUpdater
 import com.ks.streamflix.client.plugin.AppUpdatePlugin
@@ -72,12 +71,10 @@ class MainActivity : ComponentActivity(), InUse {
         used.value = topResumed && focused
     }
 
-    private var updater: GitHubUpdater? = null
     private var model: AppViewModel? = null
 
     override fun onResume() {
         super.onResume()
-        updater?.onForeground()
         model?.onForeground()
     }
 
@@ -136,7 +133,7 @@ class MainActivity : ComponentActivity(), InUse {
             initializer {
                 val version = packageManager.getPackageInfo(packageName, 0).versionName ?: "0.0.0"
                 val tv = isTvBuild(app)
-                val updates = androidUpdater(app, AndroidSettings(app), version, updatePlatformOf(tv)).also { updater = it }
+                val updates = androidUpdater(app, AndroidSettings(app), version, updatePlatformOf(tv))
                 AppViewModel(
                     AndroidHost(app, tv, version),
                     // The plugins this app includes (specs/media-server-plan.md).

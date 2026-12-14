@@ -147,4 +147,59 @@ class GitHubUpdaterTest {
     @Test fun downloadsOnlyOverHttps() {
         assertFailsWith<IOException> { GitHubUpdater.download("http://example.invalid/x.apk", File.createTempFile("update", ".apk"), 10) }
     }
+
+    // issue: SF-099
+    @Test fun concurrentForegroundAndManualChecksNeverOverlapAndFailedSilentCheckIsThrottled() {
+        val active = java.util.concurrent.atomic.AtomicInteger(0)
+        val maxActive = java.util.concurrent.atomic.AtomicInteger(0)
+        val fetchCalls = java.util.concurrent.atomic.AtomicInteger(0)
+        val started = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        var now = 1_000_000L
+        var fail = true
+        val settings = MemorySettings()
+
+        val u = GitHubUpdater(
+            GitHubUpdater.REPO,
+            "1.0.0",
+            UpdatePlatform.ANDROID,
+            settings,
+            installer,
+            fetch = {
+                val cur = active.incrementAndGet()
+                maxActive.updateAndGet { maxOf(it, cur) }
+                fetchCalls.incrementAndGet()
+                started.countDown()
+                try {
+                    release.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                    if (fail) throw IOException("offline")
+                    release("1.0.0")
+                } finally {
+                    active.decrementAndGet()
+                }
+            },
+            clock = { now },
+        )
+        try {
+            u.onForeground()
+            assertTrue(started.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            // Concurrent checkNow and onForeground must not launch overlapping checks.
+            u.checkNow()
+            u.onForeground()
+            release.countDown()
+            val deadline = System.currentTimeMillis() + 5_000
+            while (active.get() > 0 && System.currentTimeMillis() < deadline) Thread.sleep(10)
+            Thread.sleep(50)
+            assertEquals(1, maxActive.get(), "checks must not overlap")
+            assertEquals(1, fetchCalls.get())
+
+            // Immediate subsequent resume within the daily interval is throttled despite the IOException.
+            now += 60_000L
+            u.onForeground()
+            Thread.sleep(80)
+            assertEquals(1, fetchCalls.get(), "failed silent check still throttles resume within 24h")
+        } finally {
+            u.close()
+        }
+    }
 }

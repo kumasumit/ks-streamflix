@@ -35,6 +35,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 
 /** A PDF of [count] pages that renders nothing real: it counts what it is asked for. */
@@ -204,6 +205,42 @@ class PdfViewerTest {
             pages.close()
         }
         assertEquals(PdfProblem.BROKEN, assertIs<PdfOpenResult.Failed>(EnginePdfOpener({ renderer }).open("not a pdf".toByteArray())).problem)
+    }
+
+    // issue: SF-100
+    @Test fun closingDuringAnActiveRenderDefersCloseUntilRenderFinishes() = runBlocking<Unit> {
+        val renderStarted = java.util.concurrent.CountDownLatch(1)
+        val allowFinish = java.util.concurrent.CountDownLatch(1)
+        val overlappingClose = java.util.concurrent.atomic.AtomicBoolean(false)
+        val closeCount = java.util.concurrent.atomic.AtomicInteger(0)
+        val inRender = java.util.concurrent.atomic.AtomicBoolean(false)
+
+        val slowDoc = object : PdfPages {
+            override val pageCount = 2
+            override fun aspect(index: Int) = 1.4f
+            override fun render(index: Int, widthPx: Int): PdfPageResult {
+                inRender.set(true)
+                renderStarted.countDown()
+                allowFinish.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                val height = (widthPx * 1.4f).toInt()
+                inRender.set(false)
+                return PdfPageResult.Image(ImageBitmap(widthPx, height), widthPx.toLong() * height * 4)
+            }
+            override fun close() {
+                if (inRender.get()) overlappingClose.set(true)
+                closeCount.incrementAndGet()
+            }
+        }
+        val session = PdfSession(slowDoc, Long.MAX_VALUE, Dispatchers.IO) { PdfOpenResult.Failed(PdfProblem.BROKEN) }
+        val job = async(Dispatchers.Default) { session.page(0, 400) }
+        assertTrue(renderStarted.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        session.close()
+        assertFalse(session.isOpen)
+        assertEquals(0, closeCount.get(), "close() must not close mid-render")
+        allowFinish.countDown()
+        job.await()
+        assertFalse(overlappingClose.get(), "render() and close() must never overlap")
+        assertEquals(1, closeCount.get(), "deferred close() runs once right after render()")
     }
 }
 

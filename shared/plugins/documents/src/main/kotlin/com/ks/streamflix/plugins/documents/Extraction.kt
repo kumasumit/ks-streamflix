@@ -5,9 +5,12 @@ import com.ks.utility.file.FileResult
 import com.ks.utility.file.FileType
 import com.ks.utility.file.doc.DocumentReadOptions
 import java.nio.file.Path
-import java.util.concurrent.FutureTask
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadFactory
+import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** What is known about a document's text after trying to read it (the values of `document.text_state`). */
 internal object TextState {
@@ -22,40 +25,67 @@ internal class Extracted(val type: FileType, val state: Long, val body: String =
 
 /**
  * Reads the searchable text of one document with ks-utility's file engine. Documents are untrusted:
- * a file over [maxBytes] is not read, a read that takes over [timeoutMillis] is given up (and its
- * thread left to end by itself: the engine's own size, zip and row limits end it), and whatever
- * goes wrong is only a state in the answer, never an exception.
+ * a file over [maxBytes] is not read, and a read that takes over [timeoutMillis] is timed out via
+ * a bounded single-worker executor with cooperative cancellation + interrupt so timeouts never leak
+ * unbounded threads (`SF-098`).
  */
 internal class Extraction(
     private val maxBytes: Long = DEFAULT_MAX_BYTES,
     private val timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
     private val maxChars: Int = DEFAULT_MAX_CHARS,
+    private val detect: (Path) -> FileType = { path -> runCatching { FileEngine.detect(path).type }.getOrDefault(FileType.UNKNOWN) },
+    private val extract: (Path, DocumentReadOptions, () -> Boolean) -> FileResult<String> = { file, options, _ ->
+        FileEngine.extractSearchableText(file, options)
+    },
 ) {
     /** How many reads were given up for time (for tests and the log). */
     @Volatile var timedOut = 0
         private set
 
+    private val executor = ThreadPoolExecutor(
+        1,
+        1,
+        5L,
+        TimeUnit.SECONDS,
+        LinkedBlockingQueue(),
+        ThreadFactory { runnable ->
+            Thread(runnable, "streamflix-documents-read").apply {
+                isDaemon = true
+                priority = Thread.MIN_PRIORITY
+            }
+        },
+    ).apply { allowCoreThreadTimeOut(true) }
+
     fun read(file: Path, size: Long): Extracted {
-        val type = runCatching { FileEngine.detect(file).type }.getOrDefault(FileType.UNKNOWN)
+        val type = detect(file)
         if (type !in SEARCHABLE) return Extracted(type, TextState.NONE)
         if (size > maxBytes) return Extracted(type, TextState.TOO_LARGE)
         val options = DocumentReadOptions(maxBytes = maxBytes, maxCompressionRatio = 100.0)
-        val result = withinTime { FileEngine.extractSearchableText(file, options) } ?: return Extracted(type, TextState.FAILED)
+        val result = withinTime { cancelled -> extract(file, options, cancelled) } ?: return Extracted(type, TextState.FAILED)
         val raw = (result as? FileResult.Success)?.value ?: return Extracted(type, TextState.FAILED)
         return Extracted(type, TextState.INDEXED, body = tidy(raw), head = firstLines(raw))
     }
 
-    private fun <T> withinTime(work: () -> T): T? {
-        val task = FutureTask(work)
-        val thread = Thread(task, "streamflix-documents-read").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }
-        thread.start()
+    fun close() {
+        executor.shutdownNow()
+        runCatching { executor.awaitTermination(2, TimeUnit.SECONDS) }
+    }
+
+    private fun <T> withinTime(work: (() -> Boolean) -> T): T? {
+        if (executor.isShutdown) return null
+        val cancelled = AtomicBoolean(false)
+        val future = runCatching { executor.submit<T> { work { cancelled.get() || Thread.currentThread().isInterrupted } } }.getOrNull()
+            ?: return null
         return try {
-            task.get(timeoutMillis, TimeUnit.MILLISECONDS)
+            future.get(timeoutMillis, TimeUnit.MILLISECONDS)
         } catch (_: TimeoutException) {
             timedOut++
-            task.cancel(true)
+            cancelled.set(true)
+            future.cancel(true)
             null
         } catch (_: Throwable) {
+            cancelled.set(true)
+            future.cancel(true)
             // A parser that throws (out of memory included) is a document that cannot be read.
             null
         }

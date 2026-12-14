@@ -114,6 +114,8 @@ class ClientPluginContext internal constructor(val host: PlatformHost) {
 
     internal val signOutListeners = mutableListOf<(String?) -> Unit>()
     internal val serverListeners = mutableListOf<ServerListener>()
+    internal val foregroundListeners = mutableListOf<() -> Unit>()
+    internal val closeListeners = mutableListOf<() -> Unit>()
 
     fun addHomeSection(section: HomeSection) { homeSections += section }
     fun addItemAction(action: ItemAction) { itemActions += action }
@@ -162,6 +164,12 @@ class ClientPluginContext internal constructor(val host: PlatformHost) {
 
     /** Changes what the built-in player is asked to play (for example adds the chosen subtitles). */
     fun addPlayDecorator(decorator: suspend (StreamflixClient, Item, PlayRequest) -> PlayRequest) { playDecorators += decorator }
+
+    /** Invoked when the app comes back to the foreground (`SF-099`). */
+    fun addForegroundListener(listener: () -> Unit) { foregroundListeners += listener }
+
+    /** Invoked when the owning [AppViewModel] is cleared (`SF-099`). */
+    fun addCloseListener(listener: () -> Unit) { closeListeners += listener }
 }
 
 /** What the installed plugins added, for the core's screens. */
@@ -183,6 +191,8 @@ class InstalledPlugins(
     val showsVersion: Boolean = false,
     val cardBackdrops: List<suspend (StreamflixClient, Item, Int) -> ImageBitmap?> = emptyList(),
     val playbackSettings: List<@Composable () -> Unit> = emptyList(),
+    val foregroundListeners: List<() -> Unit> = emptyList(),
+    val closeListeners: List<() -> Unit> = emptyList(),
 ) {
     companion object {
         fun install(plugins: List<ClientPlugin>, host: PlatformHost): InstalledPlugins {
@@ -195,6 +205,7 @@ class InstalledPlugins(
                 context.cardImages, context.detailSections, context.playDecorators, context.settingsSections,
                 context.libraryPages, context.itemPages, context.signOutListeners, context.serverListeners,
                 context.searchPage, context.showsVersion, context.cardBackdrops, context.playbackSettings,
+                context.foregroundListeners, context.closeListeners,
             )
         }
     }

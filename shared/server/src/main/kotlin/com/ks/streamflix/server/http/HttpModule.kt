@@ -22,6 +22,7 @@ import com.ks.streamflix.server.plugin.Core
 import com.ks.streamflix.server.plugin.DEVICE_AUTH
 import com.ks.streamflix.server.plugin.SESSION_AUTH
 import com.ks.streamflix.server.plugin.SESSION_COOKIE
+import io.ktor.http.ContentDisposition
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -373,6 +374,15 @@ private fun Route.apiRoutes(core: Core) {
             val content = if (item.kind != ItemKind.VIDEO) LocalPathContent(file, type)
             else core.photoVideos?.of(file, type) ?: throw DomainException("item.error.notFound", DomainException.Kind.NOT_FOUND)
             call.response.header(HttpHeaders.CacheControl, "private, max-age=3600")
+            call.response.header("X-Content-Type-Options", "nosniff")
+            // issue: SF-097 — untrusted documents/HTML/XML/SVG must never run inline scripts in a session-authenticated origin.
+            if (isUntrustedActiveContent(item.kind, type)) {
+                call.response.header("Content-Security-Policy", "sandbox")
+                call.response.header(
+                    HttpHeaders.ContentDisposition,
+                    ContentDisposition.Attachment.withParameter(ContentDisposition.Parameters.FileName, safeDispositionName(file.fileName.toString())).toString(),
+                )
+            }
             // Byte ranges (seeking) come from the PartialContent plugin; revoking the device closes it.
             core.openStreams.track(viewer.deviceId) {
                 core.streaming.serving { call.respond(content) }
@@ -409,6 +419,16 @@ suspend fun ApplicationCall.streamViewer(core: Core, id: Long): com.ks.streamfli
 private fun noOriginalPhoto(item: Item) {
     if (item.kind == ItemKind.PHOTO) throw DomainException("item.error.notFound", DomainException.Kind.NOT_FOUND)
 }
+
+private fun isUntrustedActiveContent(kind: ItemKind, type: ContentType): Boolean =
+    kind == ItemKind.DOCUMENT ||
+        type.match(ContentType.Text.Html) ||
+        type.match(ContentType.Application.Xml) ||
+        type.match(ContentType.Text.Xml) ||
+        type.contentSubtype.contains("svg")
+
+private fun safeDispositionName(fileName: String): String =
+    fileName.filter { !it.isISOControl() && it != '"' && it != '\\' }.ifBlank { "download" }
 
 /** The MIME type of a video, photo or song file, by its extension. */
 fun contentTypeOf(fileName: String): ContentType = when (fileName.substringAfterLast('.', "").lowercase()) {

@@ -14,8 +14,8 @@ configurations.matching { it.name in setOf("compileClasspath", "runtimeClasspath
 }
 
 dependencies {
-    // Brings ks-utility's file-engine (text extraction, PDF page 1) as its API.
     implementation(project(":shared:server"))
+    implementation(libs.ks.file.engine)
     implementation(libs.sqldelight.sqlite.driver)
     testImplementation(kotlin("test"))
     testImplementation(testFixtures(project(":shared:server")))

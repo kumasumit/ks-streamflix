@@ -84,6 +84,8 @@ interface AppUpdater {
     fun checkNow()
     fun install()
     fun openInstallPermissionSettings() {}
+    fun onForeground() {}
+    fun close() {}
 }
 
 /** Plugin `app-update`: the Settings section "App updates" (version, the automatic check, check, install). */
@@ -93,6 +95,8 @@ class AppUpdatePlugin(private val updater: AppUpdater) : ClientPlugin {
     override fun install(context: ClientPluginContext) {
         context.addSettingsSection { Section(updater) }
         if (updater.shownVersion != null) context.showsVersion()
+        context.addForegroundListener { updater.onForeground() }
+        context.addCloseListener { updater.close() }
     }
 }
 

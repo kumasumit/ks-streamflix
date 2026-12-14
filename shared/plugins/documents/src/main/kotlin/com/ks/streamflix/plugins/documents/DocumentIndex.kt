@@ -54,7 +54,10 @@ internal class DocumentIndex(
     /** Waits for everything requested so far. */
     suspend fun await() = scope.coroutineContext.job.children.toList().joinAll()
 
-    fun close() = runBlocking { scope.coroutineContext.job.cancelAndJoin() }
+    fun close() = runBlocking {
+        extraction.close()
+        scope.coroutineContext.job.cancelAndJoin()
+    }
 
     private suspend fun update(library: Library) {
         forgetRemovedLibraries()

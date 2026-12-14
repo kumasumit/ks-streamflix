@@ -1474,6 +1474,7 @@ class AppViewModel(
      * connected, meanwhile show without leaving the screen.
      */
     fun onForeground() {
+        plugins.foregroundListeners.forEach { it() }
         val c = client ?: return
         if (_state.value.busy) return
         // Looked for again: the device or the server may have moved while the app was away.
@@ -1687,7 +1688,10 @@ class AppViewModel(
         open.close()
     }
 
+    internal fun clearForTest() = onCleared()
+
     override fun onCleared() {
+        plugins.closeListeners.forEach { it() }
         pdf?.close()
         pdf = null
         super.onCleared()

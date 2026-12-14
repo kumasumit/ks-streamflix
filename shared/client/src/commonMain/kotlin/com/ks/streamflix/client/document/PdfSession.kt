@@ -71,7 +71,10 @@ class PdfSession(
     val pageCount: Int = first.pageCount
     private val aspects = FloatArray(pageCount) { i -> runCatching { first.aspect(i) }.getOrNull()?.takeIf { it.isFinite() && it > 0f } ?: DEFAULT_ASPECT }
     private var pages: PdfPages? = first
+    private var rendering: PdfPages? = null
+    private var closePending: PdfPages? = null
     private val lock = Mutex()
+    private val stateLock = Any()
     /** Least recently used first. */
     private val cache = LinkedHashMap<Pair<Int, Int>, PdfPageResult.Image>()
     private var cached = 0L
@@ -84,30 +87,53 @@ class PdfSession(
         private set
 
     /** True while the renderer is open. */
-    val isOpen: Boolean get() = pages != null
+    val isOpen: Boolean get() = synchronized(stateLock) { pages != null }
 
     /** The cache's size in bytes now. */
-    val cachedBytes: Long get() = cached
+    val cachedBytes: Long get() = synchronized(stateLock) { cached }
 
     fun aspect(index: Int): Float = aspects.getOrElse(index) { DEFAULT_ASPECT }
 
     /** Page [index] at [widthPx]: from the cache, else rendered now. Never throws. */
     suspend fun page(index: Int, widthPx: Int): PdfPageResult = lock.withLock {
         val key = index to widthPx
-        cache.remove(key)?.let { hit ->
-            cache[key] = hit
-            return@withLock hit
+        synchronized(stateLock) {
+            cache.remove(key)?.let { hit ->
+                cache[key] = hit
+                return@withLock hit
+            }
         }
-        val doc = pages ?: when (val again = runCatching { reopen() }.getOrElse { PdfOpenResult.Failed(PdfProblem.BROKEN) }) {
-            is PdfOpenResult.Opened -> again.pages.also { pages = it }
+        val doc = synchronized(stateLock) { pages } ?: when (val again = runCatching { reopen() }.getOrElse { PdfOpenResult.Failed(PdfProblem.BROKEN) }) {
+            is PdfOpenResult.Opened -> synchronized(stateLock) { again.pages.also { pages = it } }
             is PdfOpenResult.Failed -> return@withLock PdfPageResult.Failed(again.problem)
         }
-        renders++
-        val result = withContext(dispatcher) { runCatching { doc.render(index, widthPx) }.getOrElse { PdfPageResult.Failed(PdfProblem.BROKEN) } }
-        if (result is PdfPageResult.Image && pages === doc) {
-            cache[key] = result
-            cached += result.bytes
-            trim()
+        val canRender = synchronized(stateLock) {
+            if (pages !== doc) {
+                false
+            } else {
+                rendering = doc
+                renders++
+                true
+            }
+        }
+        if (!canRender) return@withLock PdfPageResult.Failed(PdfProblem.BROKEN)
+        val result = withContext(dispatcher) {
+            try {
+                runCatching { doc.render(index, widthPx) }.getOrElse { PdfPageResult.Failed(PdfProblem.BROKEN) }
+            } finally {
+                val deferredClose = synchronized(stateLock) {
+                    if (rendering === doc) rendering = null
+                    closePending.takeIf { it === doc }?.also { closePending = null }
+                }
+                if (deferredClose != null) runCatching { deferredClose.close() }
+            }
+        }
+        synchronized(stateLock) {
+            if (result is PdfPageResult.Image && pages === doc) {
+                cache[key] = result
+                cached += result.bytes
+                trim()
+            }
         }
         result
     }
@@ -119,13 +145,21 @@ class PdfSession(
         }
     }
 
-    /** Ends the renderer and empties the cache. Safe to call more than once. */
+    /** Ends the renderer and empties the cache, deferring close if a render is active (`SF-100`). Safe to call more than once. */
     fun close() {
-        val doc = pages
-        pages = null
-        cache.clear()
-        cached = 0
-        runCatching { doc?.close() }
+        val immediateClose = synchronized(stateLock) {
+            val doc = pages
+            pages = null
+            cache.clear()
+            cached = 0
+            if (doc != null && rendering === doc) {
+                closePending = doc
+                null
+            } else {
+                doc
+            }
+        }
+        if (immediateClose != null) runCatching { immediateClose.close() }
     }
 
     companion object {
