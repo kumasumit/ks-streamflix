@@ -570,3 +570,46 @@ object PlaybackMarksApi {
     /** GET [PlaybackMarks]. */
     fun item(id: Long) = "$BASE/items/$id"
 }
+
+// ---- Plugin `documents` (specs/plan-homehub.md, section 2) -----------------------------------------
+
+/**
+ * Search of a Documents library by name and, for TXT, MD, CSV, DOCX and XLSX, by content. `library`
+ * limits it to one library; without it, every Documents library the user may see. A document the
+ * user may not see is never in an answer (a library they may not see answers "not found"). A
+ * document's thumbnail is the core's `GET /items/{id}/image/poster` (a JPEG of its first page, or
+ * of its first lines of text); a document without one answers "not found" there.
+ */
+object DocumentsApi {
+    const val BASE = "${ApiV1.BASE}/plugins/documents"
+    const val DEFAULT_LIMIT = 50
+    const val MAX_LIMIT = 200
+
+    /** The longest query that is used; more is cut off. */
+    const val MAX_QUERY = 200
+
+    /** GET [DocumentSearch] for `q`; `library` and `limit` narrow it. A blank `q` finds nothing. */
+    const val SEARCH = "$BASE/search"
+}
+
+/** A part of a text, as character positions: from [start] up to, not including, [end]. */
+@Serializable
+data class TextRange(val start: Int, val end: Int)
+
+/**
+ * One document that matches. [snippet] is a short piece of its text around the match (null when only
+ * its name matches); [highlights] are the matched words in it. [matchedName] and [matchedContent]
+ * say what matched.
+ */
+@Serializable
+data class DocumentHit(
+    val item: Item,
+    val matchedName: Boolean,
+    val matchedContent: Boolean,
+    val snippet: String? = null,
+    val highlights: List<TextRange> = emptyList(),
+)
+
+/** The answer to a search: [contentSearch] is false when this server could only search names. */
+@Serializable
+data class DocumentSearch(val query: String, val hits: List<DocumentHit>, val contentSearch: Boolean = true)

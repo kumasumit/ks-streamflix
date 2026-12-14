@@ -1,0 +1,44 @@
+-- What the server knows about each document of a Documents library besides the file itself. The
+-- core's item is the document; a rename or move keeps its id. Everything here is derived from the
+-- files and can be made again, so a newer extraction version only re-reads them. The text itself
+-- is in the full-text table document_fts (made in DocumentStore: it is not plain SQL).
+CREATE TABLE document (
+    item_id INTEGER NOT NULL PRIMARY KEY,
+    library_id INTEGER NOT NULL,
+    size INTEGER NOT NULL,
+    modified INTEGER NOT NULL,
+    -- The file's name with its extension, for the search by name.
+    name TEXT NOT NULL,
+    -- What the file really is (file-engine's FileType name).
+    type TEXT NOT NULL,
+    -- The version of the extraction that made this row; an older one is read again.
+    extract_version INTEGER NOT NULL,
+    -- 0 not searchable by content (a PDF, a picture), 1 indexed, 2 could not be read, 3 too large to read.
+    text_state INTEGER NOT NULL,
+    -- The first lines of the text, for the text thumbnail.
+    head TEXT NOT NULL,
+    -- 0 not made yet, 1 made, 2 cannot be made.
+    thumb_state INTEGER NOT NULL
+);
+CREATE INDEX document_library ON document(library_id);
+
+upsert:
+INSERT OR REPLACE INTO document VALUES ?;
+
+forItem:
+SELECT * FROM document WHERE item_id = ?;
+
+inLibrary:
+SELECT * FROM document WHERE library_id = ?;
+
+libraryIds:
+SELECT DISTINCT library_id FROM document;
+
+deleteDocument:
+DELETE FROM document WHERE item_id = ?;
+
+setThumb:
+UPDATE document SET thumb_state = ? WHERE item_id = ?;
+
+namesLike:
+SELECT item_id FROM document WHERE library_id IN ? AND name LIKE ? ESCAPE '\' ORDER BY name COLLATE NOCASE LIMIT ?;
