@@ -1,6 +1,11 @@
 package com.ks.streamflix.client
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.runDesktopComposeUiTest
+import com.ks.streamflix.client.ui.HomeScreen
+import com.ks.streamflix.client.ui.StreamflixTheme
 import com.ks.streamflix.api.LibraryKind
 import com.ks.streamflix.client.net.HttpTransport
 import com.ks.streamflix.client.settings.MemorySettings
@@ -70,5 +75,35 @@ class LibraryNamesFlowTest {
         val renamed = home(s).state.value.rows.single().library
         assertEquals("TV Shows", renamed.displayName)
         assertEquals(LibraryKind.SHOWS, renamed.kind)
+    }
+
+    // issue: SF-091
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun everyKindWithFilesHasATileAndAShelfInTheFixedOrderAndAKindWithNoneHasNeither() = TestServer().use { s ->
+        s.setupOwner()
+        val libraries = s.server.libraries
+        val withFiles = mapOf(
+            LibraryKind.DOCUMENTS to mediaFolder("Guide.pdf" to 100),
+            LibraryKind.PHOTOS to mediaFolder("test-pattern.jpg" to 100),
+            LibraryKind.SONGS to mediaFolder("test-tone.mp3" to 100),
+            LibraryKind.SHOWS to mediaFolder("Show/Season 01/Show S01E01.mp4" to 1000),
+            LibraryKind.MOVIES to mediaFolder("Film (2020).mp4" to 1000),
+        )
+        runBlocking {
+            for ((kind, folder) in withFiles) libraries.scan(libraries.addFolder(kind, folder.toString()).id)
+            // Music Videos: a library with nothing in it.
+            libraries.scan(libraries.addFolder(LibraryKind.MUSIC_VIDEOS, mediaFolder("notes.txt" to 10).toString()).id)
+        }
+        val state = home(s).state.value
+        val shown = listOf(LibraryKind.MOVIES, LibraryKind.SHOWS, LibraryKind.SONGS, LibraryKind.PHOTOS, LibraryKind.DOCUMENTS)
+        assertEquals(shown, state.rows.map { it.library.kind }, "a kind with files is shown, in the fixed order; one with none is not")
+
+        runDesktopComposeUiTest(1200, 4000) {
+            setContent { ProvideLanguage("en") { StreamflixTheme(isTv = true) { HomeScreen(AppViewModel(Host(MemorySettings()), emptyList()), state) } } }
+            for (name in listOf("Movies", "Series", "Songs", "Photos", "Documents & Files")) {
+                assertEquals(2, onAllNodesWithText(name).fetchSemanticsNodes().size, "$name has a My Media tile and a shelf")
+            }
+            assertEquals(0, onAllNodesWithText("Music Videos").fetchSemanticsNodes().size, "Music Videos has no file: no tile, no shelf")
+        }
     }
 }

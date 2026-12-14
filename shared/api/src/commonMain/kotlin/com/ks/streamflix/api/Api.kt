@@ -113,6 +113,20 @@ enum class LibraryKind {
             DOCUMENTS -> "Documents"
         }
 
+    /**
+     * Where the kind comes in every list of libraries (owner, 2026-12-14): Movies, Series, Songs, Music Videos, Photos,
+     * Documents. The server sorts by it, so every app and page shows one order.
+     */
+    val listOrder: Int
+        get() = when (this) {
+            MOVIES -> 0
+            SHOWS -> 1
+            SONGS -> 2
+            MUSIC_VIDEOS -> 3
+            PHOTOS -> 4
+            DOCUMENTS -> 5
+        }
+
     /** Whether [name] is only a plain name of this kind (the default, or one an older version gave it): it counts as no name of the owner's own. */
     fun isPlainName(name: String): Boolean {
         val n = name.trim()
@@ -153,6 +167,12 @@ data class Library(
     /** The name the owner gave this library on the server dashboard; null: the kind's default name in the app's language. */
     val displayName: String? = null,
 )
+
+/**
+ * The library as anyone but the owner may see it: the server's folder paths are the owner's information only
+ * (SF-088), so [Library.folders] is empty.
+ */
+fun Library.withoutFolders(): Library = copy(folders = emptyList())
 
 /** The body of `PUT /libraries/{id}/name` (owner only): the new display name, or null for the kind's default name. */
 @Serializable

@@ -290,7 +290,8 @@ class LibraryService(
         scanListeners += listener
     }
 
-    suspend fun libraries(): List<Library> = store.run { libraries() }
+    /** Every library, in the fixed order of the kinds (Movies, Series, Songs, Music Videos, Photos, Documents), then oldest first (SF-090). */
+    suspend fun libraries(): List<Library> = store.run { libraries() }.sortedWith(compareBy({ it.kind.listOrder }, { it.id }))
 
     suspend fun library(id: Long): Library =
         store.run { library(id) } ?: throw DomainException("library.error.notFound", DomainException.Kind.NOT_FOUND)

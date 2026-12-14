@@ -11,8 +11,8 @@ import com.ks.streamflix.api.ItemKind
 import com.ks.streamflix.api.ItemList
 import com.ks.streamflix.api.LibraryKind
 import com.ks.streamflix.api.LibraryList
-import com.ks.streamflix.api.LibraryName
 import com.ks.streamflix.api.NewLibrary
+import com.ks.streamflix.api.withoutFolders
 import com.ks.streamflix.api.ImageKind
 import com.ks.streamflix.api.Session
 import com.ks.streamflix.api.StreamLink
@@ -40,6 +40,10 @@ import io.ktor.server.plugins.origin
 import io.ktor.server.plugins.partialcontent.PartialContent
 import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.request.receive
+import io.ktor.server.request.receiveText
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
@@ -249,6 +253,14 @@ suspend fun ApplicationCall.visibleItem(core: Core, id: Long): com.ks.streamflix
 
 private fun ApplicationCall.requireOwner() = requireAdmin()
 
+/** The `displayName` of a `PUT /libraries/{id}/name` body: null only for an explicit `null`; a missing or non-text field is a bad request (SF-089). */
+private fun displayNameOf(body: String): String? {
+    val json = runCatching { ApiV1.json.parseToJsonElement(body) }.getOrNull() as? JsonObject ?: throw BadRequestException("The body is not a JSON object")
+    val value = json["displayName"] ?: throw BadRequestException("displayName is missing")
+    if (value is JsonNull) return null
+    return (value as? JsonPrimitive)?.takeIf { it.isString }?.content ?: throw BadRequestException("displayName is not text")
+}
+
 private fun ApplicationCall.longParam(name: String): Long =
     parameters[name]?.toLongOrNull() ?: throw DomainException("common.error.notFound", DomainException.Kind.NOT_FOUND)
 
@@ -287,7 +299,8 @@ private fun Route.apiRoutes(core: Core) {
                         LibraryKind.DOCUMENTS -> "documents" in include
                     }
                 }
-                call.respond(LibraryList(libraries))
+                // The server's folder paths are the owner's alone (SF-088).
+                call.respond(LibraryList(if (call.user().owner) libraries else libraries.map { it.withoutFolders() }))
             }
             post {
                 call.requireOwner()
@@ -297,7 +310,7 @@ private fun Route.apiRoutes(core: Core) {
             get("{id}") {
                 val library = core.libraries.library(call.longParam("id"))
                 if (!core.access.allows(call.user(), library)) throw DomainException("library.error.notFound", DomainException.Kind.NOT_FOUND)
-                call.respond(library)
+                call.respond(if (call.user().owner) library else library.withoutFolders())
             }
             delete("{id}") {
                 call.requireOwner()
@@ -306,7 +319,8 @@ private fun Route.apiRoutes(core: Core) {
             }
             put("{id}/name") {
                 call.requireOwner()
-                call.respond(core.libraries.renameLibrary(call.longParam("id"), call.receive<LibraryName>().displayName))
+                // The name must be in the body: only an explicit `"displayName": null` goes back to the default (SF-089).
+                call.respond(core.libraries.renameLibrary(call.longParam("id"), displayNameOf(call.receiveText())))
             }
             post("{id}/scan") {
                 call.requireOwner()

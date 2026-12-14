@@ -86,6 +86,37 @@ class LibraryNamesTest {
         assertNull(cleanLibraryDisplayName("a\u0000b"))
     }
 
+    // issue: SF-089
+    @Test fun aRenameWithoutDisplayNameIsRefusedAndKeepsTheName() = TestServer().use { s ->
+        s.setupOwner()
+        val library = runBlocking { s.server.ensureLibrary("Movies", LibraryKind.MOVIES, mediaFolder("a.mp4" to 10).toString()) }
+        assertEquals(200, s.rename(library.id, "Bollywood").statusCode())
+        for (body in listOf("""{"name":"X"}""", "{}", "[]", "", "not json", """{"displayName":5}""", """{"displayName":true}""", """{"displayName":{"a":1}}""")) {
+            val answer = s.send(ApiV1.libraryName(library.id), "PUT", body)
+            assertEquals(400, answer.statusCode(), "body '$body' answered ${answer.statusCode()}: ${answer.body()}")
+            assertEquals("Bollywood", s.send(ApiV1.LIBRARIES).body().decode<LibraryList>().libraries.single().displayName, "'$body' left the name alone")
+        }
+        // Only an explicit null goes back to the default.
+        val reset = s.send(ApiV1.libraryName(library.id), "PUT", """{"displayName":null}""")
+        assertEquals(200, reset.statusCode(), reset.body())
+        assertNull(reset.body().decode<Library>().displayName)
+    }
+
+    // issue: SF-090
+    @Test fun librariesAreListedInTheFixedKindOrder() = TestServer().use { s ->
+        s.setupOwner()
+        // Added in the reverse order, with names that sort the other way alphabetically.
+        val kinds = listOf(LibraryKind.DOCUMENTS, LibraryKind.PHOTOS, LibraryKind.MUSIC_VIDEOS, LibraryKind.SONGS, LibraryKind.SHOWS, LibraryKind.MOVIES)
+        for (kind in kinds) runBlocking { s.server.ensureLibrary("${kind.defaultName}", kind, mediaFolder("a.mp4" to 1).toString()) }
+        val all = "${ApiV1.LIBRARIES}?${ApiV1.WITH_PHOTOS}&${ApiV1.WITH_SONGS}&${ApiV1.WITH_MUSIC_VIDEOS}&${ApiV1.WITH_DOCUMENTS}"
+        assertEquals(
+            listOf("Movies", "Series", "Songs", "Music Videos", "Photos", "Documents"),
+            s.send(all).body().decode<LibraryList>().libraries.map { it.name },
+        )
+        assertEquals(listOf("Movies", "Series"), s.send(ApiV1.LIBRARIES).body().decode<LibraryList>().libraries.map { it.name })
+        assertEquals(listOf(0, 1, 2, 3, 4, 5), LibraryKind.entries.map { it.listOrder }.sorted())
+    }
+
     // issue: SF-078
     @Test fun aLibraryCreatedByTheApiKeepsOnlyANameThatIsNotThePlainOne() = TestServer().use { s ->
         s.setupOwner()

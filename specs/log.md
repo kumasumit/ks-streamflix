@@ -1,4 +1,5 @@
 # 2026-12-14
+- [Issues](issues.md), [HomeHub plan](plan-homehub.md): SF-088 fixed (library routes send folder paths only to the owner); SF-089 fixed (renaming a library needs `displayName` in the body, 400 otherwise, `null` resets); SF-090 fixed (libraries are listed in the fixed order Movies, Series, Songs, Music Videos, Photos, Documents); SF-091: owner rule "a kind with no files shows nowhere, with files shows everywhere", locked by a test of tiles and shelves.
 - [Phase 2 plan](plan-phase2.md): the phone player turns (owner-approved, item 8): upright 16:9 picture with details below, Rotate, Full screen, Lock rotation, Exit full screen, Back from full screen returns to upright, Settings, Playback, Screen rotation (Follow the phone, Landscape for video, Keep upright; English and Hindi); built on ks-utility `playback-ui` at `dev` `29c39fa`. Phone only; TV and desktop unchanged.
 - [Issues](issues.md): SF-082 fixed: a race in a client test (saved server address refreshed from discovery).
 - [Issues](issues.md): SF-081 fixed: the Android apps leave out every desktop native folder (`natives/**`), not only macOS's; found by the APK check on Linux CI.
