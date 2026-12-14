@@ -56,5 +56,14 @@ Add `--headless` to run without the window. The first start asks Windows to allo
 ## Which Windows or Mac app to test with
 A device test needs the **client** (it pairs by PIN). The DEV build's default desktop app is the **server** app, which opens on “Sign in to <this PC>” and reaches only its own computer (SF-025). Build the client with the DEV run input `trains=A` (`gh workflow run release.yml --ref dev -f version=X.Y.Z -f platform=windows -f trains=A`): it gives `KS StreamFlix Client DEV` (per-user install, no administrator prompt) next to the server app.
 
+## The device round (one command)
+`scripts/device-round.sh <folder of verified DEV build files>` (or `-r <Release DEV run id>`, which downloads through `../scripts/gh-ks.sh` and checks `SHA256SUMS`) verifies a DEV build on the Google TV and the Pixel in about 10 minutes, with no hand work (owner, 2026-12-14: "the development process has to be fast"):
+1. seeds generated test data in `~/aiDevTest/sf-round` only (a 12-page PDF, a password PDF, an old `.doc`, DOCX, XLSX, TXT, MD, CSV with unique words, a photo, a song, two short H.264 clips by ffmpeg); the Slow Horses episode is used where it is (`~/aiDevTest/sf-075/TV`), never copied;
+2. installs the folder's server `.dmg` as the DEV server app in `~/Applications/aiDevTest` (only when the build changed; faster and more reliable than Gradle, which other sessions keep busy; `SERVER=source` runs `./gradlew -PksVariant=dev :desktop:mac:run`) and starts it headless with the seed; renames Series to "TV Shows";
+3. installs the DEV apk on both devices and pairs them from `dev-test-server.json` (the DEV auto-pair), in parallel;
+4. runs `scripts/device-round/device-checks.sh` on both devices in parallel: Home tiles, the custom Series name, documents (previews, old `.doc`, password PDF, PDF page, page move, indicator against the page, toolbar by D-pad on the TV, toolbar inside the screen in portrait and landscape on the phone, list place after Back on the TV), a clip and Slow Horses play, the phone's rotation Settings, Rotate button and Back, an English and a Hindi screen crawl, a logcat scan;
+5. prints PASS, FAIL or SKIP per check with a screenshot path, exits 1 on any FAIL, stops the server, leaves the DEV apps installed and restores the devices' stay-awake and rotation settings. `TV_SERIAL=skip` or `PIXEL_SERIAL=skip` leaves a device out.
+Results and screenshots: `build/device-round/<time>/`. Know-how: skill `streamflix-device-round` in `ks-suite-private/skills/`.
+
 ## Cleanup
 Test files added by AI live only in `Media/*/aiDevTest` and are deleted after the PROD release ([progress](progress.md#dev-test-server-sf-024-for-tomorrow)).
