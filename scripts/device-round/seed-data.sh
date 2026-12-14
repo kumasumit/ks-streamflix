@@ -82,7 +82,7 @@ if [ -n "$FF" ]; then
   n=0
   for t in "Round Clip One (2021)" "Round Clip Two (2022)"; do
     n=$((n + 1))
-    refresh "$R/movies/$t.mp4" && "$FF" -loglevel error -y -f lavfi -i "testsrc=duration=30:size=640x360:rate=24" -f lavfi -i "sine=frequency=$((330 + n * 110)):duration=30" \
+    refresh "$R/movies/$t.mp4" && "$FF" -loglevel error -y -f lavfi -i "testsrc=duration=150:size=640x360:rate=24" -f lavfi -i "sine=frequency=$((330 + n * 110)):duration=150" \
       -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -shortest -movflags +faststart "$R/movies/$t.mp4"
   done
   refresh "$R/photos/test-pattern.jpg" && "$FF" -loglevel error -y -f lavfi -i "testsrc2=size=1280x720:rate=1" -frames:v 1 "$R/photos/test-pattern.jpg"

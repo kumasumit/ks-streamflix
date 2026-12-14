@@ -2,7 +2,7 @@
 # One device's checks for the StreamFlix DEV device round (called by scripts/device-round.sh; one run per device, in parallel).
 #   device-checks.sh tv|phone SERIAL OUTDIR
 # Env from the caller: APK (the DEV apk for this device), PAIR_FILE (dev-test-server.json), LIBS (seeded library names), CRAWL_LIB (crawl-lib.sh),
-#   SKIP_INSTALL=1 (keep the installed app), WITH_SLOW=1 (Slow Horses is seeded).
+#   SKIP_INSTALL=1 (keep the installed app), WITH_SLOW=1 (Slow Horses is seeded), ONLY=home,crawl,docs,pdf,play,rotation,hindi (a subset of the checks).
 # Prints one line per check: "PASS|FAIL|SKIP  kind  name  detail  [screenshot]" and writes the same, tab separated, to OUTDIR/results.tsv.
 # Rules kept: no key or tap unless com.ks.streamflix.dev is in front (guard_focus; the notification shade is waited out); the DEV app only;
 # the device's stay-awake, rotation settings are put back at the end. Never enters a device PIN.
@@ -72,7 +72,11 @@ scroll_back() {
 find_tap() { # find_tap "Label": look on screen, then scroll down, then back up, until the label is there; tap it
   local i
   for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14; do
-    D; if U xy "$1" >/dev/null; then tapxy $(U xy "$1"); sleep 1.5; return 0; fi
+    D
+    if U xy "$1" >/dev/null; then
+      local xy; xy="$(U rowxy "$1" "See all" 2>/dev/null || U rowxy "$1" "सभी देखें" 2>/dev/null || U xy "$1")"   # a Home section: its "See all" opens the library
+      tapxy $xy; sleep 1.5; return 0
+    fi
     if [ "$i" -le 4 ]; then scroll_fwd; else scroll_back; fi
   done
   return 1
@@ -140,7 +144,7 @@ c_home() {
   to_home || { rec FAIL home-tiles "not on Home"; return; }
   : > "$OUT/home-texts.txt"; local i n=0 m idle=0
   for i in 1 2 3 4 5 6 7 8; do          # scroll down until two rounds bring no new text
-    D; U texts >> "$OUT/home-texts.txt"; m="$(sort -u "$OUT/home-texts.txt" | wc -l)"
+    D; cp "$OUT/cur.xml" "$OUT/home-$i.xml"; U texts >> "$OUT/home-texts.txt"; m="$(sort -u "$OUT/home-texts.txt" | wc -l)"
     if [ "$m" -eq "$n" ]; then idle=$((idle + 1)); [ "$idle" -ge 2 ] && break; else idle=0; fi
     n="$m"; scroll_fwd
   done
@@ -234,6 +238,8 @@ c_pdf() {
 
 c_pdf_tv() {
   local i f seen="" pg need miss=""
+  # 0. the page may hold the focus when the viewer opens (so the arrows scroll it): Up reaches the toolbar
+  for i in 1 2 3; do D; f="$(U focus | cut -f1)"; case "$f" in *"Next page"*|*"Previous page"*|*"Go to page"*|*"Zoom"*) break;; esac; key KEYCODE_DPAD_UP; sleep 0.4; done
   # 1. D-pad to "Next page" and press it: the page moves
   for i in 1 2 3 4 5 6 7 8; do D; f="$(U focus | cut -f1)"; case "$f" in *"Next page"*) break;; esac; key KEYCODE_DPAD_RIGHT; sleep 0.4; done
   case "$f" in
@@ -304,7 +310,6 @@ c_clip() {
   sleep 1.5; snap clip-page >/dev/null
   tapl "Play|Resume|चलाएं|फिर से चलाएं" || { rec FAIL play-clip "no Play button" "$(snap clip-page)"; return; }
   play_verify play-clip 6 && :
-  if [ "$KIND" = phone ]; then c_rotate_button; fi
   leave_player; to_home >/dev/null
 }
 
@@ -330,6 +335,7 @@ c_slow() {
   U has "Play|Resume|चलाएं|फिर से चलाएं" || { tapl "S4 E1|E1|S4" >/dev/null; sleep 1.5; }
   tapl "Play|Resume|चलाएं|फिर से चलाएं" || { rec FAIL play-slowhorses "no Play button" "$(snap slow-page)"; return; }
   play_verify play-slowhorses 12 && :
+  if [ "$KIND" = phone ]; then c_rotate_button; fi      # the episode is long enough to still be playing (the test clips are short)
   leave_player; to_home >/dev/null
 }
 
@@ -388,22 +394,30 @@ c_logcat() {
   [ -s "$OUT/guard.log" ] && rec FAIL focus-guard "keys were withheld: $(tail -1 "$OUT/guard.log")" "$OUT/guard.log"
 }
 
+want() { [ -z "${ONLY:-}" ] || case ",$ONLY," in *",$1,"*) return 0;; *) return 1;; esac; }
 # ---------------------------------------------------------------- run
 echo "== $KIND $SERIAL: $(date +%H:%M:%S)"
 if setup_app; then
-  c_home
-  crawl_tour en
-  if c_docs_enter; then
-    [ "$KIND" = tv ] && c_list_place
-    c_doc harvest-notes txt plumbaggio; c_doc garden-plan md marzipanix; c_doc fruit-table csv kumquatzo
-    c_doc contract-draft docx quorblatz; c_doc budget-sheet xlsx zeppelinwort
-    c_doc_legacy; c_doc_locked; c_pdf
-  else rec FAIL docs-enter "could not open Documents & Files" "$(snap docs-enter)"; fi
-  c_clip
-  c_slow
-  c_settings_rotation
-  if set_language hi; then crawl_tour hi; set_language system || { rec FAIL language-restore "could not set the app language back to the system's"; A shell pm clear $PKG >/dev/null 2>&1; }
-  else rec FAIL crawl-hi "could not switch the app to Hindi" "$(snap lang-hi)"; fi
+  want home && c_home
+  want crawl && crawl_tour en
+  if want docs || want pdf; then
+    if c_docs_enter; then
+      if want docs; then
+        [ "$KIND" = tv ] && c_list_place
+        c_doc harvest-notes txt plumbaggio; c_doc garden-plan md marzipanix; c_doc fruit-table csv kumquatzo
+        c_doc contract-draft docx quorblatz; c_doc budget-sheet xlsx zeppelinwort
+        c_doc_legacy; c_doc_locked
+      fi
+      c_pdf
+    else rec FAIL docs-enter "could not open Documents & Files" "$(snap docs-enter)"; fi
+  fi
+  want play && c_clip
+  want play && c_slow
+  want rotation && c_settings_rotation
+  if want hindi; then
+    if set_language hi; then crawl_tour hi; set_language system || { rec FAIL language-restore "could not set the app language back to the system's"; A shell pm clear $PKG >/dev/null 2>&1; }
+    else rec FAIL crawl-hi "could not switch the app to Hindi" "$(snap lang-hi)"; fi
+  fi
   c_logcat
 fi
 echo "== $KIND done: $(date +%H:%M:%S)"

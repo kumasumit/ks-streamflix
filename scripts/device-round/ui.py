@@ -5,6 +5,7 @@ Commands (exit 0 = yes, 1 = no, 2 = unreadable dump):
   has LABEL[|LABEL2]         a node's text or description equals one of the labels (case-insensitive)
   hasc WORD[|WORD2]          some text or description contains one of the words
   xy LABEL[|LABEL2]          centre "x y" of the first node with that label (exact first, then contains)
+  rowxy HEADER TEXT          centre of the node TEXT on the same row as the node HEADER (a section's "See all")
   screen                     "W H" of the screen (the root node's bounds)
   page                       "N M" for "Page N of M" (English) or "M में से पेज N" (Hindi)
   focus                      "label<TAB>l,t,r,b" of the focused node (label: its text/description or its first descendant's)
@@ -81,6 +82,14 @@ def main():
         n = find(root, args[0]); b = box(n) if n is not None else None
         if not b: return 1
         print((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
+    elif cmd == "rowxy":
+        h = find(root, args[0]); hb = box(h) if h is not None else None
+        if not hb: return 1
+        for n in nodes:
+            b = box(n)
+            if b and n is not h and any(l.lower() == args[1].lower() for l in labels(n)) and b[1] < hb[3] and b[3] > hb[1]:
+                print((b[0] + b[2]) // 2, (b[1] + b[3]) // 2); return 0
+        return 1
     elif cmd == "screen":
         b = box(nodes[0]); print(b[2] - b[0], b[3] - b[1])
     elif cmd == "page":

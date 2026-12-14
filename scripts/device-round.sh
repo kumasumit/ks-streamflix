@@ -128,7 +128,7 @@ pids=()
 # progress: show the log lines as they come
 ( tail -q -f -n +1 "$out"/tv.log "$out"/phone.log 2>/dev/null | sed -l 's/^/        /' ) & tailpid=$!
 for p in "${pids[@]}"; do wait "$p"; done
-sleep 1; kill "$tailpid" 2>/dev/null
+sleep 1; kill "$tailpid" 2>/dev/null; pkill -f "tail -q -f -n +1 $out/" 2>/dev/null
 
 # ---- 6. summary ----
 step "summary (build ${BUILD:-unknown})"
