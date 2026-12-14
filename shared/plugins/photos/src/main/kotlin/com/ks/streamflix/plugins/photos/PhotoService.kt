@@ -96,7 +96,8 @@ internal class PhotoService(
 
     /**
      * Folder albums: one per folder of each library folder (specs/plan-songs-photos.md, SP9b). Two
-     * library folders with the same relative path make two albums, each named with its top folder.
+     * library folders with the same relative path make two albums, each named with its top folder for
+     * the owner and with its number for everyone else (a server path is the owner's alone).
      */
     suspend fun folders(user: User, chosen: List<Library>): List<PhotoFolder> {
         val view = View(user)
@@ -109,8 +110,16 @@ internal class PhotoService(
             val (libraryId, folder, root) = key
             val library = libraries.getValue(libraryId)
             val clash = (libraryId to folder) in shared
-            val name = if (clash) "${folder.ifEmpty { library.name }} · ${topName(library.folders, root)}"
-            else folder.substringAfterLast('/').ifEmpty { library.name }
+            val own = folder.substringAfterLast('/').ifEmpty { library.name }
+            val number = library.folders.indexOf(root) + 1
+            // The owner's names tell the clashing albums apart by the end of the server folder's path; any
+            // other user gets the album folder's own name and the folder's number, never a part of a path (SF-094).
+            val name = when {
+                !clash -> own
+                user.owner -> "${folder.ifEmpty { library.name }} · ${topName(library.folders, root)}"
+                number > 0 -> "$own ($number)"
+                else -> own
+            }
             // A relative path never holds "//", so it marks the library folder's number.
             val id = if (library.folders.size > 1) "$folder//${library.folders.indexOf(root) + 1}" else folder
             PhotoFolder(libraryId, id, name, photos.size, photos.first().item_id)

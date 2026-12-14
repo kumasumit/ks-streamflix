@@ -11,10 +11,19 @@ import com.ks.streamflix.api.UserSettings
 import com.ks.streamflix.api.UsersApi
 import com.ks.streamflix.server.TestServer
 import com.ks.streamflix.server.mediaFolder
+import com.ks.streamflix.api.PhotoFolderList
+import com.ks.streamflix.api.PhotosApi
+import com.ks.streamflix.plugins.photos.PhotosPlugin
 import kotlinx.coroutines.runBlocking
+import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
+import java.nio.file.Files
+import java.nio.file.Path
+import javax.imageio.ImageIO
 import kotlinx.serialization.encodeToString
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** SF-088: the server's folder paths are the owner's information; a restricted viewer never gets them. */
@@ -56,6 +65,44 @@ class LibraryFoldersPrivacyTest {
             assertEquals(403, s.send("${ApiV1.LIBRARIES}/${libraries[0].id}/name", "PUT", """{"displayName":null}""").statusCode())
             s.token = ownerToken
             assertTrue(s.send("${ApiV1.LIBRARIES}/${libraries[0].id}").body().decode<Library>().folders.isNotEmpty())
+        }
+    }
+
+    private fun photoFolder(root: String, vararg files: String): Path = Files.createTempDirectory(root).also { dir ->
+        val jpeg = ByteArrayOutputStream().also { ImageIO.write(BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB), "jpg", it) }.toByteArray()
+        files.forEach { f -> dir.resolve(f).also { Files.createDirectories(it.parent); Files.write(it, jpeg) } }
+    }
+
+    // issue: SF-094
+    @Test fun photoAlbumNamesShowOnlyTheOwnerAnyPartOfAServerPath() {
+        val first = photoFolder("sf-private-alpha", "2024/Trip/a.jpg")
+        val second = photoFolder("sf-private-beta", "2024/Trip/b.jpg")
+        val plugin = PhotosPlugin()
+        TestServer(plugins = listOf(UsersPlugin(profiles = false), plugin)).use { s ->
+            s.setupOwner()
+            val library = runBlocking {
+                s.server.libraries.addLibrary("Photos", LibraryKind.PHOTOS, listOf(first.toString(), second.toString())).also { s.server.libraries.scan(it.id) }
+            }
+            val ownerToken = s.token
+
+            // The owner tells the two "Trip" albums apart by the end of the server folder's path (the index is made after the scan).
+            fun ownerFolders() = s.send(PhotosApi.FOLDERS).body().decode<PhotoFolderList>().folders
+            val until = System.currentTimeMillis() + 20_000
+            while (ownerFolders().size < 2 && System.currentTimeMillis() < until) Thread.sleep(100)
+            val ownerNames = ownerFolders().map { it.name }.toSet()
+            assertEquals(setOf("2024/Trip · ${first.toRealPath().fileName}", "2024/Trip · ${second.toRealPath().fileName}"), ownerNames)
+
+            s.send(UsersApi.BASE, "POST", ApiV1.json.encodeToString(NewUser("Viewer", "viewer-pass-123", listOf(library.id)))).body().decode<UserSettings>()
+            s.token = s.send(ApiV1.LOGIN, "POST", ApiV1.json.encodeToString(Credentials("Viewer", "viewer-pass-123"))).body().decode<Session>().token
+            val viewer = s.send(PhotosApi.FOLDERS)
+            assertEquals(200, viewer.statusCode())
+            val folders = viewer.body().decode<PhotoFolderList>().folders
+            assertEquals(setOf("Trip (1)", "Trip (2)"), folders.map { it.name }.toSet(), "the folder's own name and its number")
+            val shown = folders.joinToString { it.name }
+            for (word in listOf("sf-private", first.toRealPath().fileName.toString(), second.toRealPath().fileName.toString(), "2024")) {
+                assertFalse(word in shown, "no part of a path in the names: $word")
+            }
+            s.token = ownerToken
         }
     }
 }
