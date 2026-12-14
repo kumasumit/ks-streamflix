@@ -56,6 +56,8 @@ internal fun DocumentScreen(vm: AppViewModel, state: UiState, screen: Screen.Doc
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         BackRow(vm, "")
         Text(displayTitle(screen.item), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        // SF-079: "Open in another app" with nothing to open it set the error, but this screen never showed it.
+        ErrorText(state.error)
         when (val view = screen.view) {
             is DocumentView.Blocks -> {
                 if (view.macrosIgnored) Muted(stringResource(Res.string.client_document_macros))
