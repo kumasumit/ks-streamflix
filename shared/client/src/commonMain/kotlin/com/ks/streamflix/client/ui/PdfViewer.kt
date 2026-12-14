@@ -6,6 +6,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -33,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -43,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -82,6 +85,7 @@ import com.ks.streamflix.client.resources.client_document_pdf_unavailable
 import com.ks.streamflix.client.resources.client_document_previous_page
 import com.ks.streamflix.client.resources.client_document_zoom_in
 import com.ks.streamflix.client.resources.client_document_zoom_out
+import com.ks.streamflix.client.resources.common_cancel
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
@@ -136,8 +140,10 @@ internal fun PdfViewer(session: PdfSession, isTv: Boolean, focusPages: Boolean =
     fun goTo(page: Int) = scope.launch { list.scrollToItem(page.coerceIn(0, session.pageCount - 1)) }
     fun zoomBy(up: Boolean) { zoom = nextZoom(zoom, up) }
     val pages = remember { FocusRequester() }
-    // A remote or keyboard starts on the pages (a touch screen shows no focus ring).
-    LaunchedEffect(Unit) { if (focusPages) runCatching { pages.requestFocus() } }
+    var pagesFocused by remember { mutableStateOf(false) }
+    // SF-084: a TV has no typing field in the toolbar (it took the arrows and opened the keyboard): "Go to page" opens a picker of buttons.
+    var picking by remember { mutableStateOf(false) }
+    val pickButton = remember { FocusRequester() }
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
@@ -156,7 +162,13 @@ internal fun PdfViewer(session: PdfSession, isTv: Boolean, focusPages: Boolean =
             OutlinedButton(onClick = { goTo(current + 1) }, enabled = current < session.pageCount - 1, modifier = Modifier.focusRing(PillShape).testTag("pdfNext")) {
                 Text(stringResource(Res.string.client_document_next_page))
             }
-            PageJump(session.pageCount) { goTo(it - 1) }
+            if (isTv) {
+                OutlinedButton(onClick = { picking = !picking }, modifier = Modifier.focusRequester(pickButton).focusRing(PillShape).testTag("pdfGoToPage")) {
+                    Text(stringResource(Res.string.client_document_go_to_page))
+                }
+            } else {
+                PageJump(session.pageCount) { goTo(it - 1) }
+            }
             OutlinedButton(onClick = { zoomBy(false) }, enabled = zoom > PDF_ZOOM_STEPS.first() + 0.01f, modifier = Modifier.focusRing(PillShape).testTag("pdfZoomOut")) {
                 Text("−  " + stringResource(Res.string.client_document_zoom_out))
             }
@@ -165,12 +177,22 @@ internal fun PdfViewer(session: PdfSession, isTv: Boolean, focusPages: Boolean =
                 Text("+  " + stringResource(Res.string.client_document_zoom_in))
             }
         }
+        if (isTv && picking) {
+            PagePicker(
+                start = current + 1, count = session.pageCount,
+                onGo = { page -> picking = false; goTo(page - 1); runCatching { pickButton.requestFocus() } },
+                onCancel = { picking = false; runCatching { pickButton.requestFocus() } },
+            )
+        }
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
             val full = maxWidth
             val fit: Dp = min(full, PDF_PAGE_MAX)
             val shown = fit * zoom
             val renderPx = pdfRenderWidth(with(LocalDensity.current) { fit.toPx() }, zoom, if (isTv) PDF_RENDER_MAX_TV else PDF_RENDER_MAX)
             val sideways = rememberScrollState()
+            // A remote or keyboard starts on the pages (a touch screen shows no focus ring). SF-085: asked here, where the pages
+            // are composed (this box is composed in the layout pass, after the viewer's own effects ran, which found nothing to focus).
+            LaunchedEffect(Unit) { if (focusPages) runCatching { pages.requestFocus() } }
             Box(
                 Modifier.fillMaxSize()
                     .transformable(rememberTransformableState { change, _, _ -> zoom = (zoom * change).coerceIn(PDF_ZOOM_STEPS.first(), PDF_ZOOM_STEPS.last()) }, canPan = { false })
@@ -214,7 +236,7 @@ internal fun PdfViewer(session: PdfSession, isTv: Boolean, focusPages: Boolean =
                                 else -> false
                             }
                         }
-                        .focusRing(CardShape)
+                        .onFocusChanged { pagesFocused = it.isFocused }
                         .focusable()
                         .testTag("pdfPages"),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -225,7 +247,27 @@ internal fun PdfViewer(session: PdfSession, isTv: Boolean, focusPages: Boolean =
                     }
                 }
             }
+            // SF-085: the pages are white and fill the width, so a ring on the list's own edge was lost; this one sits over the area, 4 dp, inside it.
+            if (pagesFocused) Box(Modifier.fillMaxSize().border(4.dp, MaterialTheme.colorScheme.primary, CardShape).testTag("pdfPagesFocus"))
         }
+    }
+}
+
+/** The TV's page picker (SF-084): buttons only, so the remote never needs the keyboard. */
+@Composable
+private fun PagePicker(start: Int, count: Int, onGo: (Int) -> Unit, onCancel: () -> Unit) {
+    var target by remember { mutableIntStateOf(start.coerceIn(1, count)) }
+    val go = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { go.requestFocus() } }
+    fun step(by: Int) { target = (target + by).coerceIn(1, count) }
+    Row(Modifier.horizontalScroll(rememberScrollState()).testTag("pdfPicker"), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        OutlinedButton(onClick = { step(-10) }, modifier = Modifier.focusRing(PillShape).testTag("pdfPickMinus10")) { Text("−10") }
+        OutlinedButton(onClick = { step(-1) }, modifier = Modifier.focusRing(PillShape).testTag("pdfPickMinus1")) { Text("−1") }
+        Text(stringResource(Res.string.client_document_page, target.toString(), count.toString()), Modifier.testTag("pdfPickTarget"), style = MaterialTheme.typography.titleSmall)
+        OutlinedButton(onClick = { step(1) }, modifier = Modifier.focusRing(PillShape).testTag("pdfPickPlus1")) { Text("+1") }
+        OutlinedButton(onClick = { step(10) }, modifier = Modifier.focusRing(PillShape).testTag("pdfPickPlus10")) { Text("+10") }
+        OutlinedButton(onClick = { onGo(target) }, modifier = Modifier.focusRequester(go).focusRing(PillShape).testTag("pdfPickGo")) { Text(stringResource(Res.string.client_document_go)) }
+        OutlinedButton(onClick = onCancel, modifier = Modifier.focusRing(PillShape).testTag("pdfPickCancel")) { Text(stringResource(Res.string.common_cancel)) }
     }
 }
 

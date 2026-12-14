@@ -42,6 +42,17 @@ fun resolveLanguage(choice: LanguageChoice, preferred: List<String>): String = w
         .firstOrNull { it == "en" || it == "hi" } ?: "en"
 }
 
+/** The phone player's rotation choices, in the order Settings shows them; the ids are ks-utility's `ScreenRotation.id`. */
+object RotationChoices {
+    const val FOLLOW = "follow"
+    const val LANDSCAPE = "landscape"
+    const val UPRIGHT = "upright"
+    val ALL = listOf(FOLLOW, LANDSCAPE, UPRIGHT)
+
+    /** The stored choice; the default for anything unknown, so an old or damaged value never breaks. */
+    fun of(stored: String?): String = ALL.firstOrNull { it == stored } ?: FOLLOW
+}
+
 object SettingKeys {
     const val SERVER = "server"
     /** The paired server's name, to say which one is being looked for. */
@@ -61,6 +72,8 @@ object SettingKeys {
     const val LAYOUT = "layout"
     const val AUTO_SKIP_INTRO = "skipIntroAutomatically"
     const val AUTO_PLAY_NEXT = "playNextAutomatically"
+    /** How the phone's player turns: `follow` (default), `landscape` or `upright` (ks-utility's `ScreenRotation.id`). */
+    const val SCREEN_ROTATION = "screenRotation"
 
     private const val CREDENTIAL = "$TOKEN."
 

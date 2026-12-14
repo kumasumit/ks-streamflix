@@ -262,5 +262,11 @@
   "client.search.failed": "Couldn’t read the libraries. Go back and try again.",
   "client.desktop.name": "Name: {name}",
   "client.desktop.rename": "Rename",
-  "client.desktop.nameHelp": "Phones and TVs show this name the next time they open. Leave it empty to use the computer’s name."
+  "client.desktop.nameHelp": "Phones and TVs show this name the next time they open. Leave it empty to use the computer’s name.",
+  "client.settings.playback": "Playback",
+  "client.settings.rotation.title": "Screen rotation",
+  "client.settings.rotation.follow": "Follow the phone",
+  "client.settings.rotation.landscape": "Landscape for video",
+  "client.settings.rotation.upright": "Keep upright",
+  "client.settings.rotation.hint": "Phone’s auto-rotate off? The rotate button still works."
 }

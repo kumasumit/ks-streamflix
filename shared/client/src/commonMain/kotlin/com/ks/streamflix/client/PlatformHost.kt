@@ -180,6 +180,9 @@ interface PlatformHost {
     /** The built-in player stays when another video takes its place, instead of a new one for each. */
     val keepsPlayer: Boolean get() = false
 
+    /** The phone's player turns with the phone (Settings, Playback, Screen rotation). False on a TV and on a computer. */
+    val turnsWithPhone: Boolean get() = false
+
     /** False when the built-in player cannot send [PlayRequest.headers]: it then gets a stream link (a key in the URL). */
     val playerSendsHeaders: Boolean get() = true
 

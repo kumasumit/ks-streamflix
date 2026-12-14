@@ -20,11 +20,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -61,24 +64,33 @@ internal fun DocumentScreen(vm: AppViewModel, state: UiState, screen: Screen.Doc
         when (val view = screen.view) {
             is DocumentView.Blocks -> {
                 if (view.macrosIgnored) Muted(stringResource(Res.string.client_document_macros))
+                // SF-085: a remote or keyboard starts on the text (the first block), with a ring showing where it is.
+                val first = remember { FocusRequester() }
                 LazyColumn(Modifier.widthIn(max = 860.dp).testTag("document"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(view.blocks) { block -> Block(block, Modifier.focusable()) }
+                    itemsIndexed(view.blocks) { index, block ->
+                        // Asked here, where the block is composed (a lazy list composes its items in the layout pass).
+                        if (index == 0) LaunchedEffect(Unit) { if (vm.host.focusesFirstField) runCatching { first.requestFocus() } }
+                        Block(block, Modifier.then(if (index == 0) Modifier.focusRequester(first) else Modifier).focusRing().focusable().padding(4.dp))
+                    }
                 }
             }
-            is DocumentView.Sheets -> Sheets(view.sheets)
-            DocumentView.Legacy -> Refused(vm, state, screen.item, stringResource(Res.string.client_document_legacy))
-            DocumentView.TooLarge -> Refused(vm, state, screen.item, stringResource(Res.string.client_document_too_large))
-            DocumentView.Broken -> Refused(vm, state, screen.item, stringResource(Res.string.client_document_broken))
+            is DocumentView.Sheets -> Sheets(view.sheets, vm.host.focusesFirstField)
+            DocumentView.Legacy -> Refused(vm, state, screen.item, stringResource(Res.string.client_document_legacy), vm.host.focusesFirstField)
+            DocumentView.TooLarge -> Refused(vm, state, screen.item, stringResource(Res.string.client_document_too_large), vm.host.focusesFirstField)
+            DocumentView.Broken -> Refused(vm, state, screen.item, stringResource(Res.string.client_document_broken), vm.host.focusesFirstField)
             is DocumentView.Pdf -> androidx.compose.foundation.layout.Box(Modifier.weight(1f).fillMaxWidth()) { PdfViewer(view.session, vm.host.isTv, vm.host.focusesFirstField) }
-            is DocumentView.PdfFailed -> Refused(vm, state, screen.item, stringResource(pdfProblemText(view.problem)))
+            is DocumentView.PdfFailed -> Refused(vm, state, screen.item, stringResource(pdfProblemText(view.problem)), vm.host.focusesFirstField)
         }
     }
 }
 
 @Composable
-private fun Refused(vm: AppViewModel, state: UiState, item: Item, why: String) {
+private fun Refused(vm: AppViewModel, state: UiState, item: Item, why: String, focusButton: Boolean) {
+    // SF-085: the one thing to do here has the focus when the screen opens.
+    val button = remember { FocusRequester() }
+    LaunchedEffect(Unit) { if (focusButton && !state.offline) runCatching { button.requestFocus() } }
     Text(why, modifier = Modifier.testTag("documentRefused"))
-    OutlinedButton(onClick = { vm.openDocumentElsewhere(item) }, enabled = !state.offline, modifier = Modifier.focusRing(PillShape)) {
+    OutlinedButton(onClick = { vm.openDocumentElsewhere(item) }, enabled = !state.offline, modifier = Modifier.focusRequester(button).focusRing(PillShape).testTag("documentOpenElsewhere")) {
         Text(stringResource(Res.string.client_document_open_elsewhere))
     }
 }
@@ -118,9 +130,11 @@ private fun Block(block: DocBlock, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Sheets(sheets: List<DocSheet>) {
+private fun Sheets(sheets: List<DocSheet>, focusRows: Boolean) {
     var current by remember { mutableIntStateOf(0) }
     val sheet = sheets.getOrNull(current) ?: return
+    // SF-085: a remote starts on the first row.
+    val first = remember { FocusRequester() }
     if (sheets.size > 1) {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             sheets.forEachIndexed { i, s ->
@@ -134,7 +148,10 @@ private fun Sheets(sheets: List<DocSheet>) {
     Column(Modifier.horizontalScroll(rememberScrollState())) {
         LazyColumn(Modifier.width(CELL_WIDTH * columns.coerceAtLeast(1)).testTag("sheet")) {
             if (sheet.headers.isNotEmpty()) item { TableRow(sheet.headers, header = true) }
-            itemsIndexed(sheet.rows) { _, row -> TableRow(row, header = false, Modifier.focusable()) }
+            itemsIndexed(sheet.rows) { index, row ->
+                if (index == 0) LaunchedEffect(Unit) { if (focusRows) runCatching { first.requestFocus() } }
+                TableRow(row, header = false, Modifier.then(if (index == 0) Modifier.focusRequester(first) else Modifier).focusRing().focusable().testTag("sheetRow"))
+            }
         }
     }
 }

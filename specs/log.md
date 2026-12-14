@@ -1,4 +1,5 @@
 # 2026-12-14
+- [Phase 2 plan](plan-phase2.md): the phone player turns (owner-approved, item 8): upright 16:9 picture with details below, Rotate, Full screen, Lock rotation, Exit full screen, Back from full screen returns to upright, Settings, Playback, Screen rotation (Follow the phone, Landscape for video, Keep upright; English and Hindi); built on ks-utility `playback-ui` at `dev` `29c39fa`. Phone only; TV and desktop unchanged.
 - [Issues](issues.md): SF-082 fixed: a race in a client test (saved server address refreshed from discovery).
 - [Issues](issues.md): SF-081 fixed: the Android apps leave out every desktop native folder (`natives/**`), not only macOS's; found by the APK check on Linux CI.
 - [Issues](issues.md), [Windows firewall rule](windows-firewall.md): SF-079 fixed (the document reader shows "No app on this device can open this file." when the device cannot open the file); SF-080 fixed (the server installer also removes the Windows-prompt rules and every other rule of its own program path before adding its one pair).

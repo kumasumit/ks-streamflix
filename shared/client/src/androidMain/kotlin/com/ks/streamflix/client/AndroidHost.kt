@@ -20,7 +20,9 @@ import com.ks.utility.playbackengine.android.ExoPlayerEngine
 import com.ks.streamflix.api.DiscoveryApi
 import com.ks.streamflix.client.net.HttpTransport
 import com.ks.streamflix.client.settings.SettingKeys
+import com.ks.streamflix.client.settings.RotationChoices
 import com.ks.streamflix.client.settings.SettingsStore
+import com.ks.utility.playbackui.rotation.ScreenRotation
 import java.util.Locale
 
 @Composable
@@ -117,6 +119,8 @@ class AndroidHost(
     // The same lists as in the player.
     override val trackLists: TrackLists = SharedTrackLists(isTv)
     override val keepsPlayer = true
+    // The phone's player turns with the phone; a TV is always landscape.
+    override val turnsWithPhone = !isTv
     // Pairing by PIN, TLS with the server's pinned key (specs/plan-phase1-security.md).
     // The name the owner gave the device ("Living Room TV"), else its maker and model.
     override val pairing: DevicePairing = PinPairing(
@@ -144,6 +148,8 @@ class AndroidHost(
             sound = KeptSound(settings),
             onFailure = onFailure,
             system = trainA,
+            // Settings, Playback, Screen rotation; read as the player opens. Not on a TV.
+            screenRotation = if (isTv) null else ScreenRotation.fromId(RotationChoices.of(settings.getString(SettingKeys.SCREEN_ROTATION))),
         )
 
     @Composable

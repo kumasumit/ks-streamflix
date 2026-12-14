@@ -57,6 +57,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
@@ -188,6 +189,14 @@ import com.ks.streamflix.client.resources.client_settings_appearance
 import com.ks.streamflix.client.resources.client_layout_grid
 import com.ks.streamflix.client.resources.client_layout_list
 import com.ks.streamflix.client.resources.client_layout_title
+import com.ks.streamflix.client.resources.client_settings_playback
+import com.ks.streamflix.client.resources.client_settings_rotation_follow
+import com.ks.streamflix.client.resources.client_settings_rotation_hint
+import com.ks.streamflix.client.resources.client_settings_rotation_landscape
+import com.ks.streamflix.client.resources.client_settings_rotation_title
+import com.ks.streamflix.client.resources.client_settings_rotation_upright
+import com.ks.streamflix.client.settings.RotationChoices
+import com.ks.streamflix.client.settings.SettingKeys
 import com.ks.streamflix.client.resources.common_theme_dark
 import com.ks.streamflix.client.resources.common_theme_light
 import com.ks.streamflix.client.resources.common_theme_system
@@ -811,8 +820,18 @@ internal fun LibraryScreen(vm: AppViewModel, state: UiState, screen: Screen.Libr
         }
         if (state.libraryItems.isEmpty() && !state.busy) Muted(stringResource(Res.string.client_library_empty))
         val restore = if (vm.host.isTv && !layoutSwitched) state.lastFocused[key] else null
+        // SF-083: the list opens at the item last opened (a phone has no focus to restore, but the place is kept too); further down than
+        // the first screen that item is not composed, so nothing could take the focus.
+        val placed = if (layoutSwitched) null else state.lastFocused[key]
+        val restoreIndex = remember(state.libraryItems, placed) {
+            if (placed == null) 0 else (if (screen.library.kind == LibraryKind.SHOWS) groupSeries(state.libraryItems).map { it.episodes.first().id } else state.libraryItems.map { it.id })
+                .indexOf(placed).coerceAtLeast(0)
+        }
+        val listState = rememberLazyListState(restoreIndex)
+        val gridState = rememberLazyGridState(restoreIndex)
+        LaunchedEffect(restoreIndex) { if (restoreIndex > 0) { if (state.layout == LayoutMode.List) listState.scrollToItem(restoreIndex) else gridState.scrollToItem(restoreIndex) } }
         if (state.layout == LayoutMode.List) {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(2.dp)) {
+            LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(2.dp)) {
                 if (screen.library.kind == LibraryKind.SHOWS) {
                     items(groupSeries(state.libraryItems), key = { it.episodes.first().id }) { series ->
                         val id = series.episodes.first().id
@@ -825,7 +844,7 @@ internal fun LibraryScreen(vm: AppViewModel, state: UiState, screen: Screen.Libr
                 }
             }
         } else {
-            LazyVerticalGrid(GridCells.Adaptive(CARD_WIDTH), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(2.dp)) {
+            LazyVerticalGrid(GridCells.Adaptive(CARD_WIDTH), state = gridState, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(2.dp)) {
                 if (screen.library.kind == LibraryKind.SHOWS) {
                     items(groupSeries(state.libraryItems), key = { it.episodes.first().id }) { series ->
                         val id = series.episodes.first().id
@@ -998,6 +1017,7 @@ internal fun SettingsScreen(vm: AppViewModel, state: UiState) {
         }
         Text(stringResource(Res.string.client_layout_title), style = MaterialTheme.typography.titleMedium)
         LayoutSwitcher(state.layout, vm::chooseLayout)
+        if (vm.host.turnsWithPhone) ScreenRotationSettings(vm.host.settings)
         Spacer(Modifier.height(8.dp))
         Muted(stringResource(Res.string.client_settings_server, state.serverName?.let { "$it (${state.server})" } ?: state.server.orEmpty()))
         state.user?.let { Muted(stringResource(Res.string.client_settings_user, it)) }
@@ -1029,6 +1049,26 @@ internal fun SettingsScreen(vm: AppViewModel, state: UiState) {
         vm.refreshDeviceName()
         if (vm.host.isTv) runCatching { chosen.requestFocus() }
     }
+}
+
+/** Settings, Playback, Screen rotation (phone only): three choices, remembered per OS user, with the hint that the rotate button works while the system's auto-rotate is off. */
+@Composable
+private fun ScreenRotationSettings(settings: com.ks.streamflix.client.settings.SettingsStore) {
+    var chosen by remember { mutableStateOf(RotationChoices.of(settings.getString(SettingKeys.SCREEN_ROTATION))) }
+    Text(stringResource(Res.string.client_settings_playback), style = MaterialTheme.typography.titleLarge)
+    Text(stringResource(Res.string.client_settings_rotation_title), style = MaterialTheme.typography.titleMedium)
+    // Wraps at a large text size or a narrow screen, so no choice is cut off.
+    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(
+            RotationChoices.FOLLOW to Res.string.client_settings_rotation_follow,
+            RotationChoices.LANDSCAPE to Res.string.client_settings_rotation_landscape,
+            RotationChoices.UPRIGHT to Res.string.client_settings_rotation_upright,
+        ).forEach { (id, label) ->
+            ChoiceButton(stringResource(label), chosen == id) { chosen = id; settings.putString(SettingKeys.SCREEN_ROTATION, id) }
+        }
+    }
+    Muted(stringResource(Res.string.client_settings_rotation_hint))
 }
 
 // ---- Several servers (phase 2, train B) ----------------------------------------------------------

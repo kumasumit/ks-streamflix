@@ -81,6 +81,8 @@ import com.ks.utility.playbackui.PlayerSlots
 import com.ks.utility.playbackui.PlayerStateHolder
 import com.ks.utility.playbackui.PlayerTheme
 import com.ks.utility.playbackui.SoundStore
+import com.ks.utility.playbackui.rotation.ScreenRotation
+import com.ks.utility.playbackui.rotation.rememberPlayerRotation
 import com.ks.utility.playbackui.ui.PlayerScreen as SharedPlayerScreen
 import java.util.Locale
 import kotlinx.coroutines.delay
@@ -114,6 +116,8 @@ fun PlayerScreen(
     onFailure: (PlaybackProblem, Long) -> Boolean = { _, _ -> false },
     /** A media session, and on the phone its notification and Picture-in-Picture (phase 2, train A). */
     system: Boolean = false,
+    /** The phone's choice in Settings, Playback, Screen rotation; null on a TV (always landscape, never turns). */
+    screenRotation: ScreenRotation? = null,
 ) {
     val engine = remember { newEngine() }
     val scope = rememberCoroutineScope()
@@ -216,8 +220,14 @@ fun PlayerScreen(
     val state by engine.state.collectAsState()
     val shown by holder.state.collectAsState()
     DisposableEffect(engine) { onDispose { engine.release() } }
-    // A song's screen may turn off: it plays on.
-    FullScreen(keepOn = state.playing && !(!isTv && current.item?.kind == ItemKind.SONG))
+    val host = LocalContext.current.activity() as? ComponentActivity
+    // Phone: the player turns (ks-utility's rotation: the setting, the Rotate and Lock buttons, Back from full screen).
+    // Paused in the small Picture-in-Picture window, which leaves the orientation alone.
+    val songNow = current.item?.kind == ItemKind.SONG
+    val turning = if (screenRotation == null || isTv) null else rememberPlayerRotation(host, screenRotation, video = !songNow, paused = host?.isInPictureInPictureMode == true)
+    // A song's screen may turn off: it plays on. The system bars stay while the phone is upright
+    // (the picture is on top of the details); sideways the picture fills the screen.
+    FullScreen(keepOn = state.playing && !(!isTv && songNow), immersive = turning?.state?.fullScreen ?: true)
     // The shared screen answers Android’s Back (a list closes, the controls go, or it sends Close).
     // While it is not shown (the wait for a conversion), Back leaves the player here.
     BackHandler(enabled = retrying) { exit() }
@@ -227,7 +237,6 @@ fun PlayerScreen(
     // app). Where there is a small window (Picture-in-Picture), entering it pauses the app as well,
     // so there it is the stop, which the small window does not bring.
     val away = remember { AwayPause(play = engine::play, pause = engine::pause) }
-    val host = LocalContext.current.activity() as? ComponentActivity
     // The phone's left-side swipe, on whenever the player is open; not on a TV.
     val brightness = remember(host) { if (isTv) null else host?.windowBrightness() }
     DisposableEffect(brightness) { onDispose { brightness?.restore() } }
@@ -382,7 +391,9 @@ fun PlayerScreen(
             episodes.detail = { item -> item.season?.let { s -> item.episode?.let { e -> episodeLine.replace("{season}", s.toString()).replace("{episode}", e.toString()) } } }
             SharedPlayerScreen(
                 shown,
-                onEvent = { event ->
+                onEvent = onEvent@{ event ->
+                    // The turn buttons, and Back from a sideways screen that was upright before.
+                    if (turning?.handle(event) == true) return@onEvent
                     if (event == PlayerEvent.Close) exit() else holder.onEvent(event)
                 },
                 config = PlayerConfig(
@@ -393,6 +404,8 @@ fun PlayerScreen(
                     inPictureInPicture = small,
                     // First in the subtitle list: the app’s language (set for this profile) and English.
                     subtitleLanguages = listOf(Locale.getDefault().language, "en"),
+                    // A song keeps its full-screen cover; a video turns.
+                    rotation = turning?.state?.takeIf { !songNow },
                 ),
                 slots = PlayerSlots(
                     video = { modifier, pinched -> engine.VideoSurface(modifier, pinched) },
@@ -405,6 +418,17 @@ fun PlayerScreen(
                                 episodes.repeatOne = repeat == Repeat.One
                             },
                         )
+                    },
+                    // Upright, under the picture: what is playing.
+                    details = {
+                        val item = current.item
+                        Text(item?.series ?: current.title, color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.titleLarge)
+                        val line = listOfNotNull(
+                            if (item?.series != null) current.title else null,
+                            item?.year?.toString(),
+                        ).joinToString(" · ")
+                        item?.let { episodes.detail(it) }?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
+                        if (line.isNotEmpty()) Text(line, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                     },
                     // A song's cover, in place of the picture it does not have.
                     artwork = if (request.item?.isSong != true) null else { episode, modifier ->
@@ -488,13 +512,13 @@ private fun onHomeOrRecents(context: Context, asked: () -> Unit): BroadcastRecei
 
 /** While the player shows: no system bars (a swipe brings them back for a moment), and the screen stays on while playing. */
 @Composable
-private fun FullScreen(keepOn: Boolean) {
+private fun FullScreen(keepOn: Boolean, immersive: Boolean = true) {
     val view = LocalView.current
     val window = LocalContext.current.activity()?.window
-    DisposableEffect(window) {
+    DisposableEffect(window, immersive) {
         val bars = window?.let { WindowCompat.getInsetsController(it, view) }
         bars?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        bars?.hide(WindowInsetsCompat.Type.systemBars())
+        if (immersive) bars?.hide(WindowInsetsCompat.Type.systemBars()) else bars?.show(WindowInsetsCompat.Type.systemBars())
         onDispose { bars?.show(WindowInsetsCompat.Type.systemBars()) }
     }
     DisposableEffect(keepOn) {
