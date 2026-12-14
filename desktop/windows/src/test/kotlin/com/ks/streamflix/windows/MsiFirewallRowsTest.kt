@@ -86,6 +86,29 @@ class MsiFirewallRowsTest {
         assertContains(script, "\$wantType = if (\$a[0] -like '*Del') { 3170 } else { 3106 }")
     }
 
+    // issue: SF-080
+    @Test fun anUpgradeRemovesEveryOlderRuleOfThisProgramBeforeAddingOnePair() {
+        val d = "$"
+        // The delete rows are written as literal lines in the script; read them as the build does: action, command, condition.
+        fun row(name: String) = Regex("""@\("$name", "(.*?)", '(.*?)', """).find(script) ?: error("$name is missing")
+        val prompt = row("KsFirewallPromptNameDel")
+        val all = row("KsFirewallProgramRulesDel")
+        // The rules Windows made from its own prompt (older installs: one per profile and protocol), only for this program's path.
+        assertContains(script, "${d}promptName = 'KS StreamFlix, a home media server'")
+        assertContains(prompt.groupValues[1], "delete rule name=\"\"${d}promptName\"\" program=\"\"${d}program\"\"")
+        // Every rule of the server's own program path, whatever its name, so extra copies under other names cannot stay.
+        assertContains(all.groupValues[1], "delete rule name=all program=\"\"${d}program\"\"")
+        // Install and upgrade only (uninstall is unchanged), never a delete that is not scoped to the program path.
+        for (r in listOf(prompt, all)) assertContains(r.groupValues[2], "NOT (REMOVE=\"ALL\")")
+        assertTrue(Regex("""delete rule name=all(?! program=)""").find(script) == null, "name=all without a program would remove other programs' rules")
+        assertTrue(Regex("""delete rule name=""${Regex.escape(d)}promptName""(?! program=)""").find(script) == null, "DEV's rules carry the same name: keep it to the program path")
+        // They are Del actions (a failed or empty delete never blocks the install) and run before the pair is added.
+        assertContains(script, "if (${d}a[0] -like '*Del') { 3106 + 64 }")
+        val add = script.indexOf("@(\"KsFirewallTcpAdd\"")
+        assertTrue(script.indexOf("KsFirewallPromptNameDel") in 0 until add)
+        assertTrue(script.indexOf("KsFirewallProgramRulesDel") in 0 until add)
+    }
+
     // issue: SF-067
     @Test fun releaseVerifyWaitsForProcessTreeAndLogsWindowsUninstall() {
         val releaseVerify = File(root, "ks-utility/typescript/tools/release-verify.mjs").readText()

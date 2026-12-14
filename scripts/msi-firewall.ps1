@@ -75,6 +75,14 @@ foreach ($oldName in $legacy) {
     $seqPre++
     $legacyIndex++
 }
+# SF-080: older installs left more rules for this same program: the ones Windows made itself when its prompt was answered
+# ("KS StreamFlix, a home media server", one per profile and protocol) and extra copies under other names. Every rule of THIS
+# program path goes before the one pair is added; the path keeps DEV and PROD apart, and no other program's rule is named.
+$promptName = 'KS StreamFlix, a home media server'
+$actions += ,@("KsFirewallPromptNameDel", "$netsh delete rule name=""$promptName"" program=""$program""", 'NOT (REMOVE="ALL")', $seqPre)
+$seqPre++
+$actions += ,@("KsFirewallProgramRulesDel", "$netsh delete rule name=all program=""$program""", 'NOT (REMOVE="ALL")', $seqPre)
+$seqPre++
 $actions += @(
     @("KsFirewallTcpAdd", "$netsh add rule name=""$product (TCP)"" dir=in action=allow program=""$program"" enable=yes profile=any remoteip=LocalSubnet protocol=TCP", 'NOT (REMOVE="ALL")', 6590),
     @("KsFirewallUdpAdd", "$netsh add rule name=""$product (UDP)"" dir=in action=allow program=""$program"" enable=yes profile=any remoteip=LocalSubnet protocol=UDP", 'NOT (REMOVE="ALL")', 6591),
@@ -106,7 +114,7 @@ if ($Check) {
         foreach ($need in @($t[1], 'profile=any', 'remoteip=LocalSubnet', 'dir=in', 'action=allow')) { if ($cmd -notlike "*$need*") { $missing += "$($t[0]) lacks $need" } }
     }
     if ($missing) { $missing | ForEach-Object { Write-Error $_ }; exit 1 }
-    Write-Host "Firewall rows present: TCP and UDP, all profiles, LocalSubnet, deduplicated on upgrade, removed on uninstall ($product)"
+    Write-Host "Firewall rows present: TCP and UDP, all profiles, LocalSubnet, deduplicated on upgrade (also the legacy and Windows-prompt rules of this program), removed on uninstall ($product)"
     exit 0
 }
 
