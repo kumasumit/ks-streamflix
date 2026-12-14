@@ -4,6 +4,7 @@
 #   scripts/device-round.sh -r RUN_ID [-n ARTIFACT]   downloads the Release DEV run's artifacts (../scripts/gh-ks.sh; -n: only that artifact, e.g. dev-android) and checks SHA256SUMS first
 #                                         (no SHA256SUMS in the files: the apk hashes are recorded in the results folder)
 # Env: TV_SERIAL (default 192.168.1.7:5555, "skip" leaves it out), PIXEL_SERIAL (default: found by model/mDNS, "skip" leaves it out),
+#      DEVICES=tv (or NO_PIXEL=1, or PIXEL_SERIAL=skip): the TV only, connected by its address; the Pixel is never connected or touched,
 #      SERVER=app|source|running (default app: the DEV server app in ~/Applications/aiDevTest, installed from the folder's .dmg; source: ./gradlew :desktop:mac:run),
 #      KEEP_SERVER=1 (leave the test server running), SKIP_INSTALL=1 (keep the apps already on the devices), OUT_ROOT (results folder).
 # What it does: seeds test data in ~/aiDevTest/sf-round only, starts the seeded DEV server on this Mac, installs the DEV apps in parallel, pairs them by the
@@ -19,7 +20,7 @@ export PATH="$PATH:$HOME/.local/bin:${ANDROID_HOME:-/opt/homebrew/share/android-
 
 # ---- 1. the build files ----
 src=""; run=""; artifact=""
-while [ $# -gt 0 ]; do case "$1" in -r) run="${2:?run id}"; shift 2;; -n) artifact="${2:?artifact name}"; shift 2;; -b) src="${2:?folder}"; shift 2;; -h|--help) sed -n 2,14p "$0"; exit 0;; *) src="$1"; shift;; esac; done
+while [ $# -gt 0 ]; do case "$1" in -r) run="${2:?run id}"; shift 2;; -n) artifact="${2:?artifact name}"; shift 2;; -b) src="${2:?folder}"; shift 2;; -h|--help) sed -n 2,15p "$0"; exit 0;; *) src="$1"; shift;; esac; done
 if [ -n "$run" ]; then
   src="$out/build-files"; mkdir -p "$src"; step "downloading run $run"
   "$suite/scripts/gh-ks.sh" ks-streamflix run download "$run" ${artifact:+--name "$artifact"} -D "$src" >"$out/download.log" 2>&1 || die "download failed, see $out/download.log"
@@ -45,10 +46,18 @@ done
 [ -n "${CRAWL_LIB:-}" ] || die "crawl-lib.sh (device-screen-crawl skill) not found"; export CRAWL_LIB
 
 # ---- devices ----
-"$suite/scripts/adb-devices.sh" >"$out/adb-devices.log" 2>&1
 serial_of() { adb devices -l | awk -v m="$1" '$2 == "device" && $0 ~ m && $1 !~ /_adb-tls/ {print $1; exit}'; }
 serial_any() { adb devices -l | awk -v m="$1" '$2 == "device" && $0 ~ m {print $1; exit}'; }
-TV="${TV_SERIAL:-192.168.1.7:5555}"; PIXEL="${PIXEL_SERIAL:-$(serial_of Pixel)}"; [ -n "$PIXEL" ] || PIXEL="$(serial_any Pixel)"
+TV="${TV_SERIAL:-192.168.1.7:5555}"
+case "${DEVICES:-all}" in all|tv) ;; *) die "DEVICES must be all or tv";; esac
+if [ "${DEVICES:-all}" = tv ] || [ -n "${NO_PIXEL:-}" ] || [ "${PIXEL_SERIAL:-}" = skip ]; then
+  # TV only: connect the TV by its address and never run adb-devices.sh (its mDNS step connects the owner's Pixel)
+  step "TV only (DEVICES=tv / NO_PIXEL / PIXEL_SERIAL=skip): the Pixel is left alone"
+  PIXEL=""; [ "$TV" = skip ] || adb connect "$TV" >"$out/adb-devices.log" 2>&1
+else
+  "$suite/scripts/adb-devices.sh" >"$out/adb-devices.log" 2>&1
+  PIXEL="${PIXEL_SERIAL:-$(serial_of Pixel)}"; [ -n "$PIXEL" ] || PIXEL="$(serial_any Pixel)"
+fi
 [ "$TV" = skip ] && TV=""; [ "$PIXEL" = skip ] && PIXEL=""
 [ -n "$TV" ] && ! adb -s "$TV" get-state >/dev/null 2>&1 && { step "SKIP tv: $TV not connected"; TV=""; }
 [ -n "$PIXEL" ] && ! adb -s "$PIXEL" get-state >/dev/null 2>&1 && { step "SKIP pixel: not connected"; PIXEL=""; }
