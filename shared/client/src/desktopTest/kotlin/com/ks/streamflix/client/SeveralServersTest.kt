@@ -553,6 +553,9 @@ class SeveralServersTest {
         vm.openSettings()
         vm.changeServer()
         waitFor("saved address refreshed (${saved.get(key)?.address})") { saved.get(key)?.address == a.address }
+        // The store changes first and the screen state follows from it: wait for both (SF-082, a race in this test).
+        // issue: SF-082
+        waitFor("servers list shows the refreshed address") { vm.state.value.servers.singleOrNull { it.key == key }?.address == a.address }
         assertEquals(a.address, vm.state.value.servers.single { it.key == key }.address)
     }
 }

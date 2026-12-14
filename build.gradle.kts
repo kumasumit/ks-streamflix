@@ -135,12 +135,14 @@ subprojects {
                 targetCompatibility = JavaVersion.VERSION_17
             }
             androidResources { localeFilters += listOf("en", "hi") }
-            // file-engine's macOS PDF helper (and archive-engine's macOS RAR library) and the Windows
+            // file-engine's macOS PDF helper, archive-engine's RAR libraries for every desktop OS
+            // (macOS, Linux and Windows, built on whichever machine runs the build) and the Windows
             // PDF script are unused on Android: left out of the APK (owner decision, 2026-12-14,
             // ks-utility specs/file-engine.md; checked by verifyNoDesktopNatives*).
+            // issue: SF-081 (a Linux CI build put natives/linux-x64/… in the APK)
             packaging {
                 resources {
-                    excludes += "natives/macos-arm64/**"
+                    excludes += "natives/**"
                     excludes += "com/ks/utility/file/pdf/ks-pdf-windows.ps1"
                 }
             }
