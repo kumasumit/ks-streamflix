@@ -205,6 +205,8 @@ class AppViewModel(
     /** Where a PDF is opened and its pages rendered, one at a time per document. */
     private val pdfDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
+    /** Where a library's list was scrolled to (see [scrollPlace]); declared first, the first screen may clear it. */
+    private val scrollPlaces = mutableMapOf<String, Pair<Int, Int>>()
     val plugins = InstalledPlugins.install(plugins, host)
     private val settings = host.settings
     /** The saved theme choice (per OS user: the settings store is). */
@@ -727,6 +729,10 @@ class AppViewModel(
         if (failure.code == ProfilesApi.SELECT_ERROR) client?.let(::profileEnded)
     }
 
+    /** Where a library's list was scrolled to, by the screen's key: the first item in view and how far into it (SF-095). Not state: scrolling must not redraw. */
+    fun scrollPlace(screenKey: String): Pair<Int, Int>? = scrollPlaces[screenKey]
+    fun rememberScroll(screenKey: String, index: Int, offset: Int) { scrollPlaces[screenKey] = index to offset }
+
     fun rememberFocus(screenKey: String, itemId: Long) = _state.update { it.copy(lastFocused = it.lastFocused + (screenKey to itemId)) }
 
     // ---- Connecting and signing in ----------------------------------------------------------------
@@ -1012,6 +1018,7 @@ class AppViewModel(
         settings.putString(SettingKeys.SERVER_ID, null)
         settings.putString(SettingKeys.USER, null)
         forgetProfile()
+        scrollPlaces.clear()
         _state.update { it.copy(user = null, rows = emptyList(), lastFocused = emptyMap()) }
     }
 
@@ -1080,6 +1087,7 @@ class AppViewModel(
             // Another viewer than last time: nothing of theirs stays on screen or outside the app.
             if (lastProfile != null && lastProfile != chosen.id) {
                 forgetOutside()
+                scrollPlaces.clear()
                 _state.update { it.copy(lastFocused = it.lastFocused.filterKeys { key -> key == PROFILES_FOCUS }) }
             }
             if (servers == null) settings.putString(SettingKeys.PROFILE, chosen.id.toString())
@@ -1198,6 +1206,7 @@ class AppViewModel(
         val old = kept?.client ?: client
         val moving = old?.serverKey != key
         if (moving) {
+            scrollPlaces.clear()
             old?.serverKey?.let { focusOn[it] = _state.value.lastFocused }
             // Its streams end there, once the place reached is saved; the pairing stays.
             val last = saving
@@ -1294,6 +1303,7 @@ class AppViewModel(
         list.remove(server.key)
         val left = serverRows()
         if (inUse) {
+            scrollPlaces.clear()
             pairing.trustOnly(null)
             _state.update {
                 it.copy(

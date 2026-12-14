@@ -49,22 +49,35 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * Decoded images, kept to a fixed number so a long library does not fill a low-memory TV.
- * Images are fetched at the size they are shown (the server resizes them). An answer is kept,
- * "no picture" too; a load that fails or is cancelled (a card scrolled away) is not.
+ * Images are fetched at the size they are shown (the server resizes them). A picture is kept until
+ * it is pushed out; "no picture" is kept only for [MISSING_MILLIS] (SF-095: a document's thumbnail
+ * that was not there at one moment, or did not decode, stayed a letter until the app was restarted);
+ * a load that fails or is cancelled (a card scrolled away) is not kept.
  */
 object ImageCache {
     private const val MAX = 60
-    private val map = LinkedHashMap<String, ImageBitmap?>(MAX, 0.75f, true)
+    internal const val MISSING_MILLIS = 5_000L
+    private class Entry(val image: ImageBitmap?, val until: Long)
+    private val map = LinkedHashMap<String, Entry>(MAX, 0.75f, true)
+    internal var now: () -> Long = { com.ks.streamflix.client.SystemClock.elapsed() }
 
     suspend fun get(key: String, load: suspend () -> ImageBitmap?): ImageBitmap? {
-        synchronized(map) { if (map.containsKey(key)) return map[key] }
+        synchronized(map) {
+            val kept = map[key]
+            if (kept != null) {
+                if (kept.image != null || now() < kept.until) return kept.image
+                map.remove(key)
+            }
+        }
         val image = load()
         synchronized(map) {
-            map[key] = image
+            map[key] = Entry(image, now() + MISSING_MILLIS)
             while (map.size > MAX) map.remove(map.keys.first())
         }
         return image
     }
+
+    internal fun clear() = synchronized(map) { map.clear() }
 }
 
 /**

@@ -72,6 +72,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
@@ -827,11 +828,22 @@ internal fun LibraryScreen(vm: AppViewModel, state: UiState, screen: Screen.Libr
             if (placed == null) 0 else (if (screen.library.kind == LibraryKind.SHOWS) groupSeries(state.libraryItems).map { it.episodes.first().id } else state.libraryItems.map { it.id })
                 .indexOf(placed).coerceAtLeast(0)
         }
-        val listState = rememberLazyListState(restoreIndex)
-        val gridState = rememberLazyGridState(restoreIndex)
-        LaunchedEffect(restoreIndex) { if (restoreIndex > 0) { if (state.layout == LayoutMode.List) listState.scrollToItem(restoreIndex) else gridState.scrollToItem(restoreIndex) } }
+        // SF-095: the list comes back exactly where it was left (the first item in view and how far into it), not with the item opened at the top.
+        val place = remember(key, layoutSwitched) { if (layoutSwitched) null else vm.scrollPlace(key) }
+        val listState = rememberLazyListState(place?.first ?: restoreIndex, place?.second ?: 0)
+        val gridState = rememberLazyGridState(place?.first ?: restoreIndex, place?.second ?: 0)
+        val loaded = state.libraryItems.isNotEmpty()
+        LaunchedEffect(loaded, state.layout) {
+            if (!loaded) return@LaunchedEffect
+            // The items come after the screen: the place is set again once they are there, then followed.
+            val index = place?.first ?: restoreIndex
+            val offset = place?.second ?: 0
+            if (index > 0 || offset > 0) { if (state.layout == LayoutMode.List) listState.scrollToItem(index, offset) else gridState.scrollToItem(index, offset) }
+            if (state.layout == LayoutMode.List) snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }.collect { vm.rememberScroll(key, it.first, it.second) }
+            else snapshotFlow { gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset }.collect { vm.rememberScroll(key, it.first, it.second) }
+        }
         if (state.layout == LayoutMode.List) {
-            LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(2.dp)) {
+            LazyColumn(state = listState, modifier = Modifier.testTag("libraryList"), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(2.dp)) {
                 if (screen.library.kind == LibraryKind.SHOWS) {
                     items(groupSeries(state.libraryItems), key = { it.episodes.first().id }) { series ->
                         val id = series.episodes.first().id
@@ -844,7 +856,7 @@ internal fun LibraryScreen(vm: AppViewModel, state: UiState, screen: Screen.Libr
                 }
             }
         } else {
-            LazyVerticalGrid(GridCells.Adaptive(CARD_WIDTH), state = gridState, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(2.dp)) {
+            LazyVerticalGrid(GridCells.Adaptive(CARD_WIDTH), state = gridState, modifier = Modifier.testTag("libraryGrid"), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(2.dp)) {
                 if (screen.library.kind == LibraryKind.SHOWS) {
                     items(groupSeries(state.libraryItems), key = { it.episodes.first().id }) { series ->
                         val id = series.episodes.first().id
@@ -1152,7 +1164,8 @@ fun ChoiceButton(label: String, selected: Boolean, modifier: Modifier = Modifier
     ) { Text(label) }
 }
 
-private const val POSTER_RETRY_MILLIS = 8_000L
+/** A card whose picture did not come is asked again after each of these waits (SF-095). */
+private val POSTER_RETRY_MILLIS = listOf(8_000L, 30_000L)
 
 /** Poster cards (movies, series) use 2:3 portrait artwork; episode stills use 16:9; songs, photos and files use 1:1. */
 internal val CARD_WIDTH = 168.dp
@@ -1281,8 +1294,8 @@ private fun PosterCard(
             suspend fun fetch(): ImageBitmap? =
                 if (preferBackdrop) loadBackdrop(picture, widthPx) ?: loadPoster(picture, widthPx) else loadPoster(picture, widthPx)
             value = fetch()
-            // Asked once more: a first picture can take the server longer than a request waits.
-            if (value == null) { delay(POSTER_RETRY_MILLIS); value = fetch() }
+            // Asked again: a first picture can take the server longer than a request waits (and a thumbnail not there once may be later).
+            for (wait in POSTER_RETRY_MILLIS) { if (value != null) break; delay(wait); value = fetch() }
         }
         Box(Modifier.fillMaxWidth().aspectRatio(aspectRatio).clip(PictureShape).background(MaterialTheme.colorScheme.secondary), contentAlignment = Alignment.Center) {
             val image = poster
@@ -1409,7 +1422,7 @@ private fun MediaListRow(
             suspend fun fetch(): ImageBitmap? =
                 if (preferBackdrop) loadBackdrop(picture, widthPx) ?: loadPoster(picture, widthPx) else loadPoster(picture, widthPx)
             value = fetch()
-            if (value == null) { delay(POSTER_RETRY_MILLIS); value = fetch() }
+            for (wait in POSTER_RETRY_MILLIS) { if (value != null) break; delay(wait); value = fetch() }
         }
         Box(
             Modifier.width(thumbWidth).aspectRatio(aspectRatio).clip(PictureShape).background(MaterialTheme.colorScheme.secondary),
