@@ -361,8 +361,12 @@ c_settings_rotation() {
   : > "$OUT/settings-texts.txt"; local i
   for i in 1 2 3 4 5 6; do D; U texts >> "$OUT/settings-texts.txt"; swipe 540 1900 540 500 300; sleep 0.8; done
   local miss="" w shot; shot="$(snap settings-bottom)"
-  for w in "Playback" "Screen rotation" "Follow the phone" "Landscape for video" "Keep upright"; do grep -qxF "$w" "$OUT/settings-texts.txt" || miss="$miss '$w'"; done
-  if [ -z "$miss" ]; then rec PASS settings-rotation "Playback > Screen rotation, 3 choices" "$shot"; else rec FAIL settings-rotation "not in Settings:$miss" "$shot"; fi
+  # A drop-down showing its value (specs/settings-page.md): the other two choices are in its list.
+  for w in "Playback" "Screen rotation" "Follow the phone"; do grep -qxF "$w" "$OUT/settings-texts.txt" || miss="$miss '$w'"; done
+  if tapl "Follow the phone"; then D; U texts > "$OUT/settings-rotation-list.txt"; shot="$(snap settings-rotation-list)"; key KEYCODE_BACK; sleep 1
+  else miss="$miss 'the drop-down'"; fi
+  for w in "Landscape for video" "Keep upright"; do grep -qxF "$w" "$OUT/settings-rotation-list.txt" 2>/dev/null || miss="$miss '$w'"; done
+  if [ -z "$miss" ]; then rec PASS settings-rotation "Playback > Screen rotation, a drop-down of 3 choices" "$shot"; else rec FAIL settings-rotation "not in Settings:$miss" "$shot"; fi
   back_one; to_home >/dev/null
 }
 
@@ -406,7 +410,9 @@ P
 
 set_language() { # set_language hi|system
   to_home >/dev/null; tapl "Settings|सेटिंग्स" || return 1
-  if [ "$1" = hi ]; then tapl "हिंदी" || return 1; else tapl "Same as the system|$(hi "Same as the system")" || return 1; fi
+  # The Language drop-down shows its value (System language (…), English or हिंदी) and opens its list (specs/settings-page.md).
+  tapl "System language|सिस्टम की भाषा|English|हिंदी" || return 1
+  if [ "$1" = hi ]; then tapl "हिंदी" || return 1; else tapl "System language|सिस्टम की भाषा" || return 1; fi
   sleep 1.5; back_one; to_home >/dev/null
 }
 

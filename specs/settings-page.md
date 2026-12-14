@@ -41,14 +41,14 @@ Replaces the separate "Switch profile" button in Settings. Home's profile button
 - The closed drop-down shows the active profile's picture (or coloured initial) and shown name.
 - Each item: the profile's picture or coloured initial, its shown name, a lock icon when it has a PIN, a "Kids" label when it is a kids profile; the active one has the check.
 - Choosing another profile without a PIN switches to it, as "Who’s watching?" does (Home opens as that profile). Choosing one with a PIN asks for its PIN with the existing PIN screen; it switches only when the PIN is right (the server checks it, with its lock after five wrong tries). Back from the PIN screen returns to Settings with nothing changed.
-- **Manage profiles**, the last item, only when the active profile is the server's owner. Profiles are added and changed only on the server computer ([viewing profiles](viewing-profiles.md); the network administration excludes them, [network admin](network-admin.md)), so it opens a short page that says so: on the server computer, open the dashboard, then Profiles. Nothing else changes for the owner on a device.
+- **Manage profiles**, the last item, only when the active profile is the server's owner. Profiles are added and changed only on the server computer ([viewing profiles](viewing-profiles.md); the network administration excludes them, [network admin](network-admin.md)), so it opens a short note that says so: on the server computer, open the dashboard, then Profiles (a dialog with OK; the focus returns to the drop-down). Owner decision, 2026-12-14 about 20:40 IST: on the TV and the phone (and the desktop client) Manage profiles shows this note; profiles are not managed on a device. Nothing else changes for the owner on a device.
 - **Kids profile:** a profile, other than the owner, with an age limit of 12 or less. The server sends it as `kids`; nothing new is stored.
 
 ## Display names in other languages
 
 Each profile has an optional display name per language, for now Hindi: `displayNames`, a map from language code to name, for example `{"hi": "आरव"}`, so further languages can follow without a change of format.
 
-- **Shown name:** where the app's language has a non-empty display name, that name; else the main (English) name. It is used wherever a profile's name is shown: the profile drop-down, "Who’s watching?", the PIN screen, Home's profile button, "Watching as". A profile's initial in its avatar follows the shown name.
+- **Shown name:** where the app's language has a non-empty display name, that name; else the main (English) name. It is used wherever a profile's name is shown: the profile drop-down, "Who’s watching?", the PIN screen, Home's profile button, "Watching as". A profile's initials in its avatar follow the shown name (a Devanagari name shows its first letter with its vowel sign, आरव शाह: आ); its colour stays with the main name.
 - **Editing:** the owner sets it on the server computer, in the dashboard's profile form: "Hindi name (optional)", hint "Leave empty to show the English name". Up to 60 characters, trimmed; empty removes it. Only the owner can set it (`PUT /api/v1/users/{id}`, `displayNames`; absent means unchanged).
 
 ### Data and compatibility

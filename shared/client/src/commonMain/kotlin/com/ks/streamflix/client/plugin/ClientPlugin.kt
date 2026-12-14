@@ -108,6 +108,7 @@ class ClientPluginContext internal constructor(val host: PlatformHost) {
     internal val detailSections = mutableListOf<DetailSection>()
     internal val playDecorators = mutableListOf<suspend (StreamflixClient, Item, PlayRequest) -> PlayRequest>()
     internal val settingsSections = mutableListOf<@Composable () -> Unit>()
+    internal val playbackSettings = mutableListOf<@Composable () -> Unit>()
     internal val libraryPages = mutableListOf<(Library) -> PluginPage?>()
     internal val itemPages = mutableListOf<(Item, List<Item>) -> PluginPage?>()
 
@@ -150,6 +151,9 @@ class ClientPluginContext internal constructor(val host: PlatformHost) {
     /** A section of the Settings screen (app updates, for example). */
     fun addSettingsSection(content: @Composable () -> Unit) { settingsSections += content }
 
+    /** Rows in Settings' Playback section (specs/settings-page.md), each a label and its drop-down. */
+    fun addPlaybackSetting(content: @Composable () -> Unit) { playbackSettings += content }
+
     /** A page of the plugin's own for a library, instead of the core's grid; the first non-null answer wins. */
     fun addLibraryPage(provider: (Library) -> PluginPage?) { libraryPages += provider }
 
@@ -178,6 +182,7 @@ class InstalledPlugins(
     val searchPage: (() -> PluginPage)? = null,
     val showsVersion: Boolean = false,
     val cardBackdrops: List<suspend (StreamflixClient, Item, Int) -> ImageBitmap?> = emptyList(),
+    val playbackSettings: List<@Composable () -> Unit> = emptyList(),
 ) {
     companion object {
         fun install(plugins: List<ClientPlugin>, host: PlatformHost): InstalledPlugins {
@@ -189,7 +194,7 @@ class InstalledPlugins(
                 context.homeSections, context.itemActions, context.watched, context.playbackListeners, context.resumeProviders,
                 context.cardImages, context.detailSections, context.playDecorators, context.settingsSections,
                 context.libraryPages, context.itemPages, context.signOutListeners, context.serverListeners,
-                context.searchPage, context.showsVersion, context.cardBackdrops,
+                context.searchPage, context.showsVersion, context.cardBackdrops, context.playbackSettings,
             )
         }
     }

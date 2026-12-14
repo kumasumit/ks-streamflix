@@ -18,6 +18,8 @@
   "profiles.page.pin": "PIN, 4 से 8 अंक (वैकल्पिक)",
   "profiles.page.newPin": "नया PIN (वही रखने के लिए खाली छोड़ें)",
   "profiles.page.removePin": "PIN हटाएं",
+  "profiles.page.hindiName": "हिंदी नाम (वैकल्पिक)",
+  "profiles.page.hindiNameHint": "अंग्रेज़ी नाम दिखाने के लिए खाली छोड़ें।",
   "profiles.page.devices": "पेयर किए गए डिवाइस",
   "profiles.page.devicesHint": "जिस प्रोफ़ाइल के लिए डिवाइस पेयर हुआ था, वह हमेशा रहती है; बाकी जो प्रोफ़ाइल वह इस्तेमाल कर सकता है, उन पर निशान लगाएं। उसे सिर्फ़ वही लाइब्रेरी दिखती हैं जिनकी इजाज़त प्रोफ़ाइल और डिवाइस दोनों देते हैं।",
   "profiles.page.deviceName": "डिवाइस का नाम",

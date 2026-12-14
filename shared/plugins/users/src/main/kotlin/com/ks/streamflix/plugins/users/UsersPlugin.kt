@@ -16,6 +16,7 @@ import com.ks.streamflix.api.PasswordChange
 import com.ks.streamflix.api.ProfileList
 import com.ks.streamflix.api.ProfilePin
 import com.ks.streamflix.api.ProfileSelect
+import com.ks.streamflix.api.ProfileNames
 import com.ks.streamflix.api.ProfilesApi
 import com.ks.streamflix.api.Trains
 import com.ks.streamflix.api.User
@@ -121,6 +122,7 @@ class UsersPlugin(
                 fileBytes(dir.resolve("profiles.json"))?.let { if (all) it else Profiles.withoutPins(it) }
             },
             StoredSetting("avatars.json") { Avatars.exportForBackup(dir) },
+            StoredSetting(DisplayNames.FILE) { fileBytes(dir.resolve(DisplayNames.FILE)) },
         ),
         replaced = listOf("avatars"),
     )
@@ -157,14 +159,19 @@ class UsersPlugin(
         })
 
         val avatars = Avatars(core, context.dataDir)
-        val viewing = if (profiles) Profiles(core, context.dataDir.resolve("profiles.json"), clock, pinIterations, avatars::versionOf) else null
+        val names = DisplayNames(core, context.dataDir.resolve(DisplayNames.FILE), clock)
+        val viewing = if (profiles) {
+            Profiles(core, context.dataDir.resolve("profiles.json"), clock, pinIterations, avatars::versionOf, names::of) { user ->
+                ProfileNames.isKids(user.owner, rules[user.id]?.maxAge)
+            }
+        } else null
         viewing?.let(context::setDeviceViewers)
         // A profile needs no password: it gets one nobody knows (browser sign-in stays closed to it).
         suspend fun add(name: String, password: String) =
             core.auth.addUser(name, if (viewing != null && password.isEmpty()) Passwords.newToken() else password)
 
         suspend fun settings(user: User) = rules[user.id].let {
-            UserSettings(user.id, user.name, user.owner, it?.libraries, it?.maxAge, it?.blockUnrated ?: false, avatars.versionOf(user.id))
+            UserSettings(user.id, user.name, user.owner, it?.libraries, it?.maxAge, it?.blockUnrated ?: false, avatars.versionOf(user.id), names.of(user.id))
         }
         suspend fun apply(id: Long, libraries: List<Long>?, maxAge: Int?, blockUnrated: Boolean) {
             if (core.auth.user(id).owner) return // the owner sees everything
@@ -177,6 +184,7 @@ class UsersPlugin(
             save()
             viewing?.forget(id)
             avatars.forget(id)
+            names.forget(id)
         }
 
         context.addAdminPage(if (profiles) "profiles.page.title" else "users.page.title", "/plugins/users")
@@ -218,6 +226,8 @@ class UsersPlugin(
                         call.requireOwner()
                         val id = call.parameters["id"]?.toLongOrNull() ?: throw DomainException("users.error.notFound", DomainException.Kind.NOT_FOUND)
                         val body = call.receive<UserUpdate>()
+                        // Checked first: a refused name changes nothing.
+                        body.displayNames?.let { names.set(id, it) }
                         apply(id, body.libraries, body.maxAge, body.blockUnrated)
                         body.password?.takeIf { it.isNotEmpty() }?.let { core.auth.setPassword(id, it) }
                         call.respond(settings(core.auth.user(id)))
@@ -317,14 +327,18 @@ class UsersPlugin(
                             "add" -> {
                                 // The PIN is checked before the profile is made.
                                 val pin = form["pin"]?.takeIf { viewing != null && it.isNotEmpty() }?.also(::requirePinFormat)
+                                val hindi = form[HINDI_FIELD]?.takeIf { viewing != null }?.let { names.clean("hi", it) }
                                 val created = add(form["name"].orEmpty(), form["password"].orEmpty())
                                 apply(created.id, form.libraries(), form["maxAge"]?.toIntOrNull(), form["blockUnrated"] == "on")
                                 pin?.let { viewing?.setPin(created.id, it) }
+                                hindi?.let { names.set(created.id, mapOf("hi" to it)) }
                                 savedCode = "added"
                             }
                             "update" -> {
                                 val id = form["id"]?.toLongOrNull() ?: throw DomainException("users.error.notFound", DomainException.Kind.NOT_FOUND)
                                 val pin = form["pin"]?.takeIf { viewing != null && it.isNotEmpty() }?.also(::requirePinFormat)
+                                // Checked and saved first: a refused name changes nothing.
+                                form[HINDI_FIELD]?.takeIf { viewing != null }?.let { names.set(id, mapOf("hi" to it)) }
                                 val name = form["name"]?.trim()
                                 if (viewing != null && name != null && !core.auth.user(id).owner && name != core.auth.user(id).name) core.auth.renameUser(id, name)
                                 apply(id, form.libraries(), form["maxAge"]?.toIntOrNull(), form["blockUnrated"] == "on")
@@ -509,6 +523,11 @@ class UsersPlugin(
             append("<label>${t(label)}<input type=password name=pin inputmode=numeric autocomplete=off pattern=\"[0-9]{4,8}\" maxlength=${ProfilesApi.PIN_MAX}></label>")
             if (u != null && viewing?.pins?.contains(u.id) == true) append("<label class=row><input type=checkbox name=removePin> ${t("profiles.page.removePin")}</label>")
         }
+        // The profile's Hindi name (specs/settings-page.md): shown in the apps in Hindi; empty shows the main name.
+        fun hindiNameField(u: UserSettings?): String = buildString {
+            append("<label>${t("profiles.page.hindiName")}<input type=text name=$HINDI_FIELD lang=hi maxlength=${ProfileNames.MAX_LENGTH}")
+            append(" value=\"${esc(u?.displayNames?.get("hi").orEmpty())}\"></label><p class=m style=\"margin:-.4rem 0 0\">${t("profiles.page.hindiNameHint")}</p>")
+        }
         fun avatarSection(u: UserSettings): String = buildString {
             append("<div class=av-box><div class=av-head>${avatarThumb(u, big = true)}<div><strong>${t("users.page.avatar")}</strong>")
             append("<p class=m style=\"margin:.15rem 0 0\">${t("users.page.avatarUpload")}</p></div></div>")
@@ -599,7 +618,7 @@ details.card:not([open]) .edit-cue::after{content:" ▾"}
                     else add(t("users.page.libraryCount", mapOf("count" to libs.size)))
                     if (!u.owner && u.maxAge != null) add(t("users.page.age", mapOf("age" to u.maxAge.toString())))
                 }
-                append("<details class=card><summary>${avatarThumb(u)}<span class=sum-main><span class=sum-title>${esc(u.name)}</span><span class=pills>")
+                append("<details class=card><summary>${avatarThumb(u)}<span class=sum-main><span class=sum-title>${esc(u.name)}${u.displayNames["hi"]?.let { " · <span lang=hi>${esc(it)}</span>" }.orEmpty()}</span><span class=pills>")
                 pills.forEach { p -> append("<span class=pill>$p</span>") }
                 append("</span></span><span class=edit-cue>${t("users.page.edit")}</span></summary><div class=card-body>")
                 append(avatarSection(u))
@@ -607,12 +626,12 @@ details.card:not([open]) .edit-cue::after{content:" ▾"}
                     append("<p class=m style=\"margin:0\">${t("users.page.owner")}</p>")
                     if (viewing != null) {
                         append("<form method=post action=\"/plugins/users/update\"><input type=hidden name=id value=${u.id}><input type=hidden name=allLibraries value=on>")
-                        append("${pinFields(u)}<button>${t("common.save")}</button></form>")
+                        append("${hindiNameField(u)}${pinFields(u)}<button>${t("common.save")}</button></form>")
                     }
                 } else if (viewing != null) {
                     append("<form method=post action=\"/plugins/users/update\"><input type=hidden name=id value=${u.id}>")
                     append("<label>${t("users.page.name")}<input type=text name=name required maxlength=64 value=\"${esc(u.name)}\"></label>")
-                    append(rulesForm(u)).append(pinFields(u)).append("<button>${t("common.save")}</button></form>")
+                    append(hindiNameField(u)).append(rulesForm(u)).append(pinFields(u)).append("<button>${t("common.save")}</button></form>")
                     val confirm = ApiV1.json.encodeToString(strings.get(lang, "users.page.removeConfirm", mapOf("name" to u.name)))
                     append("<div class=danger-row><form method=post action=\"/plugins/users/remove\" onsubmit=\"return confirm(${esc(confirm)})\"><input type=hidden name=id value=${u.id}><button class=ghost>${t("common.remove")}</button></form></div>")
                 } else {
@@ -627,7 +646,7 @@ details.card:not([open]) .edit-cue::after{content:" ▾"}
             append("<div class=card><h2 style=\"margin-top:0\">${t(if (viewing == null) "users.page.add" else "profiles.page.add")}</h2><form method=post action=\"/plugins/users/add\">")
             append("<label>${t("users.page.name")}<input type=text name=name required maxlength=64></label>")
             if (viewing == null) append("<label>${t("users.page.password")}<input type=password name=password required minlength=8 autocomplete=new-password></label>")
-            else append(pinFields(null))
+            else append(hindiNameField(null)).append(pinFields(null))
             append(rulesForm(null)).append("<button>${t("common.add")}</button></form></div>")
             if (viewing != null && viewing.devices.isNotEmpty()) {
                 append("<h2>${t("profiles.page.devices")}</h2><p class=m>${t("profiles.page.devicesHint")}</p>")
@@ -674,6 +693,8 @@ details.card:not([open]) .edit-cue::after{content:" ▾"}
     private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;")
 
     private companion object {
+        /** The dashboard form's field for a profile's Hindi name. */
+        private const val HINDI_FIELD = "displayName.hi"
         private const val DARK_VARS = "--bg:#09090b;--fg:#fafafa;--card:#18181b;--b:#27272a;--b2:#52525b;--m:#a1a1aa;--sec:#27272a;--pri:#fafafa;--pri-fg:#18181b;--ok:#4ade80;--err:#f87171"
         private const val THEME_APPLY =
             "(()=>{try{var m=localStorage.getItem('theme');if(m==='light'||m==='dark')document.documentElement.dataset.theme=m}catch(e){}})()"

@@ -62,13 +62,12 @@ There are two kinds of app. Set up the **server** once, then connect each **clie
 
 ## 6. Settings
 
-Open **Settings** in the client.
+Open **Settings** in the client. Each choice is a list that shows its current value: select it (OK on a TV remote), pick another value, and it applies at once. Back closes the list without a change.
 
-- **Language:** English or Hindi. The default follows the device; your choice is remembered.
-- **Theme:** System default, Light or Dark.
-- **Servers:** add, rename, switch and remove servers (see step 4).
-- **Updates:** the app checks GitHub once a day for a new version and asks before installing. You can turn the check off or choose **Check now**. A DEV (test) build never looks for new versions.
-- **Profiles:** change the profile this device uses.
+- **Appearance:** **Language** (the system language, English or Hindi; your choice is remembered), **Theme** (System default, Light or Dark) and **Layout** (Grid or List).
+- **Server and profile:** **Profile** lists the profiles this device may use, with their pictures; a lock means it asks for its PIN first, and **Kids** marks a profile with an age limit of 12 or less. The owner sees **Manage profiles**, which says where profiles are changed: on the server computer, in the dashboard under **Profiles**, where a profile can also get a **Hindi name** that shows when the app is in Hindi. **Servers** adds, renames, switches and removes servers (see step 4); **Sign out**.
+- **Playback:** skip intros automatically, play the next episode automatically, and on a phone the screen rotation.
+- **App updates:** the app checks GitHub once a day for a new version and asks before installing. You can turn the check off or choose **Check now**. A DEV (test) build never looks for new versions.
 
 ## 7. Privacy
 

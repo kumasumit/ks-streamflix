@@ -89,7 +89,7 @@ private fun Section(system: DesktopSystem) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     var atLogin by remember { mutableStateOf(runCatching { system.isStartAtLogin() }.getOrDefault(false)) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(Res.string.client_desktop_section), style = MaterialTheme.typography.titleMedium)
+        com.ks.streamflix.client.ui.SettingsSectionTitle(stringResource(Res.string.client_desktop_section))
         if (system.canStartAtLogin) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ChoiceButton(stringResource(Res.string.client_desktop_start_at_login), atLogin) {

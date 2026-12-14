@@ -125,6 +125,7 @@ class NextEpisodeFlowTest {
         waitFor("player") { vm.playing() != null }
         assertNull(vm.playing()!!.request.guide)
         assertEquals(0, vm.plugins.settingsSections.size)
+        assertEquals(0, vm.plugins.playbackSettings.size)
         vm.playNext(first, 600_000, untouched)
         assertEquals(1, vm.playing()?.item?.episode)
     }

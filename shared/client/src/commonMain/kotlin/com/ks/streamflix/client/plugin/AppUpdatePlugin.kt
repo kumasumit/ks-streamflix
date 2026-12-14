@@ -106,7 +106,7 @@ internal fun Section(u: AppUpdater) {
     val checkedFromMenu = LocalDevUpdateChecked.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(Res.string.common_app_update_section), style = MaterialTheme.typography.titleMedium)
+        com.ks.streamflix.client.ui.SettingsSectionTitle(stringResource(Res.string.common_app_update_section))
         val version = u.shownVersion
         if (version == null || "-dev" in version) {
             // A DEV build (`X.Y.Z-dev+commit`) or a build from source never looks for production versions (SF-028).

@@ -667,10 +667,11 @@ class AppViewModel(
             keepServer()
             return true
         }
-        // Back from a profile's PIN returns to the profiles.
+        // Back from a profile's PIN returns to the profiles, or to Settings when the PIN was asked from its profile drop-down (nothing changed).
         if (_state.value.screen == Screen.Profiles && _state.value.pinFor != null) {
             _state.update { it.copy(pinFor = null, error = null) }
-            return true
+            if (!pinFromSettings) return true
+            pinFromSettings = false
         }
         val previous = backStack.removeLastOrNull() ?: return backFromOrphan()
         _state.update { it.copy(screen = previous, error = null) }
@@ -1040,6 +1041,7 @@ class AppViewModel(
     private suspend fun askWho(c: StreamflixClient): Boolean {
         if (!trainB || !c.isDevice) return false
         val list = c.profiles() ?: return false
+        pinFromSettings = false
         _state.update { it.copy(profiles = list.profiles, device = list.device, pinFor = null, profile = null, activeProfile = null, rows = emptyList()) }
         show(Screen.Profiles, root = true)
         return true
@@ -1057,7 +1059,27 @@ class AppViewModel(
 
     fun chooseProfile(profile: Profile) {
         rememberFocus(PROFILES_FOCUS, profile.id)
+        pinFromSettings = false
         if (profile.pin) _state.update { it.copy(pinFor = profile, error = null) } else watchAs(profile, null)
+    }
+
+    /** The PIN screen was opened from Settings' profile drop-down: Back returns there unchanged. */
+    private var pinFromSettings = false
+
+    /**
+     * Settings' profile drop-down (specs/settings-page.md): another profile switches to it as "Who’s watching?" does; one with a PIN asks
+     * for it first on the PIN screen and switches only when the server accepts it. The active profile changes nothing.
+     */
+    fun chooseProfileInSettings(profile: Profile) {
+        if (profile.id == _state.value.activeProfile?.id) return
+        rememberFocus(PROFILES_FOCUS, profile.id)
+        if (profile.pin) {
+            pinFromSettings = true
+            _state.update { it.copy(pinFor = profile, error = null) }
+            show(Screen.Profiles)
+        } else {
+            watchAs(profile, null)
+        }
     }
 
     /** The PIN of the profile being asked for. */
@@ -1092,6 +1114,7 @@ class AppViewModel(
             }
             if (servers == null) settings.putString(SettingKeys.PROFILE, chosen.id.toString())
             else c.serverKey?.let { servers.chooseProfile(it, chosen.id) }
+            pinFromSettings = false
             _state.update { it.copy(profile = chosen.name, activeProfile = chosen, pinFor = null, rows = emptyList()) }
             openHome()
         }
@@ -1102,6 +1125,7 @@ class AppViewModel(
         if (!trainB || client !== c || _state.value.screen == Screen.Profiles || _state.value.screen is Screen.PairLink) return
         job?.cancel()
         c.profileSession = null
+        pinFromSettings = false
         _state.update { it.copy(rows = emptyList(), pinFor = null, profile = null, activeProfile = null, busy = false) }
         show(Screen.Profiles, root = true)
         viewModelScope.launch { reloadProfiles(c) }
@@ -1117,7 +1141,7 @@ class AppViewModel(
         }
     }
 
-    /** Asks for this device's name again, for Settings; a server out of reach leaves the one shown. */
+    /** Asks for this device's name and profiles again, for Settings (its profile drop-down); a server out of reach leaves the ones shown. */
     fun refreshDeviceName() {
         val c = client ?: return
         if (_state.value.profile == null) return
@@ -1127,7 +1151,7 @@ class AppViewModel(
                 if (client === c && list != null) {
                     _state.update { s ->
                         val updated = s.activeProfile?.let { cur -> list.profiles.firstOrNull { it.id == cur.id } } ?: s.activeProfile
-                        s.copy(device = list.device, activeProfile = updated, profile = updated?.name ?: s.profile)
+                        s.copy(device = list.device, activeProfile = updated, profile = updated?.name ?: s.profile, profiles = list.profiles)
                     }
                 }
             } catch (_: ApiException) {

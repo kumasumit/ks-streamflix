@@ -34,6 +34,8 @@
   "users.error.exists": "इस नाम का यूज़र पहले से है।",
   "users.error.owner": "मालिक को हटाया नहीं जा सकता।",
   "users.error.wrongPassword": "मौजूदा पासवर्ड गलत है।",
+  "users.error.displayName": "दूसरी भाषा में नाम ज़्यादा से ज़्यादा 60 अक्षरों का हो सकता है, बिना कंट्रोल कैरेक्टर के।",
+  "users.error.displayNameLanguage": "अभी नाम सिर्फ़ हिंदी में दिया जा सकता है।",
   "auth.error.pairDevice": "इस डिवाइस को सर्वर से पेयर करें: सर्वर वाले कंप्यूटर पर डैशबोर्ड खोलें और ‘डिवाइस पेयर करें’ चुनें।",
   "auth.error.serverComputer": "यह पेज सिर्फ़ सर्वर वाले कंप्यूटर पर खुलता है।",
   "auth.error.host": "यह पता मान्य नहीं है। सर्वर वाले कंप्यूटर पर localhost पर StreamFlix खोलें।",

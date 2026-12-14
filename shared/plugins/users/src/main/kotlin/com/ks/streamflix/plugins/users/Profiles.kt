@@ -40,6 +40,8 @@ internal class Profiles(
     private val clock: () -> Long,
     private val iterations: Int,
     private val avatarOf: suspend (Long) -> String? = { null },
+    private val namesOf: suspend (Long) -> Map<String, String> = { emptyMap() },
+    private val kidsOf: (User) -> Boolean = { false },
 ) : DeviceViewers {
     companion object {
         /** Set by the seeded DEV test server (`DevSeed.apply`): every device may use every profile. */
@@ -141,7 +143,7 @@ internal class Profiles(
         return core.auth.users().filter { all || it.id == device.userId || grant[it.id]?.let { at -> at == core.auth.userCreatedAt(it.id) } == true }
     }
 
-    suspend fun profile(user: User) = Profile(user.id, user.name, pinOf(user.id) != null, avatarOf(user.id))
+    suspend fun profile(user: User) = Profile(user.id, user.name, pinOf(user.id) != null, avatarOf(user.id), namesOf(user.id), user.owner, kidsOf(user))
 
     suspend fun hasPin(userId: Long) = pinOf(userId) != null
 

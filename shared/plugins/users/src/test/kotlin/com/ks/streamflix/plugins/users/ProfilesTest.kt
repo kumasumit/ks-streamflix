@@ -22,6 +22,8 @@ import com.ks.streamflix.api.ProgressUpdate
 import com.ks.streamflix.api.StreamLink
 import com.ks.streamflix.api.TranscodeApi
 import com.ks.streamflix.api.UserSettings
+import com.ks.streamflix.api.UserList
+import com.ks.streamflix.api.UserUpdate
 import com.ks.streamflix.api.UsersApi
 import com.ks.streamflix.api.WatchStateApi
 import com.ks.streamflix.ffmpeg.Ffmpeg
@@ -168,7 +170,7 @@ class ProfilesTest {
             s.token = s.server.ownerSession()
             val device = s.again(first)
             assertEquals("profiles.error.select", device.send(ApiV1.LIBRARIES).code(), "device and profile together")
-            assertEquals(listOf(Profile(home.kid, "Kid")), device.profiles(), "only the profile it was paired for")
+            assertEquals(listOf(Profile(home.kid, "Kid", kids = true)), device.profiles(), "only the profile it was paired for (up to 10 years: a kids profile)")
             assertEquals(200, device.choose(home.kid).statusCode())
             assertEquals(listOf("Films"), device.libraries())
             assertEquals(mapOf(home.cartoon.id to 20_000L), device.continuing())
@@ -381,6 +383,78 @@ class ProfilesTest {
         assertTrue(Files.list(folder).use { files -> files.anyMatch { it.fileName.toString().startsWith("profiles.json.broken") } }, "kept aside")
     }
 
+    // issue: SF-096
+    // specs/settings-page.md: a device's profile list carries each profile's display names, whether it is the owner's, and the Kids mark
+    // (another than the owner's with an age limit of 12 or less); the names come back after a restart and go with a removed profile.
+    @Test fun profilesCarryTheirHindiNamesTheOwnerAndTheKidsMark() {
+        val data = Files.createTempDirectory("sf-names")
+        var kid = 0L
+        var device: Device
+        TestServer(data, plugins(true)).use { s ->
+            val home = s.home()
+            kid = home.kid
+            device = s.device(home.kid)
+            s.allow(device, 1)
+            val saved = s.send(UsersApi.user(home.kid), "PUT", UserUpdate(listOf(home.films), maxAge = 10, displayNames = mapOf("hi" to " आशा ")).json())
+            assertEquals(200, saved.statusCode(), saved.body())
+            assertEquals(mapOf("hi" to "आशा"), saved.body().decode<UserSettings>().displayNames, "trimmed")
+            val byId = device.profiles().associateBy { it.id }
+            assertEquals(Profile(home.kid, "Kid", displayNames = mapOf("hi" to "आशा"), kids = true), byId.getValue(home.kid))
+            assertEquals(Profile(1, "owner", owner = true), byId.getValue(1))
+            assertEquals("आशा", byId.getValue(home.kid).shownName("hi"))
+            assertEquals("Kid", byId.getValue(home.kid).shownName("en"))
+            // Choosing it gives the same profile, names included.
+            assertEquals(mapOf("hi" to "आशा"), device.choose(home.kid).body().decode<ProfileSession>().profile.displayNames)
+            // A limit over 12 is no kids profile.
+            s.send(UsersApi.user(home.kid), "PUT", UserUpdate(listOf(home.films), maxAge = 14).json())
+            assertFalse(device.profiles().first { it.id == home.kid }.kids)
+            assertEquals(mapOf("hi" to "आशा"), device.profiles().first { it.id == home.kid }.displayNames, "null displayNames leave them")
+        }
+        TestServer(data, plugins(true)).use { s ->
+            s.token = s.server.ownerSession()
+            device = s.again(device)
+            assertEquals(mapOf("hi" to "आशा"), device.profiles().first { it.id == kid }.displayNames, "kept across a restart")
+            // A refused name changes nothing, the rest of the update included.
+            val long = s.send(UsersApi.user(kid), "PUT", UserUpdate(maxAge = 7, displayNames = mapOf("hi" to "क".repeat(61))).json())
+            assertEquals(400, long.statusCode())
+            assertEquals("users.error.displayName", long.code())
+            assertEquals(400, s.send(UsersApi.user(kid), "PUT", UserUpdate(displayNames = mapOf("fr" to "Asha")).json()).statusCode())
+            assertEquals(mapOf("hi" to "आशा"), device.profiles().first { it.id == kid }.displayNames)
+            // An empty name removes it: the main name shows again.
+            s.send(UsersApi.user(kid), "PUT", UserUpdate(maxAge = 14, displayNames = mapOf("hi" to "")).json())
+            assertEquals(emptyMap(), device.profiles().first { it.id == kid }.displayNames)
+            assertEquals("Kid", device.profiles().first { it.id == kid }.shownName("hi"))
+            s.send(UsersApi.user(kid), "PUT", UserUpdate(maxAge = 14, displayNames = mapOf("hi" to "आशा")).json())
+            assertEquals(204, s.send(UsersApi.user(kid), "DELETE").statusCode())
+        }
+        assertFalse(data.resolve("plugins/users/names.json").readText().contains("आशा"), "a removed profile's names go with it")
+    }
+
+    // issue: SF-096
+    // The file is new: a server upgraded from a version without it starts with no display names; an unreadable one is set aside and counts as empty.
+    @Test fun aMissingOrUnreadableNamesFileMeansNoDisplayNames() {
+        val data = Files.createTempDirectory("sf-names-old")
+        var kid = 0L
+        TestServer(data, plugins(true)).use { s ->
+            val home = s.home()
+            kid = home.kid
+            assertFalse(data.resolve("plugins/users/names.json").exists(), "nothing written until a name is given")
+            assertEquals(emptyMap(), s.send(UsersApi.BASE).body().decode<UserList>().users.first { it.id == home.kid }.displayNames)
+        }
+        // An entry of an earlier user with the same ID (another creation time) is not this one's.
+        data.resolve("plugins/users/names.json").writeText("""{"version":1,"names":{"$kid":{"created":1,"displayNames":{"hi":"पुराना"}}}}""")
+        TestServer(data, plugins(true)).use { s ->
+            s.token = s.server.ownerSession()
+            assertEquals(emptyMap(), s.send(UsersApi.BASE).body().decode<UserList>().users.first { it.id == kid }.displayNames)
+        }
+        data.resolve("plugins/users/names.json").writeText("{not json")
+        TestServer(data, plugins(true)).use { s ->
+            s.token = s.server.ownerSession()
+            assertTrue(s.send(UsersApi.BASE).body().decode<UserList>().users.all { it.displayNames.isEmpty() })
+            assertTrue(Files.list(data.resolve("plugins/users")).use { f -> f.anyMatch { it.fileName.toString().startsWith("names.json.broken") } }, "kept aside")
+        }
+    }
+
     @Test fun theAdministratorManagesProfilesOnTheDashboard() = TestServer(plugins = plugins(true)).use { s ->
         val home = s.home()
         val device = s.device(home.kid, "Kitchen tablet")
@@ -400,7 +474,11 @@ class ProfilesTest {
 
         post("add", "name" to "Guest", "allLibraries" to "on", "pin" to "4321")
         val guest = runBlocking { s.server.auth.users().first { it.name == "Guest" }.id }
-        post("update", "id" to "${home.kid}", "name" to "Asha", "library" to "${home.films}", "maxAge" to "10")
+        post("update", "id" to "${home.kid}", "name" to "Asha", "library" to "${home.films}", "maxAge" to "10", "displayName.hi" to "आशा")
+        // issue: SF-096
+        assertContains(page().body(), "name=displayName.hi")
+        assertContains(page().body(), "value=\"आशा\"")
+        assertEquals(mapOf("hi" to "आशा"), runBlocking { s.send(UsersApi.BASE).body().decode<UserList>().users.first { it.id == home.kid }.displayNames })
         post("device", "id" to "${device.id}", "profile" to "$guest")
         assertEquals(listOf("Asha" to false, "Guest" to true), device.profiles().map { it.name to it.pin })
         post("update", "id" to "$guest", "name" to "Guest", "allLibraries" to "on", "removePin" to "on")

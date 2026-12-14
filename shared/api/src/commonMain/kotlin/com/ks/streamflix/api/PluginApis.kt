@@ -253,6 +253,8 @@ data class UserSettings(
     val blockUnrated: Boolean = false,
     /** Profile picture version hash (`img-...`) or preset id (`preset:...`); null when unset. */
     val avatar: String? = null,
+    /** The name in other languages ([ProfileNames]); empty when there is none. */
+    val displayNames: Map<String, String> = emptyMap(),
 )
 
 @Serializable
@@ -262,7 +264,14 @@ data class UserList(val users: List<UserSettings>)
 data class NewUser(val name: String, val password: String, val libraries: List<Long>? = null, val maxAge: Int? = null, val blockUnrated: Boolean = false)
 
 @Serializable
-data class UserUpdate(val libraries: List<Long>? = null, val maxAge: Int? = null, val blockUnrated: Boolean = false, val password: String? = null)
+data class UserUpdate(
+    val libraries: List<Long>? = null,
+    val maxAge: Int? = null,
+    val blockUnrated: Boolean = false,
+    val password: String? = null,
+    /** Names in other languages to change ([ProfileNames]): each language given is set, an empty name removes it, the others stay; null: none. */
+    val displayNames: Map<String, String>? = null,
+)
 
 @Serializable
 data class PasswordChange(val current: String, val new: String)
@@ -317,9 +326,39 @@ object ProfilesApi {
     fun devicePermissions(id: Long) = "${device(id)}/permissions"
 }
 
-/** A profile a device may use; [pin]: choosing it asks for its PIN; [avatar]: version hash or preset id. */
+/**
+ * A profile a device may use; [pin]: choosing it asks for its PIN; [avatar]: version hash or preset id.
+ * [displayNames]: its name in other languages (language code to name, for example `{"hi": "आरव"}`); [owner]: the server's owner;
+ * [kids]: a kids profile (specs/settings-page.md). Every field after [name] is optional both ways: an older server sends none of them.
+ */
 @Serializable
-data class Profile(val id: Long, val name: String, val pin: Boolean = false, val avatar: String? = null)
+data class Profile(
+    val id: Long,
+    val name: String,
+    val pin: Boolean = false,
+    val avatar: String? = null,
+    val displayNames: Map<String, String> = emptyMap(),
+    val owner: Boolean = false,
+    val kids: Boolean = false,
+) {
+    /** The name to show in [language] (a language code such as `hi`): its display name there, else the main name. */
+    fun shownName(language: String): String = ProfileNames.shown(name, displayNames, language)
+}
+
+/** A profile's display names in other languages (specs/settings-page.md, "Display names in other languages"). */
+object ProfileNames {
+    /** The languages a profile may have a display name in, besides its main (English) name. */
+    val LANGUAGES = setOf("hi")
+    const val MAX_LENGTH = 60
+    /** A profile other than the owner's with an age limit of this or less is a kids profile. */
+    const val KIDS_MAX_AGE = 12
+
+    /** [displayNames]' name for [language] when it is not blank, else [name]. */
+    fun shown(name: String, displayNames: Map<String, String>, language: String): String =
+        displayNames[language.substringBefore('-').substringBefore('_').lowercase()]?.trim()?.takeIf { it.isNotEmpty() } ?: name
+
+    fun isKids(owner: Boolean, maxAge: Int?): Boolean = !owner && maxAge != null && maxAge <= KIDS_MAX_AGE
+}
 
 /** [device]: the asking device's name on the server, which the administrator may change. */
 @Serializable

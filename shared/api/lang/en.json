@@ -34,6 +34,8 @@
   "users.error.exists": "A user with this name already exists.",
   "users.error.owner": "The owner can’t be removed.",
   "users.error.wrongPassword": "The current password is wrong.",
+  "users.error.displayName": "A name in another language is at most 60 characters, without control characters.",
+  "users.error.displayNameLanguage": "A name can only be given in Hindi for now.",
   "auth.error.pairDevice": "Pair this device with the server: on the server computer, open the dashboard and choose Pair a device.",
   "auth.error.serverComputer": "This page opens only on the server computer.",
   "auth.error.host": "This address is not allowed. Open StreamFlix at localhost on the server computer.",

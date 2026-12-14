@@ -150,7 +150,8 @@ import com.ks.streamflix.client.resources.client_profiles_heading
 import com.ks.streamflix.client.resources.client_profiles_locked
 import com.ks.streamflix.client.resources.client_profiles_pin
 import com.ks.streamflix.client.resources.client_profiles_submit
-import com.ks.streamflix.client.resources.client_profiles_switch
+import com.ks.streamflix.client.resources.client_settings_language_system
+import com.ks.streamflix.client.resources.client_settings_server_profile
 import com.ks.streamflix.client.resources.client_profiles_watching
 import com.ks.streamflix.client.resources.client_settings_device
 import com.ks.streamflix.client.resources.client_settings_server
@@ -261,6 +262,7 @@ fun StreamflixApp(vm: AppViewModel, header: @Composable () -> Unit = {}) {
             LocalCardImage provides cardImage,
             LocalCardBackdrop provides cardBackdrop,
             LocalProfileAvatar provides profileAvatar,
+            LocalAppLanguage provides resolveLanguage(state.language, host.preferredLanguages),
         ) {
         StreamflixTheme(host.isTv, state.theme) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -530,7 +532,7 @@ private fun ProfileCard(
             }
         }
         Text(
-            profile.name,
+            profile.shownName(LocalAppLanguage.current),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
@@ -559,16 +561,11 @@ internal fun ProfileAvatar(profile: Profile, size: androidx.compose.ui.unit.Dp, 
     val bitmap by produceState<ImageBitmap?>(null, profile.id, av) {
         value = if (av != null && !av.startsWith("preset:")) loader(profile) else null
     }
+    // The colour stays with the main name; the initials follow the name shown in the app's language (specs/settings-page.md).
     val rgb = ProfilesApi.avatarColor(av, profile.id, profile.name)
     val bg = Color(0xFF000000L or rgb.toLong())
-    val initials = remember(profile.name) {
-        val parts = profile.name.trim().split(Regex("""\s+""")).filter { it.isNotEmpty() }
-        when {
-            parts.isEmpty() -> "?"
-            parts.size == 1 -> parts[0].take(1).uppercase()
-            else -> (parts.first().take(1) + parts.last().take(1)).uppercase()
-        }
-    }
+    val shown = profile.shownName(LocalAppLanguage.current)
+    val initials = remember(shown) { avatarInitials(shown) }
     Box(
         modifier.size(size).clip(CircleShape).background(bg),
         contentAlignment = Alignment.Center,
@@ -587,6 +584,27 @@ internal fun ProfileAvatar(profile: Profile, size: androidx.compose.ui.unit.Dp, 
     }
 }
 
+/**
+ * One letter for a one-word name, the first and last word's first letters otherwise; "?" for a blank name. A Devanagari name gets its
+ * first letter only, with its vowel sign (आरव शाह: आ), since two such letters read as a word.
+ */
+internal fun avatarInitials(name: String): String {
+    val parts = name.trim().split(Regex("""\s+""")).filter { it.isNotEmpty() }
+    return when {
+        parts.isEmpty() -> "?"
+        parts.size == 1 || parts[0][0] in '\u0900'..'\u097F' -> parts[0].firstLetter().uppercase()
+        else -> (parts.first().firstLetter() + parts.last().firstLetter()).uppercase()
+    }
+}
+
+/** The first letter as it is seen: a Devanagari consonant keeps its vowel sign or virama (आ, कि), and a surrogate pair stays whole. */
+private fun String.firstLetter(): String {
+    if (isEmpty()) return this
+    var end = if (this[0].isHighSurrogate() && length > 1) 2 else 1
+    while (end < length && (this[end].category == CharCategory.NON_SPACING_MARK || this[end].category == CharCategory.COMBINING_SPACING_MARK)) end++
+    return substring(0, end)
+}
+
 @Composable
 private fun ProfilePin(vm: AppViewModel, state: UiState, profile: Profile) {
     var pin by remember(profile.id) { mutableStateOf("") }
@@ -595,7 +613,7 @@ private fun ProfilePin(vm: AppViewModel, state: UiState, profile: Profile) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             BackRow(vm, "")
             ProfileAvatar(profile, 44.dp)
-            Heading(profile.name, maxLines = 1)
+            Heading(profile.shownName(LocalAppLanguage.current), maxLines = 1)
         }
         // Above the field, where the keyboard that opens on a TV does not cover it.
         ErrorText(state.error)
@@ -703,7 +721,7 @@ internal fun HomeScreen(vm: AppViewModel, state: UiState) {
                         OutlinedButton(onClick = vm::switchProfile, modifier = Modifier.padding(end = 8.dp).focusRing(PillShape)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 ProfileAvatar(active, 24.dp)
-                                Text(stringResource(Res.string.client_profiles_current, name), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(stringResource(Res.string.client_profiles_current, active.shownName(LocalAppLanguage.current)), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -993,60 +1011,72 @@ internal val SCROLL_END_ROOM = 96.dp
 
 @Composable
 internal fun SettingsScreen(vm: AppViewModel, state: UiState) {
-    // The D-pad focus starts on the chosen language. Choosing one rebuilds the screen in the new
-    // language (ProvideLanguage), so this also keeps the focus on the button just pressed.
+    // The D-pad focus starts on the Language drop-down. Choosing a language rebuilds the screen in it (ProvideLanguage), so this also
+    // brings the focus back to that drop-down.
     val chosen = remember { FocusRequester() }
     val scroll = rememberScrollState()
     // SF-047: the menu's "Check for updates" shows App updates, the last section, whatever the window size; the result appears there a moment later.
     LaunchedEffect(state.settingsToUpdates) {
         if (state.settingsToUpdates > 0) kotlinx.coroutines.withTimeoutOrNull(20_000) { snapshotFlow { scroll.maxValue }.collect { scroll.scrollTo(it) } }
     }
-    Column(Modifier.widthIn(max = 520.dp).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val language = LocalAppLanguage.current
+    Column(Modifier.widthIn(max = 640.dp).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         BackRow(vm, stringResource(Res.string.common_settings))
-        Text(stringResource(Res.string.common_language), style = MaterialTheme.typography.titleMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(
-                LanguageChoice.System to Res.string.common_language_system,
-                LanguageChoice.English to Res.string.common_language_english,
-                LanguageChoice.Hindi to Res.string.common_language_hindi,
-            ).forEach { (choice, label) ->
-                ChoiceButton(stringResource(label), state.language == choice, if (state.language == choice) Modifier.focusRequester(chosen) else Modifier) {
-                    vm.chooseLanguage(choice)
-                }
-            }
+        // Every choice is a drop-down showing its value; actions stay buttons (specs/settings-page.md). Theme: Settings, then Appearance,
+        // then Theme (suite rule), three choices, never a toggle.
+        SettingsSectionTitle(stringResource(Res.string.client_settings_appearance))
+        val languageName = stringResource(if (resolveLanguage(LanguageChoice.System, vm.host.preferredLanguages) == "hi") Res.string.common_language_hindi else Res.string.common_language_english)
+        SettingRow(stringResource(Res.string.common_language)) {
+            SettingDropDown(
+                state.language,
+                listOf(
+                    DropDownOption(LanguageChoice.System, stringResource(Res.string.client_settings_language_system, languageName)),
+                    DropDownOption(LanguageChoice.English, stringResource(Res.string.common_language_english)),
+                    DropDownOption(LanguageChoice.Hindi, stringResource(Res.string.common_language_hindi)),
+                ),
+                vm::chooseLanguage, "settingLanguage", focus = chosen,
+            )
         }
-        // Settings, then Appearance, then Theme (suite rule): three choices, never a toggle.
-        Text(stringResource(Res.string.client_settings_appearance), style = MaterialTheme.typography.titleLarge)
-        Text(stringResource(Res.string.common_theme_title), style = MaterialTheme.typography.titleMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(
-                ThemeMode.SYSTEM to Res.string.common_theme_system,
-                ThemeMode.LIGHT to Res.string.common_theme_light,
-                ThemeMode.DARK to Res.string.common_theme_dark,
-            ).forEach { (mode, label) ->
-                ChoiceButton(stringResource(label), state.theme == mode) { vm.chooseTheme(mode) }
-            }
+        SettingRow(stringResource(Res.string.common_theme_title)) {
+            SettingDropDown(
+                state.theme,
+                listOf(
+                    DropDownOption(ThemeMode.SYSTEM, stringResource(Res.string.common_theme_system)),
+                    DropDownOption(ThemeMode.LIGHT, stringResource(Res.string.common_theme_light)),
+                    DropDownOption(ThemeMode.DARK, stringResource(Res.string.common_theme_dark)),
+                ),
+                vm::chooseTheme, "settingTheme",
+            )
         }
-        Text(stringResource(Res.string.client_layout_title), style = MaterialTheme.typography.titleMedium)
-        LayoutSwitcher(state.layout, vm::chooseLayout)
-        if (vm.host.turnsWithPhone) ScreenRotationSettings(vm.host.settings)
-        Spacer(Modifier.height(8.dp))
+        SettingRow(stringResource(Res.string.client_layout_title)) {
+            SettingDropDown(
+                state.layout,
+                listOf(
+                    DropDownOption(LayoutMode.Grid, stringResource(Res.string.client_layout_grid)),
+                    DropDownOption(LayoutMode.List, stringResource(Res.string.client_layout_list)),
+                ),
+                vm::chooseLayout, "settingLayout",
+            )
+        }
+        SettingsSectionTitle(stringResource(Res.string.client_settings_server_profile))
+        if (state.profile != null) ProfileDropDown(vm, state)
         Muted(stringResource(Res.string.client_settings_server, state.serverName?.let { "$it (${state.server})" } ?: state.server.orEmpty()))
         state.user?.let { Muted(stringResource(Res.string.client_settings_user, it)) }
         state.profile?.let { name ->
-            val active = state.activeProfile ?: Profile(0L, name)
             state.device?.let { Muted(stringResource(Res.string.client_settings_device, it)) }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ProfileAvatar(active, 32.dp)
-                Muted(stringResource(Res.string.client_profiles_watching, name))
-            }
-            OutlinedButton(onClick = vm::switchProfile, modifier = Modifier.focusRing(PillShape)) { Text(stringResource(Res.string.client_profiles_switch)) }
+            Muted(stringResource(Res.string.client_profiles_watching, state.activeProfile?.shownName(language) ?: name))
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = vm::signOut, modifier = Modifier.focusRing(PillShape)) { Text(stringResource(Res.string.client_settings_sign_out)) }
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = vm::changeServer, modifier = Modifier.focusRing(PillShape)) {
                 Text(stringResource(if (vm.keepsSeveralServers) Res.string.client_servers_heading else Res.string.client_settings_change_server))
             }
+            OutlinedButton(onClick = vm::signOut, modifier = Modifier.focusRing(PillShape)) { Text(stringResource(Res.string.client_settings_sign_out)) }
+        }
+        if (vm.plugins.playbackSettings.isNotEmpty() || vm.host.turnsWithPhone) {
+            SettingsSectionTitle(stringResource(Res.string.client_settings_playback))
+            vm.plugins.playbackSettings.forEach { it() }
+            if (vm.host.turnsWithPhone) ScreenRotationSetting(vm.host.settings)
         }
         // Once: the app updates section says it where there is one.
         if (!vm.plugins.showsVersion) Muted(stringResource(Res.string.client_settings_version, vm.host.appVersion))
@@ -1059,26 +1089,25 @@ internal fun SettingsScreen(vm: AppViewModel, state: UiState) {
     }
     LaunchedEffect(Unit) {
         vm.refreshDeviceName()
-        if (vm.host.isTv) runCatching { chosen.requestFocus() }
+        // The rows are laid out a frame later (each measures its width first).
+        if (vm.host.isTv) focusWhenPlaced(chosen)
     }
 }
 
 /** Settings, Playback, Screen rotation (phone only): three choices, remembered per OS user, with the hint that the rotate button works while the system's auto-rotate is off. */
 @Composable
-private fun ScreenRotationSettings(settings: com.ks.streamflix.client.settings.SettingsStore) {
+private fun ScreenRotationSetting(settings: com.ks.streamflix.client.settings.SettingsStore) {
     var chosen by remember { mutableStateOf(RotationChoices.of(settings.getString(SettingKeys.SCREEN_ROTATION))) }
-    Text(stringResource(Res.string.client_settings_playback), style = MaterialTheme.typography.titleLarge)
-    Text(stringResource(Res.string.client_settings_rotation_title), style = MaterialTheme.typography.titleMedium)
-    // Wraps at a large text size or a narrow screen, so no choice is cut off.
-    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(
-            RotationChoices.FOLLOW to Res.string.client_settings_rotation_follow,
-            RotationChoices.LANDSCAPE to Res.string.client_settings_rotation_landscape,
-            RotationChoices.UPRIGHT to Res.string.client_settings_rotation_upright,
-        ).forEach { (id, label) ->
-            ChoiceButton(stringResource(label), chosen == id) { chosen = id; settings.putString(SettingKeys.SCREEN_ROTATION, id) }
-        }
+    SettingRow(stringResource(Res.string.client_settings_rotation_title)) {
+        SettingDropDown(
+            chosen,
+            listOf(
+                DropDownOption(RotationChoices.FOLLOW, stringResource(Res.string.client_settings_rotation_follow)),
+                DropDownOption(RotationChoices.LANDSCAPE, stringResource(Res.string.client_settings_rotation_landscape)),
+                DropDownOption(RotationChoices.UPRIGHT, stringResource(Res.string.client_settings_rotation_upright)),
+            ),
+            { id -> chosen = id; settings.putString(SettingKeys.SCREEN_ROTATION, id) }, "settingRotation",
+        )
     }
     Muted(stringResource(Res.string.client_settings_rotation_hint))
 }

@@ -268,5 +268,12 @@
   "client.settings.rotation.follow": "फ़ोन के साथ घूमे",
   "client.settings.rotation.landscape": "वीडियो के लिए लैंडस्केप",
   "client.settings.rotation.upright": "सीधी रखें",
-  "client.settings.rotation.hint": "फ़ोन का ऑटो-रोटेट बंद है? घुमाने वाला बटन फिर भी काम करता है।"
+  "client.settings.rotation.hint": "फ़ोन का ऑटो-रोटेट बंद है? घुमाने वाला बटन फिर भी काम करता है।",
+  "client.settings.languageSystem": "सिस्टम की भाषा ({language})",
+  "client.settings.serverProfile": "सर्वर और प्रोफ़ाइल",
+  "client.settings.profile": "प्रोफ़ाइल",
+  "client.profiles.kids": "बच्चे",
+  "client.profiles.manage": "प्रोफ़ाइल प्रबंधित करें",
+  "client.profiles.manageHelp": "प्रोफ़ाइल सर्वर वाले कंप्यूटर पर जोड़ी और बदली जाती हैं: KS StreamFlix Server खोलें, फिर डैशबोर्ड, फिर प्रोफ़ाइल। वहीं आप किसी प्रोफ़ाइल को हिंदी नाम भी दे सकते हैं।",
+  "client.settings.chosen": "चुना हुआ"
 }

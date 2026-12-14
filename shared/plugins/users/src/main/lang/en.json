@@ -18,6 +18,8 @@
   "profiles.page.pin": "PIN, 4 to 8 digits (optional)",
   "profiles.page.newPin": "New PIN (leave empty to keep it)",
   "profiles.page.removePin": "Remove the PIN",
+  "profiles.page.hindiName": "Hindi name (optional)",
+  "profiles.page.hindiNameHint": "Leave empty to show the English name.",
   "profiles.page.devices": "Paired devices",
   "profiles.page.devicesHint": "A device always keeps the profile it was paired for; tick the others it may use. It sees only the libraries that both the profile and the device allow.",
   "profiles.page.deviceName": "Device name",

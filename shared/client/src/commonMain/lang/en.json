@@ -268,5 +268,12 @@
   "client.settings.rotation.follow": "Follow the phone",
   "client.settings.rotation.landscape": "Landscape for video",
   "client.settings.rotation.upright": "Keep upright",
-  "client.settings.rotation.hint": "Phone’s auto-rotate off? The rotate button still works."
+  "client.settings.rotation.hint": "Phone’s auto-rotate off? The rotate button still works.",
+  "client.settings.languageSystem": "System language ({language})",
+  "client.settings.serverProfile": "Server and profile",
+  "client.settings.profile": "Profile",
+  "client.profiles.kids": "Kids",
+  "client.profiles.manage": "Manage profiles",
+  "client.profiles.manageHelp": "Profiles are added and changed on the server computer: open KS StreamFlix Server, then the dashboard, then Profiles. There you can also give a profile a Hindi name.",
+  "client.settings.chosen": "Chosen"
 }

@@ -1,16 +1,5 @@
 package com.ks.streamflix.client.plugin
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.unit.dp
 import com.ks.streamflix.api.ItemKind
 import com.ks.streamflix.api.Trains
 import com.ks.streamflix.client.playback.PlayGuide
@@ -18,13 +7,9 @@ import com.ks.streamflix.client.playback.nextEpisode
 import com.ks.streamflix.client.resources.Res
 import com.ks.streamflix.client.resources.client_settings_auto_next
 import com.ks.streamflix.client.resources.client_settings_auto_skip
-import com.ks.streamflix.client.resources.client_settings_off
-import com.ks.streamflix.client.resources.client_settings_on
 import com.ks.streamflix.client.settings.SettingKeys
 import com.ks.streamflix.client.settings.SettingsStore
-import com.ks.streamflix.client.ui.ChoiceButton
-import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.stringResource
+import com.ks.streamflix.client.ui.OnOffSetting
 
 /** "Skip intros automatically": off unless chosen. */
 fun SettingsStore.autoSkipIntro(): Boolean = getString(SettingKeys.AUTO_SKIP_INTRO) == "true"
@@ -52,23 +37,12 @@ class PlaybackMarksPlugin(private val enabled: Boolean = Trains.A) : ClientPlugi
             val next = runCatching { nextEpisode(client.items(item.libraryId), item) }.getOrNull()
             request.copy(guide = PlayGuide(marks, next, settings.autoSkipIntro(), settings.autoPlayNext()))
         }
-        context.addSettingsSection {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Switch(Res.string.client_settings_auto_skip, settings.autoSkipIntro()) { settings.putString(SettingKeys.AUTO_SKIP_INTRO, it.toString()) }
-                Switch(Res.string.client_settings_auto_next, settings.autoPlayNext()) { settings.putString(SettingKeys.AUTO_PLAY_NEXT, it.toString()) }
-            }
+        // Settings, Playback: two drop-downs, On or Off (specs/settings-page.md).
+        context.addPlaybackSetting {
+            OnOffSetting(Res.string.client_settings_auto_skip, settings.autoSkipIntro(), "settingAutoSkip") { settings.putString(SettingKeys.AUTO_SKIP_INTRO, it.toString()) }
         }
-    }
-}
-
-/** A setting that is on or off, as two buttons (the remote's focus stays on the one pressed). */
-@Composable
-private fun Switch(label: StringResource, value: Boolean, save: (Boolean) -> Unit) {
-    var on by remember { mutableStateOf(value) }
-    Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(true to Res.string.client_settings_on, false to Res.string.client_settings_off).forEach { (choice, text) ->
-            ChoiceButton(stringResource(text), on == choice) { on = choice; save(choice) }
+        context.addPlaybackSetting {
+            OnOffSetting(Res.string.client_settings_auto_next, settings.autoPlayNext(), "settingAutoNext") { settings.putString(SettingKeys.AUTO_PLAY_NEXT, it.toString()) }
         }
     }
 }

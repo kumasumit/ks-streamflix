@@ -133,7 +133,10 @@ class LayoutModeTest {
             }
         }
         onNodeWithText("लेआउट").assertIsDisplayed()
+        // A drop-down showing its value (specs/settings-page.md); the other choice is in its list.
         onNodeWithText("ग्रिड").assertIsDisplayed()
+        onNodeWithText("ग्रिड").performClick()
+        waitForIdle()
         onNodeWithText("लिस्ट").assertIsDisplayed()
         onNodeWithText("लिस्ट").performClick()
         waitForIdle()
