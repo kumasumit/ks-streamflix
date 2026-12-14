@@ -46,6 +46,9 @@ guard_focus() {
     f="$(fg)"
     case "$f" in *"$PKG"*) return 0;; esac
     for p in $PICKERS; do case "$f" in *"$p"*) return 0;; esac; done
+    # A drop-down's list (Settings) is the app's own popup window: the focus line names it "Pop-Up Window" without the package, so the app
+    # must be the resumed activity (never another app's popup).
+    case "$f" in *"Pop-Up Window"*) A shell 'dumpsys activity activities | grep -m1 -E "topResumedActivity|ResumedActivity"' 2>/dev/null | grep -q "$PKG" && return 0;; esac
     case "$f" in *NotificationShade*|*StatusBar*|*Volume*|*"=null"*|"") sleep 3; continue;; esac
     if [ "$tried" -eq 0 ]; then tried=1; A shell am start -n "$ACTIVITY" >/dev/null 2>&1; sleep 3; continue; fi
     echo "guard: not the app in front, nothing sent: $f" >> "$OUT/guard.log"; return 1
@@ -416,6 +419,18 @@ set_language() { # set_language hi|system
   sleep 1.5; back_one; to_home >/dev/null
 }
 
+c_profile_dropdown() { # SF-096: Settings > Profile is a drop-down showing the current profile; its list holds every profile, checked one first; Back closes it unchanged
+  to_home >/dev/null; tapl "Settings|सेटिंग्स" || { rec FAIL profile-dropdown "no Settings" "$(snap profile-0)"; return; }
+  tapl "dev-viewer" || { rec FAIL profile-dropdown "no Profile drop-down showing dev-viewer" "$(snap profile-0)"; return; }
+  sleep 1; D; U texts > "$OUT/profile-list.txt"; local shot miss="" w; shot="$(snap profile-list)"
+  for w in "dev-viewer" "dev-kid" "✓"; do grep -qxF "$w" "$OUT/profile-list.txt" || miss="$miss '$w'"; done
+  grep -qxiF "Manage profiles" "$OUT/profile-list.txt" && miss="$miss 'Manage profiles shown to a viewer'"
+  key KEYCODE_BACK; sleep 1; D
+  U has "dev-viewer" || miss="$miss 'the drop-down after Back'"
+  if [ -z "$miss" ]; then rec PASS profile-dropdown "Profile drop-down lists dev-viewer (checked) and dev-kid; Back closes it unchanged" "$shot"; else rec FAIL profile-dropdown "missing:$miss" "$shot"; fi
+  back_one; to_home >/dev/null
+}
+
 c_logcat() {
   A logcat -d -v time > "$OUT/logcat.txt" 2>&1
   local f a; f="$(grep -A3 'FATAL EXCEPTION' "$OUT/logcat.txt" | grep -c "Process: $PKG")"; a="$(grep -c "ANR in $PKG" "$OUT/logcat.txt")"
@@ -443,6 +458,7 @@ if setup_app; then
   want play && c_clip
   want play && c_slow
   want rotation && c_settings_rotation
+  want profile && c_profile_dropdown
   if want hindi; then
     if set_language hi; then crawl_tour hi; set_language system || { rec FAIL language-restore "could not set the app language back to the system's"; A shell pm clear $PKG >/dev/null 2>&1; }
     else rec FAIL crawl-hi "could not switch the app to Hindi" "$(snap lang-hi)"; fi
