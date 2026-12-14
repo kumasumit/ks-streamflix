@@ -26,6 +26,7 @@ okf_version: "0.2"
 * [Windows firewall rule](windows-firewall.md) - Phase 2, build flag C: on its first start the Windows server asks whether to add a firewall rule for private networks only, behind Windows' administrator prompt, and the dashboard offers it again.
 * [Validation evidence](validation.md) - Phase 2, train 2E: every line of the architecture review's validation plan and every acceptance criterion of trains 2A to 2D, with today's evidence and what is still open.
 * [App updates](app-updates.md) - How KS StreamFlix finds a newer version of itself on GitHub, shows it in Settings and installs it, using the suite's shared app-update helpers.
+* [Settings page with drop-downs and the profile drop-down](settings-page.md) - Approved by the owner on 2026-12-14: every choice in the apps' Settings is a drop-down showing its current value, the profile is chosen from a drop-down with pictures, PIN locks and a Kids label, and a profile may carry a Hindi display name.
 
 # Plans
 
