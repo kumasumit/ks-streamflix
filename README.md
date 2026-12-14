@@ -14,11 +14,10 @@ KS StreamFlix is a free home media server with its own apps. You keep your movie
 
 | | Platform | Status |
 |---|---|---|
-| **Server** (KS StreamFlix Server) | macOS (Apple silicon), Windows 11 | macOS: released. Windows: **Beta** |
+| **Server** (KS StreamFlix Server) | macOS (Apple silicon), Windows 11 | released |
 | **Client** | Android phone, Google TV | released |
-| **Client** | macOS, Windows 11 | new in 1.8.0. Windows is **Beta** |
+| **Client** | macOS, Windows 11 | released (new in 1.8.0) |
 
-**Beta** means the Windows build passes every automated test but has not yet been tested enough on real Windows computers. It stays Beta until that testing is done. Please report anything odd.
 
 ## 3. Download and install
 

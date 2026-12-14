@@ -14,11 +14,10 @@ KS StreamFlix एक मुफ़्त होम मीडिया सर्�
 
 | | प्लैटफ़ॉर्म | स्थिति |
 |---|---|---|
-| **सर्वर** (KS StreamFlix Server) | macOS (Apple silicon), Windows 11 | macOS: रिलीज़ हो चुका है। Windows: **Beta** |
+| **सर्वर** (KS StreamFlix Server) | macOS (Apple silicon), Windows 11 | रिलीज़ हो चुका है |
 | **क्लाइंट** | Android फ़ोन, Google TV | रिलीज़ हो चुका है |
-| **क्लाइंट** | macOS, Windows 11 | 1.8.0 में नया। Windows **Beta** है |
+| **क्लाइंट** | macOS, Windows 11 | रिलीज़ हो चुका है (1.8.0 में नया) |
 
-**Beta** का मतलब है कि Windows बिल्ड सारे ऑटोमैटिक टेस्ट पास करता है, लेकिन असली Windows कंप्यूटरों पर अभी काफ़ी टेस्ट नहीं हुआ है। टेस्टिंग पूरी होने तक वह Beta रहेगा। कुछ भी अजीब दिखे तो बताएं।
 
 ## 3. डाउनलोड और इंस्टॉल
 
