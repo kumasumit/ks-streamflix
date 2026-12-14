@@ -34,7 +34,8 @@ class DocumentsPlugin(
     readTimeoutMillis: Long = Extraction.DEFAULT_TIMEOUT_MILLIS,
     readMaxBytes: Long = Extraction.DEFAULT_MAX_BYTES,
 ) : ServerPlugin {
-    private val extraction = Extraction(readMaxBytes, readTimeoutMillis)
+    /** Tests give their own reader (before the plugin is installed). */
+    internal var extraction = Extraction(readMaxBytes, readTimeoutMillis)
 
     override val id = "documents"
 

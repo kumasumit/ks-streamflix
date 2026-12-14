@@ -12,7 +12,6 @@ import java.nio.file.attribute.BasicFileAttributes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.job
@@ -54,9 +53,12 @@ internal class DocumentIndex(
     /** Waits for everything requested so far. */
     suspend fun await() = scope.coroutineContext.job.children.toList().joinAll()
 
+    /** Stops the scan first, then the reader, so a read cut short by the stop is never saved (SF-102). */
     fun close() = runBlocking {
+        val scanning = scope.coroutineContext.job
+        scanning.cancel()
         extraction.close()
-        scope.coroutineContext.job.cancelAndJoin()
+        scanning.join()
     }
 
     private suspend fun update(library: Library) {
@@ -72,6 +74,7 @@ internal class DocumentIndex(
             val old = known[item.id]
             val now = look(item, library, old) ?: continue
             if (now.first == old) continue
+            currentCoroutineContext().ensureActive()
             store.run { q ->
                 q.transaction {
                     q.upsert(now.first)
@@ -94,7 +97,8 @@ internal class DocumentIndex(
             val attributes = Files.readAttributes(file, BasicFileAttributes::class.java)
             val modified = attributes.lastModifiedTime().toMillis()
             val name = file.fileName.toString()
-            if (old != null && old.size == attributes.size() && old.modified == modified && old.extract_version == VERSION && old.name == name) {
+            if (old != null && old.size == attributes.size() && old.modified == modified && old.extract_version == VERSION && old.name == name &&
+                old.text_state != TextState.TIMED_OUT) {
                 return@withContext old to null
             }
             val found = read(file, attributes.size())
@@ -125,7 +129,7 @@ internal class DocumentIndex(
          * The version of what is kept per document. Raise it when the extraction changes (a new
          * format, a better flattening): every document is then read again, nothing else is lost.
          */
-        const val VERSION = 1L
+        const val VERSION = 2L
     }
 }
 

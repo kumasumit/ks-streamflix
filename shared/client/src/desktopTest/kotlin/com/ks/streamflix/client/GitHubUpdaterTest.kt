@@ -197,7 +197,66 @@ class GitHubUpdaterTest {
             now += 60_000L
             u.onForeground()
             Thread.sleep(80)
-            assertEquals(1, fetchCalls.get(), "failed silent check still throttles resume within 24h")
+            assertEquals(1, fetchCalls.get(), "a failed automatic check backs off for an hour")
+        } finally {
+            u.close()
+        }
+    }
+
+    // issue: SF-103
+    @Test fun aFailedAutomaticCheckIsTriedAgainAfterAnHourAndTheDailyTimeIsKeptForSuccess() {
+        var now = 1_000_000_000L
+        var fail = true
+        var calls = 0
+        val settings = MemorySettings()
+        val u = GitHubUpdater(
+            GitHubUpdater.REPO, "1.0.0", UpdatePlatform.ANDROID, settings, installer,
+            fetch = { calls++; if (fail) throw IOException("offline"); release("1.0.0") },
+            scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined),
+            clock = { now },
+        )
+        try {
+            u.onForeground()
+            assertEquals(1, calls)
+            assertEquals(null, settings.getString("update.lastCheck"), "a failed attempt is not a check")
+            now += 60_000L
+            u.onForeground()
+            assertEquals(1, calls, "no new attempt a minute after the failure")
+            now += 61 * 60_000L
+            u.onForeground()
+            assertEquals(2, calls, "tried again after the backoff, not a day later")
+            fail = false
+            now += 61 * 60_000L
+            u.onForeground()
+            assertEquals(3, calls)
+            assertTrue(settings.getString("update.lastCheck") != null, "a check that got an answer is recorded")
+            now += 2 * 60 * 60_000L
+            u.onForeground()
+            assertEquals(3, calls, "once a day after a success")
+            now += 24 * 60 * 60_000L
+            u.onForeground()
+            assertEquals(4, calls)
+        } finally {
+            u.close()
+        }
+    }
+
+    // issue: SF-103
+    @Test fun aFailedManualCheckDoesNotHoldBackTheAutomaticOnes() {
+        var fail = true
+        var calls = 0
+        val settings = MemorySettings()
+        val u = GitHubUpdater(
+            GitHubUpdater.REPO, "1.0.0", UpdatePlatform.ANDROID, settings, installer,
+            fetch = { calls++; if (fail) throw IOException("offline"); release("1.0.0") },
+            scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined),
+            clock = { 1_000_000_000L },
+        )
+        try {
+            u.checkNow()
+            assertEquals(1, calls)
+            u.onForeground()
+            assertEquals(2, calls, "the person's own failed check does not suppress the automatic one")
         } finally {
             u.close()
         }

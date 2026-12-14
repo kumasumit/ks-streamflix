@@ -123,7 +123,11 @@ class GitHubUpdater(
     private fun checkIfDue() {
         synchronized(jobLock) {
             val last = settings.getString(LAST_CHECK)?.toLongOrNull()
-            if (closed || devBuild || job?.isActive == true || !AppUpdate.isCheckDue(_auto.value, currentVersion, last, clock())) return
+            val now = clock()
+            // An automatic attempt that failed (no network yet) is tried again after ATTEMPT_BACKOFF_MS, not after a day (SF-103).
+            val attempt = settings.getString(LAST_ATTEMPT)?.toLongOrNull()
+            val backingOff = attempt != null && now >= attempt && now - attempt < ATTEMPT_BACKOFF_MS
+            if (closed || devBuild || job?.isActive == true || backingOff || !AppUpdate.isCheckDue(_auto.value, currentVersion, last, now)) return
             job = scope.launch { check(silent = true) }
         }
     }
@@ -153,14 +157,16 @@ class GitHubUpdater(
     /** One check; [silent] (the automatic one) shows only a newer version, never errors. */
     fun check(silent: Boolean) {
         if (!silent) _status.value = UpdateStatus.Checking
-        // Record the attempt timestamp first (SF-099) so transient I/O errors remain daily-throttled across resumes.
-        settings.putString(LAST_CHECK, clock().toString())
+        // The attempt of an automatic check is written first, so resumes do not repeat it at once (SF-099); a manual check is the
+        // person's own and never delays the automatic ones. The daily time (LAST_CHECK) is written only when a check got an answer (SF-103).
+        if (silent) settings.putString(LAST_ATTEMPT, clock().toString())
         val body = try {
             fetch(repo)
         } catch (e: IOException) {
             if (!silent) _status.value = UpdateStatus.Failed(UpdateFailure.Check, e.message ?: e.javaClass.simpleName)
             return
         }
+        settings.putString(LAST_CHECK, clock().toString())
         when (val outcome = evaluate(body)) {
             null -> if (!silent) _status.value = UpdateStatus.Failed(UpdateFailure.Unreadable)
             is UpdateOutcome.UpToDate -> if (!silent) _status.value = UpdateStatus.UpToDate(outcome.version)
@@ -247,6 +253,9 @@ class GitHubUpdater(
         const val REPO = "kumasumit/ks-streamflix"
         private const val AUTO = "update.auto"
         private const val LAST_CHECK = "update.lastCheck"
+        private const val LAST_ATTEMPT = "update.lastAttempt"
+        /** After a failed automatic check the next one waits this long (the hourly loop and each resume are throttled by it). */
+        private const val ATTEMPT_BACKOFF_MS = 60L * 60 * 1000
         private const val MAX_RESPONSE = 1 shl 20
 
         /**
