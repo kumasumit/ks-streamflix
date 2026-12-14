@@ -18,7 +18,12 @@ fun deviceProfileOf(can: PlaybackCapabilities, maxHeight: Int, maxBitrate: Long,
     return DeviceProfile(containers, video, audio, maxHeight = maxHeight, maxBitrate = maxBitrate, lateMatroskaTracks = lateMatroskaTracks)
 }
 
-/** Why the engine could not play, as the app tells it. */
+/**
+ * Why the engine could not play, as the app tells it. A Matroska file whose track list stands after
+ * its media (`PlaybackState.unsupportedLayout`, ks-utility KU-042) is `Unsupported`, so FORMAT: the
+ * server is asked once for its remux (SF-075); when none can be had (no FFmpeg, a local file) the
+ * shared player screen says "This file can't be played on this device." (its `error.unsupportedLayout`, English and Hindi).
+ */
 fun problemOf(error: PlayerError): PlaybackProblem = when (error) {
     PlayerError.Untrusted -> PlaybackProblem.UNTRUSTED
     PlayerError.Unauthorized -> PlaybackProblem.UNAUTHORIZED
