@@ -79,6 +79,9 @@ sealed interface Screen {
     /** One series of a series library: its episodes by season. */
     data class Series(val library: Library, val name: String) : Screen
     data class Detail(val item: Item) : Screen
+    /** A file from a Documents library, read in the app (specs/plan-homehub.md, section 2). */
+    data class Document(val item: Item, val view: com.ks.streamflix.client.document.DocumentView) : Screen
+
     /** One photo of a photo library, among the others it can step to. */
     data class Photo(val photos: List<Item>, val index: Int) : Screen
     /** A screen a plugin brings. */
@@ -1544,11 +1547,40 @@ class AppViewModel(
         if (_state.value.offline) return
         unattended = 0
         heard = startMs to 0L
-        if (host.hasPlayer && item.kind != ItemKind.DOCUMENT) {
+        if (item.kind == ItemKind.DOCUMENT && com.ks.streamflix.client.document.previewedInApp(item.container)) {
+            openDocument(c, item)
+        } else if (host.hasPlayer && item.kind != ItemKind.DOCUMENT) {
             work { show(Screen.Playing(item, playRequest(c, item, startMs))) }
         } else {
             work { if (!host.openExternally(c.streamLink(item.id))) throw ApiException(0, "client.error.noPlayer") }
         }
+    }
+
+    /**
+     * A TXT, MD, CSV, DOCX or XLSX file is fetched and read in the app; an old DOC or XLS, or one over
+     * the preview limit, is not fetched and says why (its Open file button still hands it to the system).
+     */
+    private fun openDocument(c: StreamflixClient, item: Item) {
+        when {
+            com.ks.streamflix.client.document.isLegacyOffice(item.container) ->
+                show(Screen.Document(item, com.ks.streamflix.client.document.DocumentView.Legacy))
+            item.size > com.ks.streamflix.client.document.PREVIEW_MAX_BYTES ->
+                show(Screen.Document(item, com.ks.streamflix.client.document.DocumentView.TooLarge))
+            else -> work {
+                val bytes = c.document(item.id)
+                val view = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    com.ks.streamflix.client.document.readDocumentView(bytes, "${item.title}.${item.container}")
+                }
+                show(Screen.Document(item, view))
+            }
+        }
+    }
+
+    /** The system's own viewer, for a document the app does not read or could not. */
+    fun openDocumentElsewhere(item: Item) {
+        val c = client ?: return
+        if (_state.value.offline) return
+        work { if (!host.openExternally(c.streamLink(item.id))) throw ApiException(0, "client.error.noPlayer") }
     }
 
     private suspend fun playRequest(c: StreamflixClient, item: Item, startMs: Long, convert: Boolean = false): PlayRequest {

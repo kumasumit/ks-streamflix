@@ -297,6 +297,7 @@ fun StreamflixApp(vm: AppViewModel, header: @Composable () -> Unit = {}) {
                         is Screen.LibraryPage -> LibraryScreen(vm, state, screen)
                         is Screen.Series -> SeriesScreen(vm, state, screen)
                         is Screen.Detail -> DetailScreen(vm, state, screen.item)
+                        is Screen.Document -> DocumentScreen(vm, state, screen)
                         Screen.Settings -> SettingsScreen(vm, state)
                         Screen.Servers -> ServersScreen(vm, state)
                         is Screen.Page -> key(screen.page) { screen.page.Content(vm, state) }

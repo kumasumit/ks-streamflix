@@ -176,6 +176,9 @@ class StreamflixClient(
 
     /** The stream URL for a player that sends [authHeaders]. */
     fun streamUrl(id: Long) = server + ApiV1.stream(id)
+
+    /** A document's bytes, to read in the app (the caller checks its size first). */
+    suspend fun document(id: Long): ByteArray = bytes("GET", ApiV1.stream(id))
     val authHeaders: Map<String, String> get() = token?.let { t ->
         mapOf("Authorization" to "Bearer $t") + listOfNotNull(profileSession?.let { ProfilesApi.SESSION_HEADER to it })
     } ?: emptyMap()
