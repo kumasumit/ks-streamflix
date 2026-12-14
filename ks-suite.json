@@ -3,6 +3,7 @@
   "group": "media",
   "icon": "clapperboard",
   "platforms": ["macos", "windows", "android", "google-tv"],
+  "platformStatus": {},
   "stack": "Kotlin Multiplatform",
   "tagline": {
     "en": "Free, open-source home media server: run it on your Mac or Windows PC, then browse and stream your library on phone and TV.",
