@@ -56,9 +56,19 @@ private val CELL_WIDTH = 160.dp
  */
 @Composable
 internal fun DocumentScreen(vm: AppViewModel, state: UiState, screen: Screen.Document) {
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        BackRow(vm, "")
-        Text(displayTitle(screen.item), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+    // SF-086: in a short window (a phone on its side) the title shares the Back row, so the page keeps the screen.
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+    val short = maxHeight < 480.dp
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(if (short) 4.dp else 12.dp)) {
+        if (short) {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BackRow(vm, "")
+                Text(displayTitle(screen.item), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            }
+        } else {
+            BackRow(vm, "")
+            Text(displayTitle(screen.item), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        }
         // SF-079: "Open in another app" with nothing to open it set the error, but this screen never showed it.
         ErrorText(state.error)
         when (val view = screen.view) {
@@ -81,6 +91,7 @@ internal fun DocumentScreen(vm: AppViewModel, state: UiState, screen: Screen.Doc
             is DocumentView.Pdf -> androidx.compose.foundation.layout.Box(Modifier.weight(1f).fillMaxWidth()) { PdfViewer(view.session, vm.host.isTv, vm.host.focusesFirstField) }
             is DocumentView.PdfFailed -> Refused(vm, state, screen.item, stringResource(pdfProblemText(view.problem)), vm.host.focusesFirstField)
         }
+    }
     }
 }
 

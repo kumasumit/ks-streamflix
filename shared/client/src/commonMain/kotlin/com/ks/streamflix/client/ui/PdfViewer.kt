@@ -8,6 +8,14 @@ import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -135,8 +143,9 @@ internal fun PdfViewer(session: PdfSession, isTv: Boolean, focusPages: Boolean =
     val list = rememberLazyListState(initialFirstVisibleItemIndex = session.lastPage.coerceIn(0, (session.pageCount - 1).coerceAtLeast(0)))
     val scope = rememberCoroutineScope()
     var zoom by remember { mutableFloatStateOf(1f) }
-    val current by remember { derivedStateOf { list.firstVisibleItemIndex } }
-    LaunchedEffect(list) { snapshotFlow { list.firstVisibleItemIndex }.collect { session.lastPage = it } }
+    // SF-087: the page that fills most of the viewport, not the first one that shows a sliver.
+    val current by remember { derivedStateOf { mostVisiblePage(list) } }
+    LaunchedEffect(list) { snapshotFlow { mostVisiblePage(list) }.collect { session.lastPage = it } }
     fun goTo(page: Int) = scope.launch { list.scrollToItem(page.coerceIn(0, session.pageCount - 1)) }
     fun zoomBy(up: Boolean) { zoom = nextZoom(zoom, up) }
     val pages = remember { FocusRequester() }
@@ -145,36 +154,65 @@ internal fun PdfViewer(session: PdfSession, isTv: Boolean, focusPages: Boolean =
     var picking by remember { mutableStateOf(false) }
     val pickButton = remember { FocusRequester() }
 
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    // SF-086: a phone (a narrow or a short window) gets small buttons that wrap, so no control is cut off and the page keeps the screen.
+    val compact = !isTv && (maxWidth < 720.dp || maxHeight < 480.dp)
+    var jumping by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)) {
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(
+            Modifier.fillMaxWidth().testTag("pdfToolbar"),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            OutlinedButton(onClick = { goTo(current - 1) }, enabled = current > 0, modifier = Modifier.focusRing(PillShape).testTag("pdfPrevious")) {
-                Text(stringResource(Res.string.client_document_previous_page))
+            val previous = stringResource(Res.string.client_document_previous_page)
+            val next = stringResource(Res.string.client_document_next_page)
+            val zoomOut = stringResource(Res.string.client_document_zoom_out)
+            val zoomIn = stringResource(Res.string.client_document_zoom_in)
+            val indicator = stringResource(Res.string.client_document_page, (current + 1).toString(), session.pageCount.toString())
+            OutlinedButton(
+                onClick = { goTo(current - 1) }, enabled = current > 0,
+                modifier = Modifier.focusRing(PillShape).then(if (compact) Modifier.compactButton(previous) else Modifier).testTag("pdfPrevious"),
+                contentPadding = if (compact) CompactPadding else ButtonDefaults.ContentPadding,
+            ) { Text(if (compact) "‹" else previous) }
+            if (compact) {
+                // The page number opens "Go to page" (a phone's own field).
+                OutlinedButton(
+                    onClick = { jumping = !jumping }, modifier = Modifier.focusRing(PillShape).testTag("pdfPageIndicator"),
+                    contentPadding = CompactPadding,
+                ) { Text(indicator, style = MaterialTheme.typography.titleSmall) }
+            } else {
+                Text(indicator, Modifier.testTag("pdfPageIndicator"), style = MaterialTheme.typography.titleSmall)
             }
-            Text(
-                stringResource(Res.string.client_document_page, (current + 1).toString(), session.pageCount.toString()),
-                Modifier.testTag("pdfPageIndicator"),
-                style = MaterialTheme.typography.titleSmall,
-            )
-            OutlinedButton(onClick = { goTo(current + 1) }, enabled = current < session.pageCount - 1, modifier = Modifier.focusRing(PillShape).testTag("pdfNext")) {
-                Text(stringResource(Res.string.client_document_next_page))
-            }
+            OutlinedButton(
+                onClick = { goTo(current + 1) }, enabled = current < session.pageCount - 1,
+                modifier = Modifier.focusRing(PillShape).then(if (compact) Modifier.compactButton(next) else Modifier).testTag("pdfNext"),
+                contentPadding = if (compact) CompactPadding else ButtonDefaults.ContentPadding,
+            ) { Text(if (compact) "›" else next) }
             if (isTv) {
                 OutlinedButton(onClick = { picking = !picking }, modifier = Modifier.focusRequester(pickButton).focusRing(PillShape).testTag("pdfGoToPage")) {
                     Text(stringResource(Res.string.client_document_go_to_page))
                 }
-            } else {
+            } else if (!compact) {
                 PageJump(session.pageCount) { goTo(it - 1) }
             }
-            OutlinedButton(onClick = { zoomBy(false) }, enabled = zoom > PDF_ZOOM_STEPS.first() + 0.01f, modifier = Modifier.focusRing(PillShape).testTag("pdfZoomOut")) {
-                Text("−  " + stringResource(Res.string.client_document_zoom_out))
-            }
+            OutlinedButton(
+                onClick = { zoomBy(false) }, enabled = zoom > PDF_ZOOM_STEPS.first() + 0.01f,
+                modifier = Modifier.focusRing(PillShape).then(if (compact) Modifier.compactButton(zoomOut) else Modifier).testTag("pdfZoomOut"),
+                contentPadding = if (compact) CompactPadding else ButtonDefaults.ContentPadding,
+            ) { Text(if (compact) "−" else "−  $zoomOut") }
             Text("${(zoom * 100).roundToInt()}%", Modifier.testTag("pdfZoom"), style = MaterialTheme.typography.bodyMedium)
-            OutlinedButton(onClick = { zoomBy(true) }, enabled = zoom < PDF_ZOOM_STEPS.last() - 0.01f, modifier = Modifier.focusRing(PillShape).testTag("pdfZoomIn")) {
-                Text("+  " + stringResource(Res.string.client_document_zoom_in))
+            OutlinedButton(
+                onClick = { zoomBy(true) }, enabled = zoom < PDF_ZOOM_STEPS.last() - 0.01f,
+                modifier = Modifier.focusRing(PillShape).then(if (compact) Modifier.compactButton(zoomIn) else Modifier).testTag("pdfZoomIn"),
+                contentPadding = if (compact) CompactPadding else ButtonDefaults.ContentPadding,
+            ) { Text(if (compact) "+" else "+  $zoomIn") }
+        }
+        if (compact && jumping) {
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                PageJump(session.pageCount, focusField = true) { goTo(it - 1); jumping = false }
             }
         }
         if (isTv && picking) {
@@ -251,6 +289,20 @@ internal fun PdfViewer(session: PdfSession, isTv: Boolean, focusPages: Boolean =
             if (pagesFocused) Box(Modifier.fillMaxSize().border(4.dp, MaterialTheme.colorScheme.primary, CardShape).testTag("pdfPagesFocus"))
         }
     }
+    }
+}
+
+/** A toolbar button of a phone: small, named for a screen reader. */
+private fun Modifier.compactButton(name: String): Modifier = defaultMinSize(minWidth = 44.dp, minHeight = 40.dp).semantics { contentDescription = name }
+
+private val CompactPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+
+/** The page of [list] with the most of its height inside the viewport (the first on a tie). */
+internal fun mostVisiblePage(list: LazyListState): Int {
+    val info = list.layoutInfo
+    val shown = info.visibleItemsInfo
+    if (shown.isEmpty()) return list.firstVisibleItemIndex
+    return shown.maxBy { minOf(it.offset + it.size, info.viewportEndOffset) - maxOf(it.offset, info.viewportStartOffset) }.index
 }
 
 /** The TV's page picker (SF-084): buttons only, so the remote never needs the keyboard. */
@@ -272,8 +324,10 @@ private fun PagePicker(start: Int, count: Int, onGo: (Int) -> Unit, onCancel: ()
 }
 
 @Composable
-private fun PageJump(count: Int, onGo: (Int) -> Unit) {
+private fun PageJump(count: Int, focusField: Boolean = false, onGo: (Int) -> Unit) {
     var text by remember { mutableStateOf("") }
+    val field = remember { FocusRequester() }
+    LaunchedEffect(Unit) { if (focusField) runCatching { field.requestFocus() } }
     val page = text.toIntOrNull()?.takeIf { it in 1..count }
     fun go() { page?.let { onGo(it); text = "" } }
     OutlinedTextField(
@@ -283,7 +337,7 @@ private fun PageJump(count: Int, onGo: (Int) -> Unit) {
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go),
         keyboardActions = KeyboardActions(onGo = { go() }),
-        modifier = Modifier.width(150.dp).testTag("pdfJump"),
+        modifier = Modifier.width(150.dp).focusRequester(field).testTag("pdfJump"),
     )
     OutlinedButton(onClick = { go() }, enabled = page != null, modifier = Modifier.focusRing(PillShape).testTag("pdfGo")) {
         Text(stringResource(Res.string.client_document_go))
