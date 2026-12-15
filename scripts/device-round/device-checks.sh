@@ -329,8 +329,11 @@ c_rotate_button() { # phone: the Rotate button in the portrait player turns it t
   guard_focus || { rec FAIL rotate-button "app not in front" "$(snap rotate-0)"; return; }
   for i in 1 2 3 4 5 6; do
     D
-    if U has "Pause"; then A shell input tap $(U xy "Pause"); sleep 1; continue; fi
     if U has "Rotate screen|Rotate" && U has "Play"; then xy="$(U xy "Rotate screen|Rotate")"; break; fi
+    # A uiautomator dump takes about 2.5 s on the Pixel, so the controls seen in it are gone by the time a tap follows (the 3 s timer):
+    # the Pause tap then only brought them back (rotate-button failed on cfecc47 on 2026-12-15 with Rotate on screen). Let them hide,
+    # then show them and tap Pause at its place from the dump in one adb call (0.4 s apart); paused, the controls stay up.
+    if U has "Pause"; then pxy="$(U xy "Pause")"; sleep 3.5; A shell "input tap 540 450; sleep 0.4; input tap $pxy"; continue; fi
     A shell input tap 540 450; sleep 0.5
   done
   cp "$OUT/cur.xml" "$OUT/rotate-before.xml" 2>/dev/null
